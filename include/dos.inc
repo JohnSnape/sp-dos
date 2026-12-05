@@ -52,7 +52,12 @@ DOS_TIMESTR     = 0x1C  ; RCX = time, RDX = buffer (9)  -> "14:05:09"
 DOS_PARSEDATE   = 0x1D  ; RCX = text "2026-11-27" -> RAX = date
 DOS_PARSETIME   = 0x1E  ; RCX = text "14:05" or "14:05:09" -> RAX = time
 
-DOS_FUNCTIONS   = 0x1F  ; one more than the highest number so far
+; --- 0x48 Environment -------------------------------------------------------
+DOS_GETENV      = 0x48  ; RCX = name -> RAX = value (carry: not set)
+DOS_SETENV      = 0x49  ; RCX = name, RDX = value (0 or "" removes it)
+DOS_ENVENUM     = 0x4A  ; RCX = 0, 1, 2... -> RAX = "NAME=value" (carry: no more)
+
+DOS_FUNCTIONS   = 0x4B  ; one more than the highest number so far
 
 ; ---------------------------------------------------------------------------
 ; dos: make an SP-DOS call in one line, like the uefi macro.

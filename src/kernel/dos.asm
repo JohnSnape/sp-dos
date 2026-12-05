@@ -66,6 +66,13 @@ DosTable:
         dq      dos_timestr             ; 0x1C DOS_TIMESTR
         dq      dos_parsedate           ; 0x1D DOS_PARSEDATE
         dq      dos_parsetime           ; 0x1E DOS_PARSETIME
+        dq      dos_bad                 ; 0x1F (unused)
+        dq      16 dup (dos_bad)        ; 0x20-0x2F volumes and prefixes (chapter 12)
+        dq      16 dup (dos_bad)        ; 0x30-0x3F files (chapter 13)
+        dq      8 dup (dos_bad)         ; 0x40-0x47 programs (chapter 17)
+        dq      dos_getenv              ; 0x48 DOS_GETENV
+        dq      dos_setenv              ; 0x49 DOS_SETENV
+        dq      dos_envenum             ; 0x4A DOS_ENVENUM
 ; @book-end
 
 section '.text' code executable readable
@@ -117,6 +124,9 @@ wrap    dos_datestr, date_to_str
 wrap    dos_timestr, time_to_str
 wrapc   dos_parsedate, str_to_date
 wrapc   dos_parsetime, str_to_time
+wrapc   dos_getenv, env_get
+wrapc   dos_setenv, env_set
+wrapc   dos_envenum, env_enum
 
 ; DOS_VERSION: RAX = major * 256 + minor.
 dos_version:

@@ -1,0 +1,39 @@
+# Chapter 11: SET, %NAME% substitution, PATH and PROMPT with its codes.
+timeout 90
+expect SP-DOS version 0\.11
+sendline set
+expect No variables are set\.
+sendline SET greeting=Hello there
+sendline set GREETING
+expect GREETING=Hello there
+sendline echo %Greeting%, world. 100%% sure. %nosuch%end
+expect Hello there, world\. 100% sure\. end
+sendline set colour = blue
+sendline set
+expect GREETING=Hello there
+expect COLOUR= blue
+sendline set colour=
+sendline set colour
+expect colour is not set
+sendline set bad-name=1
+expect Not a valid name: bad-name
+sendline path
+expect No PATH is set\.
+sendline path */SPDOS;/DATADISK/TOOLS
+sendline PATH
+expect PATH=\*/SPDOS;/DATADISK/TOOLS
+sendline path ;
+sendline path
+expect No PATH is set\.
+sendline prompt [$V]$G$$
+expect \[0\.11\]>\$
+sendline prompt
+expect >
+sendline help
+expect PATH\s+Show or set where programs are looked for
+expect PROMPT\s+Change the prompt
+expect SET\s+Show or set variables
+sendline bye
+expect Goodbye!
+exited
+reject X64 Exception

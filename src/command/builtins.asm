@@ -21,7 +21,10 @@ CommandTable:
         dq      n_fre,     cmd_fre,     s_fre,     h_fre
         dq      n_help,    cmd_help,    s_help,    h_help
         dq      n_home,    cmd_home,    s_home,    h_home
+        dq      n_path,    cmd_path,    s_path,    h_path
+        dq      n_promptc, cmd_promptc, s_prompt,  h_prompt
         dq      n_restart, cmd_restart, s_restart, h_restart
+        dq      n_set,     cmd_set,     s_set,     h_set
         dq      n_time,    cmd_time,    s_time,    h_time
         dq      n_version, cmd_ver,     s_version, h_version
         dq      0
@@ -229,6 +232,136 @@ cmd_fre:
         pop     rbx
         ret
 
+; @book-begin set
+; ---------------------------------------------------------------------------
+; SET                  list every variable
+; SET name             show one variable
+; SET name=value       set a variable (SET name= removes it)
+; ---------------------------------------------------------------------------
+cmd_set:
+        push    rbx
+        push    rsi
+        push    rdi
+        sub     rsp, 32
+        mov     rsi, r8                 ; RSI = the rest of the line
+        cmp     byte [rsi], 0
+        je      .list
+
+        ; Copy the name (up to '=' or the end) into SetName.
+        lea     rdi, [SetName]
+        lea     rdx, [SetName + SETNAME_MAX]    ; RDX = the end of its room
+        xor     ebx, ebx                ; RBX = 0: no '=' seen yet
+.name:
+        mov     al, [rsi]
+        test    al, al
+        jz      .named
+        inc     rsi
+        cmp     al, '='
+        je      .equals
+        cmp     rdi, rdx
+        jae     .name                   ; (too long: the rest is dropped)
+        mov     [rdi], al
+        inc     rdi
+        jmp     .name
+.equals:
+        mov     ebx, 1
+.named:
+        ; Take any spaces off the end of the name.
+        lea     rax, [SetName]
+.trim:
+        cmp     rdi, rax
+        je      .trimmed
+        cmp     byte [rdi - 1], ' '
+        jne     .trimmed
+        dec     rdi
+        jmp     .trim
+.trimmed:
+        mov     byte [rdi], 0
+        test    ebx, ebx
+        jz      .show_one
+        dos     DOS_SETENV, addr SetName, rsi   ; RSI = the value, as typed
+        jnc     .out
+        mov     rcx, rax
+        lea     rdx, [SetName]
+        call    cmd_error
+        jmp     .out
+
+.show_one:
+        dos     DOS_GETENV, addr SetName
+        jc      .not_set
+        mov     rbx, rax
+        dos     DOS_PUTS, addr SetName
+        dos     DOS_PUTC, '='
+        dos     DOS_PUTS, rbx
+        dos     DOS_PUTC, 10
+        jmp     .out
+.not_set:
+        dos     DOS_PUTS, addr SetName
+        dos     DOS_PUTS, addr t_notset
+        jmp     .out
+
+.list:
+        xor     ebx, ebx
+.each:
+        dos     DOS_ENVENUM, rbx
+        jc      .listed
+        dos     DOS_PUTS, rax
+        dos     DOS_PUTC, 10
+        inc     rbx
+        jmp     .each
+.listed:
+        test    rbx, rbx
+        jnz     .out
+        dos     DOS_PUTS, addr t_noenv
+.out:
+        add     rsp, 32
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
+; ---------------------------------------------------------------------------
+; PATH                 show where COMMAND looks for programs
+; PATH folders         set it (folders separated by ;)
+; PATH ;               clear it
+; ---------------------------------------------------------------------------
+cmd_path:
+        push    rbx
+        sub     rsp, 32
+        cmp     byte [r8], 0
+        je      .show
+        mov     rdx, r8
+        cmp     word [r8], ';'          ; just ";" (and its 0): clear
+        jne     .set
+        xor     edx, edx
+.set:
+        dos     DOS_SETENV, addr n_path, rdx
+        jmp     .out
+.show:
+        dos     DOS_GETENV, addr n_path
+        jc      .none
+        mov     rbx, rax
+        dos     DOS_PUTS, addr t_pathis
+        dos     DOS_PUTS, rbx
+        dos     DOS_PUTC, 10
+        jmp     .out
+.none:
+        dos     DOS_PUTS, addr t_nopath
+.out:
+        add     rsp, 32
+        pop     rbx
+        ret
+
+; ---------------------------------------------------------------------------
+; PROMPT [text]: change the prompt; PROMPT alone goes back to $P>.
+; ---------------------------------------------------------------------------
+cmd_promptc:
+        sub     rsp, 40
+        dos     DOS_SETENV, addr n_promptc, r8  ; (empty text removes it)
+        add     rsp, 40
+        ret
+
 ; ---------------------------------------------------------------------------
 ; RESTART: restart the computer.
 ; ---------------------------------------------------------------------------
@@ -312,3 +445,35 @@ t_kbinuse  db ' KB. Blocks in use: ', 0
 t_blocks   db 10, 0
 t_restart  db 'Restarting...', 10, 0
 t_bye      db 'Goodbye!', 10, 0
+
+SETNAME_MAX     = 63
+SetName         rb      SETNAME_MAX + 1
+
+n_set      db 'SET', 0
+n_path     db 'PATH', 0
+n_promptc  db 'PROMPT', 0
+
+s_set      db 'Show or set variables', 0
+s_path     db 'Show or set where programs are looked for', 0
+s_prompt   db 'Change the prompt', 0
+
+h_set      db 'SET [name[=value]]', 10
+           db '  SET alone lists every variable. SET name shows one.', 10
+           db '  SET name=value sets one; SET name= removes it.', 10
+           db '  Anywhere in a command line, %name% is replaced by its value.', 10
+           db '  Example: SET GREETING=Hello', 10, 0
+h_path     db 'PATH [folders]', 10
+           db '  Shows or sets the folders COMMAND looks in for programs,', 10
+           db '  separated by ; (PATH ; clears it).', 10
+           db '  Example: PATH */SPDOS;/DATADISK/TOOLS', 10, 0
+h_prompt   db 'PROMPT [text]', 10
+           db '  Changes the prompt. In the text, $P is the working prefix,', 10
+           db '  $G is >, $L <, $B |, $Q =, $D the date, $T the time,', 10
+           db '  $V the version, $_ a new line and $$ a $ sign.', 10
+           db '  PROMPT alone goes back to the usual prompt, $P>.', 10
+           db '  Example: PROMPT $T $P$G', 10, 0
+
+t_notset   db ' is not set', 10, 0
+t_noenv    db 'No variables are set.', 10, 0
+t_pathis   db 'PATH=', 0
+t_nopath   db 'No PATH is set.', 10, 0

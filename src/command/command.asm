@@ -52,14 +52,226 @@ cmd_banner:
         add     rsp, 40
         ret
 
+; @book-begin prompt
 ; ---------------------------------------------------------------------------
-; cmd_prompt: show the prompt.
+; cmd_prompt: show the prompt. It's built from the PROMPT variable (or
+; "$P>" if that isn't set), where $ and a letter stand for something:
+;   $P  the working prefix (chapter 12)   $G  >   $L  <   $B  |   $Q  =
+;   $D  today's date   $T  the time   $V  the version
+;   $_  a new line     $$  a $ sign
 ; ---------------------------------------------------------------------------
 cmd_prompt:
+        push    rbx
+        push    rsi
+        push    rdi
+        sub     rsp, 32
+        dos     DOS_GETENV, addr n_prompt
+        jnc     .have
+        lea     rax, [t_defprompt]
+.have:
+        mov     rsi, rax                ; RSI = the PROMPT text
+        lea     rdi, [PromptBuf]        ; RDI = where the prompt is built
+        lea     rbx, [PromptBuf + PROMPT_MAX]
+.next:
+        cmp     rdi, rbx
+        jae     .show                   ; full: show what there is
+        mov     al, [rsi]
+        test    al, al
+        jz      .show
+        inc     rsi
+        cmp     al, '$'
+        je      .code
+        mov     [rdi], al
+        inc     rdi
+        jmp     .next
+.code:
+        mov     cl, [rsi]
+        test    cl, cl
+        jz      .show
+        inc     rsi
+        call    char_upper
+        cmp     al, 'G'
+        je      .greater
+        cmp     al, 'L'
+        je      .less
+        cmp     al, 'B'
+        je      .bar
+        cmp     al, 'Q'
+        je      .equal
+        cmp     al, '$'
+        je      .dollar
+        cmp     al, '_'
+        je      .newline
+        cmp     al, 'P'
+        je      .prefix
+        cmp     al, 'D'
+        je      .date
+        cmp     al, 'T'
+        je      .time
+        cmp     al, 'V'
+        je      .version
+        jmp     .next                   ; an unknown code shows nothing
+.greater:
+        mov     al, '>'
+        jmp     .one
+.less:
+        mov     al, '<'
+        jmp     .one
+.bar:
+        mov     al, '|'
+        jmp     .one
+.equal:
+        mov     al, '='
+        jmp     .one
+.dollar:
+        mov     al, '$'
+        jmp     .one
+.newline:
+        mov     al, 10
+.one:
+        mov     [rdi], al
+        inc     rdi
+        jmp     .next
+.prefix:
+        mov     rcx, rdi
+        call    cmd_prefix_text         ; RAX = characters written
+        add     rdi, rax
+        jmp     .next
+.date:
+        dos     DOS_GETDATE
+        dos     DOS_DATESTR, rax, rdi
+        add     rdi, rax
+        jmp     .next
+.time:
+        dos     DOS_GETDATE
+        dos     DOS_TIMESTR, rdx, rdi
+        add     rdi, rax
+        jmp     .next
+.version:
+        dos     DOS_VERSION
+        push    rax
         sub     rsp, 40
-        dos     DOS_PUTS, addr t_prompt
+        movzx   ecx, ah
+        mov     rdx, rdi
+        xor     r8d, r8d
+        call    num_to_dec
+        add     rdi, rax
+        mov     byte [rdi], '.'
+        inc     rdi
         add     rsp, 40
+        pop     rax
+        movzx   ecx, al
+        mov     rdx, rdi
+        xor     r8d, r8d
+        call    num_to_dec
+        add     rdi, rax
+        jmp     .next
+.show:
+        mov     byte [rdi], 0
+        dos     DOS_PUTS, addr PromptBuf
+        add     rsp, 32
+        pop     rdi
+        pop     rsi
+        pop     rbx
         ret
+; @book-end
+
+; ---------------------------------------------------------------------------
+; cmd_prefix_text: write the working prefix at RCX; return RAX = its
+; length. There is no working prefix until chapter 12, so: nothing.
+; ---------------------------------------------------------------------------
+cmd_prefix_text:
+        mov     byte [rcx], 0
+        xor     eax, eax
+        ret
+
+; @book-begin expand
+; ---------------------------------------------------------------------------
+; cmd_expand: copy a line, replacing each %NAME% with the variable's value
+; (or nothing, if it isn't set). %% stands for a single %. A % that isn't
+; followed by a name and a closing % is copied as it is.
+;   RCX = the line, RDX = where to put the result (LINE_MAX + 1 bytes)
+; ---------------------------------------------------------------------------
+cmd_expand:
+        push    rbx
+        push    rsi
+        push    rdi
+        push    r12
+        sub     rsp, 40
+        mov     rsi, rcx
+        mov     rdi, rdx
+        lea     r12, [rdx + LINE_MAX]   ; R12 = the end of the room
+.next:
+        cmp     rdi, r12
+        jae     .done
+        mov     al, [rsi]
+        test    al, al
+        jz      .done
+        cmp     al, '%'
+        je      .percent
+.copy:
+        mov     [rdi], al
+        inc     rsi
+        inc     rdi
+        jmp     .next
+.percent:
+        cmp     byte [rsi + 1], '%'     ; %% -> %
+        jne     .name
+        inc     rsi
+        jmp     .copy
+.name:
+        ; Copy the name into NameBuf, up to a closing %.
+        lea     rbx, [NameBuf]
+        lea     rdx, [NameBuf + NAME_MAX]       ; RDX = the end of its room
+        lea     rcx, [rsi + 1]
+.name_char:
+        mov     al, [rcx]
+        cmp     al, '%'
+        je      .name_end
+        cmp     al, ' '
+        jbe     .not_a_name             ; a space or the end: not a name
+        cmp     rbx, rdx
+        jae     .not_a_name
+        mov     [rbx], al
+        inc     rbx
+        inc     rcx
+        jmp     .name_char
+.name_end:
+        lea     rax, [NameBuf]
+        cmp     rbx, rax
+        je      .not_a_name             ; "%%" was handled; "% %" isn't a name
+        mov     al, [NameBuf]
+        cmp     al, '0'                 ; %1 to %9 belong to batch files
+        jb      .lookup
+        cmp     al, '9'
+        jbe     .not_a_name
+.lookup:
+        mov     byte [rbx], 0
+        lea     rsi, [rcx + 1]          ; carry on after the closing %
+        dos     DOS_GETENV, addr NameBuf
+        jc      .next                   ; not set: it becomes nothing
+.value:
+        cmp     rdi, r12
+        jae     .done
+        mov     cl, [rax]
+        test    cl, cl
+        jz      .next
+        mov     [rdi], cl
+        inc     rax
+        inc     rdi
+        jmp     .value
+.not_a_name:
+        mov     al, '%'
+        jmp     .copy
+.done:
+        mov     byte [rdi], 0
+        add     rsp, 40
+        pop     r12
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
 
 ; @book-begin tokenize
 ; ---------------------------------------------------------------------------
@@ -167,7 +379,10 @@ cmd_run_line:
         push    rsi
         push    rdi
         sub     rsp, 32
-        mov     rsi, rcx
+        lea     rdx, [ExpLine]          ; first replace %NAME%s
+        call    cmd_expand
+        lea     rsi, [ExpLine]
+        mov     rcx, rsi
         call    cmd_tokenize
         test    eax, eax
         jz      .out                    ; an empty line: nothing to do
@@ -257,10 +472,16 @@ cmd_error:
 section '.data' data readable writeable
 
 CmdLine         rb      LINE_MAX + 2
+ExpLine         rb      LINE_MAX + 2    ; the line after %NAME% replacement
+NAME_MAX        = 32
+NameBuf         rb      NAME_MAX + 1
+PROMPT_MAX      = 120
+PromptBuf       rb      PROMPT_MAX + 40 ; (room for a date at the very end)
 TokBuf          rb      LINE_MAX + ARG_MAX + 2
 Argv            dq      ARG_MAX dup 0
 
-t_prompt   db '> ', 0
+t_defprompt db '$P>', 0
+n_prompt   db 'PROMPT', 0
 t_helphint db 'Type HELP for a list of commands.', 10, 10, 0
 t_unknown  db 'Unknown command: ', 0
 t_unknown2 db '. Type HELP for a list of commands.', 10, 0

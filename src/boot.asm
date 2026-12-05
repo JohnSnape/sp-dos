@@ -1,7 +1,7 @@
 ; ===========================================================================
 ; SP-DOS - boot.asm
 ;
-; Chapter 10: A Prompt That Listens.
+; Chapter 11: The Environment.
 ;
 ; This is the file FASM assembles. It holds very little itself: the
 ; program's starting point, and the list of every other source file, layer
@@ -53,6 +53,7 @@ include 'kernel\kernel.asm'             ; kernel: start-up, restart, shutdown
 include 'kernel\dos.asm'                ; kernel: the SP-DOS call table
 include 'kernel\memory.asm'             ; kernel: the memory manager
 include 'kernel\time.asm'               ; kernel: dates and times
+include 'kernel\env.asm'                ; kernel: the environment
 include 'command\command.asm'           ; COMMAND: the main loop
 include 'command\builtins.asm'          ; COMMAND: the built-in commands
 
