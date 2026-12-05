@@ -1,7 +1,7 @@
 ; ===========================================================================
 ; SP-DOS - boot.asm
 ;
-; Chapter 15: Working with Files.
+; Chapter 16: Redirection and Pipes.
 ;
 ; This is the file FASM assembles. It holds very little itself: the
 ; program's starting point, and the list of every other source file, layer
@@ -58,12 +58,14 @@ include 'kernel\env.asm'                ; kernel: the environment
 include 'kernel\volume.asm'             ; kernel: volumes and their names
 include 'kernel\path.asm'               ; kernel: pathnames and prefixes
 include 'kernel\files.asm'              ; kernel: files and handles
+include 'kernel\stdio.asm'              ; kernel: standard input and output
 include 'command\command.asm'           ; COMMAND: the main loop
 include 'command\builtins.asm'          ; COMMAND: the built-in commands
 include 'command\volumes.asm'           ; COMMAND: PREFIX and ONLINE
 include 'command\files.asm'             ; COMMAND: TYPE and FLUSH
 include 'command\catalog.asm'           ; COMMAND: CAT, CATALOG, CREATE
 include 'command\filecmds.asm'          ; COMMAND: COPY, DELETE, RENAME...
+include 'command\redirect.asm'          ; COMMAND: >, >>, < and |
 
 section '.data' data readable writeable
 

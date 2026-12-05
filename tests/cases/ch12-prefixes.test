@@ -33,8 +33,8 @@ sendline prefix README.TXT
 expect Not a folder: README\.TXT
 sendline prefix /NOVOLUME
 expect Path not found: /NOVOLUME
-sendline prefix bad|name
-expect Not a valid name: bad\|name
+sendline prefix bad:name
+expect Not a valid name: bad:name
 
 # Stored prefixes: set, jump, list, clear.
 sendline prefix 1/ LETTERS

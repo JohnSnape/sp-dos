@@ -377,17 +377,15 @@ cmd_find:
         ret
 
 ; ---------------------------------------------------------------------------
-; cmd_run_line: RCX = a line typed (or read from a batch file). Run it.
+; cmd_dispatch: RCX = one command, with its %NAME%s replaced and any
+; redirections already taken out (see redirect.asm). Run it.
 ; ---------------------------------------------------------------------------
-cmd_run_line:
+cmd_dispatch:
         push    rbx
         push    rsi
         push    rdi
         sub     rsp, 32
-        lea     rdx, [ExpLine]          ; first replace %NAME%s
-        call    cmd_expand
-        lea     rsi, [ExpLine]
-        mov     rcx, rsi
+        mov     rsi, rcx                ; RSI = the line (%NAME%s already replaced)
         call    cmd_tokenize
         test    eax, eax
         jz      .out                    ; an empty line: nothing to do
@@ -433,9 +431,9 @@ cmd_run_line:
         call    qword [rbx + CMD.Routine]
         jmp     .out
 .unknown:
-        dos     DOS_PUTS, addr t_unknown
-        dos     DOS_PUTS, [Argv]
-        dos     DOS_PUTS, addr t_unknown2
+        dos     DOS_EPUTS, addr t_unknown       ; errors go to handle 2:
+        dos     DOS_EPUTS, [Argv]               ; still on the screen when
+        dos     DOS_EPUTS, addr t_unknown2      ; output is redirected
 .out:
         add     rsp, 32
         pop     rdi
@@ -463,13 +461,13 @@ cmd_error:
         sub     rsp, 32
         mov     rbx, rdx
         dos     DOS_ERRMSG, rcx
-        dos     DOS_PUTS, rax
+        dos     DOS_EPUTS, rax          ; (handle 2: always the screen)
         test    rbx, rbx
         jz      .nl
-        dos     DOS_PUTS, addr t_colon
-        dos     DOS_PUTS, rbx
+        dos     DOS_EPUTS, addr t_colon
+        dos     DOS_EPUTS, rbx
 .nl:
-        dos     DOS_PUTC, 10
+        dos     DOS_EPUTS, addr t_eol
         add     rsp, 32
         pop     rbx
         ret
@@ -491,4 +489,5 @@ t_helphint db 'Type HELP for a list of commands.', 10, 10, 0
 t_unknown  db 'Unknown command: ', 0
 t_unknown2 db '. Type HELP for a list of commands.', 10, 0
 t_colon    db ': ', 0
+t_eol      db 10, 0
 w_query    db '-?', 0

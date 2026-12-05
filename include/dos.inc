@@ -19,7 +19,7 @@
 ; --- 0x00 Console -----------------------------------------------------------
 DOS_VERSION     = 0x00  ; -> RAX = major * 256 + minor
 DOS_PUTC        = 0x01  ; CL = character
-DOS_PUTS        = 0x02  ; RCX = string
+DOS_PUTS        = 0x02  ; RCX = string (to standard output, handle 1)
 DOS_GETKEY      = 0x03  ; -> EAX = character + scan code * 65536
 DOS_READLINE    = 0x04  ; RCX = buffer, RDX = most characters -> RAX = length
 DOS_CLEAR       = 0x05  ; clear the screen
@@ -32,6 +32,7 @@ DOS_ERRMSG      = 0x0B  ; RCX = error code -> RAX = message (a string)
 DOS_SCREEN      = 0x0C  ; -> RAX = columns, RDX = rows
 DOS_RESTART     = 0x0D  ; restart the computer (doesn't return)
 DOS_SHUTDOWN    = 0x0E  ; switch the computer off (doesn't return)
+DOS_EPUTS       = 0x0F  ; RCX = string: print to handle 2 (errors: the screen)
 
 ; --- 0x10 Memory --------------------------------------------------------------
 DOS_ALLOC       = 0x10  ; RCX = bytes -> RAX = address of the block
@@ -85,6 +86,9 @@ DOS_DELETE      = 0x3B  ; RCX = pathname: a file, or an empty folder
 DOS_RENAME      = 0x3C  ; RCX = pathname, RDX = new name (same folder), or
                         ;       RCX = /VOLUME, RDX = /NEWNAME
 DOS_SETATTR     = 0x3D  ; RCX = pathname, RDX = attributes on, R8 = attributes off
+DOS_REDIRECT    = 0x3E  ; RCX = 0 or 1, RDX = an open file's handle: from now on
+                        ;       handle RCX is that file
+DOS_RESTORE     = 0x3F  ; RCX = 0 or 1: close the file, back to the console
 FILE_READ_ONLY  = 0x01  ; (attributes: as the firmware numbers them)
 FILE_DIRECTORY  = 0x10
 STDIN           = 0

@@ -30,4 +30,5 @@ ERR_BAD_DATE        = 20    ; not a valid date or time
 ERR_BAD_PROGRAM     = 21    ; not an SP-DOS program file
 ERR_FIRMWARE        = 22    ; the firmware reported a problem
 ERR_END_OF_FILE     = 23    ; nothing more to read
-ERR_LAST            = 23
+ERR_WRITE_PROTECTED = 24    ; the volume can't be written to
+ERR_LAST            = 24

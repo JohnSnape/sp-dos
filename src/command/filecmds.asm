@@ -144,7 +144,7 @@ expand_names:
         jmp     .out
 .too_many:                              ; better none than only some
         dos     DOS_CLOSE, rsi
-        dos     DOS_PUTS, addr t_toomany
+        dos     DOS_EPUTS, addr t_toomany
         stc
         jmp     .out
 .no_memory:

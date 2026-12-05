@@ -33,7 +33,7 @@ fw_status:
         mov     rcx, EFI_NOT_FOUND
         cmp     rdx, rcx
         je      .err
-        mov     eax, ERR_LOCKED
+        mov     eax, ERR_WRITE_PROTECTED
         mov     rcx, EFI_WRITE_PROTECTED
         cmp     rdx, rcx
         je      .err

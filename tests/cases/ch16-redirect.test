@@ -1,0 +1,51 @@
+# Chapter 16: > makes a file, >> adds to it, a command's errors stay on the
+# screen, quotes protect > from being a redirection, | joins two commands
+# through a temporary file that's deleted afterwards.
+disk docs DOCS
+image DATA
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline prefix /DATA
+expect /DATA/>
+sendline echo hello > hello.txt
+expect /DATA/>
+sendline type hello.txt
+expect hello\r?\n
+expect /DATA/>
+sendline echo second line >>hello.txt
+expect /DATA/>
+sendline type hello.txt
+expect hello\r?\nsecond line
+expect /DATA/>
+sendline catalog /DOCS > list.txt
+expect /DATA/>
+sendline type list.txt
+expect NAME\s+TYPE\s+SIZE
+expect README\.TXT\s+TXT\s+27
+expect /DATA/>
+sendline type nosuch.txt > out.txt
+expect File not found: nosuch\.txt
+expect /DATA/>
+sendline catalog
+expect (?i)OUT\.TXT\s+TXT\s+0
+expect /DATA/>
+sendline echo "a > b"
+expect "a > b"
+expect /DATA/>
+sendline echo hi < nosuch.txt
+expect File not found: nosuch\.txt
+expect /DATA/>
+sendline echo one | echo two
+expect two
+expect /DATA/>
+sendline cat
+expect (?i)HELLO\.TXT\s+LIST\.TXT\s+OUT\.TXT
+reject SPDOS-PIPE
+expect /DATA/>
+sendline echo x > /SYSTEM/x.txt
+expect The volume can't be written to: /SYSTEM/x\.txt
+expect /DATA/>
+sendline bye
+exited
+reject X64 Exception
