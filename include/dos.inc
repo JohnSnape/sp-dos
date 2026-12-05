@@ -65,6 +65,22 @@ DOS_RESCAN      = 0x25  ; look for volumes again
 PREFIX_STAR     = 10
 PREFIX_WORK     = 11
 
+; --- 0x30 Files -------------------------------------------------------------
+; Handles 0, 1 and 2 are the keyboard, the screen and the screen (errors).
+DOS_OPEN        = 0x30  ; RCX = pathname, RDX = 1 read, 2 write, 3 both -> RAX = handle
+DOS_CREATE      = 0x31  ; RCX = pathname -> RAX = handle (an existing file is emptied)
+DOS_CLOSE       = 0x32  ; RCX = handle
+DOS_READ        = 0x33  ; RCX = handle, RDX = buffer, R8 = bytes -> RAX = read (0: end)
+DOS_WRITE       = 0x34  ; RCX = handle, RDX = bytes, R8 = how many -> RAX = written
+DOS_SEEK        = 0x35  ; RCX = handle, RDX = distance, R8 = 0 start, 1 here, 2 end
+                        ;       -> RAX = new position
+DOS_FILEINFO    = 0x36  ; RCX = pathname, RDX = 32-byte record: size, attributes,
+                        ;       created date/time, modified date/time
+DOS_FLUSH       = 0x37  ; write out everything waiting in memory
+STDIN           = 0
+STDOUT          = 1
+STDERR          = 2
+
 ; --- 0x48 Environment -------------------------------------------------------
 DOS_GETENV      = 0x48  ; RCX = name -> RAX = value (carry: not set)
 DOS_SETENV      = 0x49  ; RCX = name, RDX = value (0 or "" removes it)

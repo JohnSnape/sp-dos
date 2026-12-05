@@ -1,0 +1,36 @@
+# Chapter 13: TYPE reads files through the kernel's file calls, by any
+# kind of pathname; errors name the file; FLUSH runs.
+disk docs DOCS
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline type /DOCS/README.TXT
+expect Hello from the DOCS disk\.
+expect /SYSTEM/>
+sendline prefix /DOCS
+expect /DOCS/>
+sendline type notes/first.txt
+expect A note\.
+expect /DOCS/>
+sendline prefix 3/ /DOCS/LETTERS
+sendline type 3/LETTER1.TXT
+expect Dear reader,
+expect /DOCS/>
+sendline type BIG.TXT
+expect Line 1 of the big file\.
+expect Line 200 of the big file\.
+expect Line 400 of the big file\.
+expect /DOCS/>
+sendline type nosuch.txt
+expect File not found: nosuch\.txt
+sendline type NOTES
+expect Is a folder: NOTES
+sendline type
+expect TYPE needs a name\. Type TYPE -\? for help\.
+sendline type /NOVOL/X.TXT
+expect Path not found: /NOVOL/X\.TXT
+sendline flush
+expect /DOCS/>
+sendline bye
+exited
+reject X64 Exception

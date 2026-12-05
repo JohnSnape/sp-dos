@@ -3,7 +3,7 @@
 disk docs DOCS
 disk blank BLANK
 timeout 60
-expect SP-DOS version 0\.12
+expect SP-DOS version \d+\.\d+
 expect /SYSTEM/>
 sendline prefix
 expect /SYSTEM/\r?\n

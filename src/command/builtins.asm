@@ -18,6 +18,7 @@ CommandTable:
         dq      n_bye,     cmd_bye,     s_bye,     h_bye
         dq      n_date,    cmd_date,    s_date,    h_date
         dq      n_echo,    cmd_echo,    s_echo,    h_echo
+        dq      n_flush,   cmd_flush,   s_flush,   h_flush
         dq      n_fre,     cmd_fre,     s_fre,     h_fre
         dq      n_help,    cmd_help,    s_help,    h_help
         dq      n_home,    cmd_home,    s_home,    h_home
@@ -28,6 +29,7 @@ CommandTable:
         dq      n_restart, cmd_restart, s_restart, h_restart
         dq      n_set,     cmd_set,     s_set,     h_set
         dq      n_time,    cmd_time,    s_time,    h_time
+        dq      n_type,    cmd_type,    s_type,    h_type
         dq      n_version, cmd_ver,     s_version, h_version
         dq      0
 ; @book-end

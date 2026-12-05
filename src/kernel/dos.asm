@@ -74,7 +74,15 @@ DosTable:
         dq      dos_volspace            ; 0x24 DOS_VOLSPACE
         dq      dos_rescan              ; 0x25 DOS_RESCAN
         dq      10 dup (dos_bad)        ; 0x26-0x2F (unused)
-        dq      16 dup (dos_bad)        ; 0x30-0x3F files (chapter 13)
+        dq      dos_open                ; 0x30 DOS_OPEN
+        dq      dos_create              ; 0x31 DOS_CREATE
+        dq      dos_close               ; 0x32 DOS_CLOSE
+        dq      dos_read                ; 0x33 DOS_READ
+        dq      dos_write               ; 0x34 DOS_WRITE
+        dq      dos_seek                ; 0x35 DOS_SEEK
+        dq      dos_fileinfo            ; 0x36 DOS_FILEINFO
+        dq      dos_flush               ; 0x37 DOS_FLUSH
+        dq      8 dup (dos_bad)         ; 0x38-0x3F (chapters 14, 15)
         dq      8 dup (dos_bad)         ; 0x40-0x47 programs (chapter 17)
         dq      dos_getenv              ; 0x48 DOS_GETENV
         dq      dos_setenv              ; 0x49 DOS_SETENV
@@ -136,6 +144,14 @@ wrapc   dos_setprefix, prefix_set
 wrapc   dos_volume, vol_entry
 wrapc   dos_volspace, vol_space
 wrapc   dos_rescan, vol_scan
+wrapc   dos_open, file_open
+wrapc   dos_create, file_create
+wrapc   dos_close, file_close
+wrapc   dos_read, file_read
+wrapc   dos_write, file_write
+wrapc   dos_seek, file_seek
+wrapc   dos_fileinfo, file_info
+wrapc   dos_flush, file_flush
 wrapc   dos_getenv, env_get
 wrapc   dos_setenv, env_set
 wrapc   dos_envenum, env_enum

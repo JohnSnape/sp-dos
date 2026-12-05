@@ -197,6 +197,7 @@ EFI_NOT_FOUND           = 0x800000000000000E
 EFI_WRITE_PROTECTED     = 0x8000000000000008
 EFI_ACCESS_DENIED       = 0x800000000000000F
 EFI_VOLUME_FULL         = 0x800000000000000B
+EFI_WARN_DELETE_FAILURE = 2             ; a warning: no top bit
 
 ; ---------------------------------------------------------------------------
 ; EFI_RUNTIME_SERVICES: services that last as long as the computer is on.

@@ -264,6 +264,106 @@ fw_file_info:
         lea     rsp, [rsp + 40 + 16]
         ret
 
+; ---------------------------------------------------------------------------
+; fw_read: RCX = an open file, RDX = a buffer, R8 = bytes wanted.
+; Returns RAX = bytes read (0 at the end of the file). Carry on error.
+; ---------------------------------------------------------------------------
+fw_read:
+        sub     rsp, 40 + 16
+        mov     [rsp + 40], r8          ; in: wanted; out: read
+        mov     r9, rdx
+        mov     rax, rcx
+        uefi    [rax + FILE.Read], rax, addr rsp + 40, r9
+        call    fw_status
+        jc      .out
+        mov     rax, [rsp + 40]
+.out:
+        lea     rsp, [rsp + 40 + 16]
+        ret
+
+; ---------------------------------------------------------------------------
+; fw_write: RCX = an open file, RDX = the bytes, R8 = how many.
+; Returns RAX = bytes written. Carry on error.
+; ---------------------------------------------------------------------------
+fw_write:
+        sub     rsp, 40 + 16
+        mov     [rsp + 40], r8
+        mov     r9, rdx
+        mov     rax, rcx
+        uefi    [rax + FILE.Write], rax, addr rsp + 40, r9
+        call    fw_status
+        jc      .out
+        mov     rax, [rsp + 40]
+.out:
+        lea     rsp, [rsp + 40 + 16]
+        ret
+
+; ---------------------------------------------------------------------------
+; fw_set_pos: RCX = an open file, RDX = the new position (bytes from the
+; start). Carry on error.
+; ---------------------------------------------------------------------------
+fw_set_pos:
+        sub     rsp, 40
+        mov     rax, rcx
+        uefi    [rax + FILE.SetPosition], rax, rdx
+        call    fw_status
+        lea     rsp, [rsp + 40]
+        ret
+
+; ---------------------------------------------------------------------------
+; fw_get_pos: RCX = an open file. Returns RAX = its position.
+; ---------------------------------------------------------------------------
+fw_get_pos:
+        sub     rsp, 40 + 16
+        mov     rax, rcx
+        uefi    [rax + FILE.GetPosition], rax, addr rsp + 40
+        call    fw_status
+        jc      .out
+        mov     rax, [rsp + 40]
+.out:
+        lea     rsp, [rsp + 40 + 16]
+        ret
+
+; ---------------------------------------------------------------------------
+; fw_flush: RCX = an open file. Writes out anything waiting in memory.
+; ---------------------------------------------------------------------------
+fw_flush:
+        sub     rsp, 40
+        mov     rax, rcx
+        uefi    [rax + FILE.Flush], rax
+        call    fw_status
+        lea     rsp, [rsp + 40]
+        ret
+
+; ---------------------------------------------------------------------------
+; fw_delete: RCX = an open file. Deletes it (and closes it). Carry on error.
+; The firmware answers "not deleted" with a warning, which has no top bit, so
+; fw_status would take it for success. Here it's an error.
+; ---------------------------------------------------------------------------
+fw_delete:
+        sub     rsp, 40
+        mov     rax, rcx
+        uefi    [rax + FILE.Delete], rax
+        cmp     rax, EFI_WARN_DELETE_FAILURE
+        jne     .status
+        mov     rax, EFI_ACCESS_DENIED
+.status:
+        call    fw_status
+        lea     rsp, [rsp + 40]
+        ret
+
+; ---------------------------------------------------------------------------
+; fw_set_info: RCX = an open file, RDX = a GUID (which kind of record),
+; R8 = the record's size, R9 = the record. Carry on error.
+; ---------------------------------------------------------------------------
+fw_set_info:
+        sub     rsp, 40
+        mov     rax, rcx
+        uefi    [rax + FILE.SetInfo], rax, rdx, r8, r9
+        call    fw_status
+        lea     rsp, [rsp + 40]
+        ret
+
 section '.data' data readable writeable
 
 ; GUIDs: the firmware's 128-bit names for each kind of protocol and record.

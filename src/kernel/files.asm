@@ -1,0 +1,529 @@
+; ===========================================================================
+; SP-DOS - kernel\files.asm
+;
+; Chapter 13: files, through the firmware.
+;
+; A program refers to an open file by a small number, its *handle*, as in
+; MS-DOS. The kernel keeps a table that says what each handle is:
+;
+;   0  the keyboard      (standard input)
+;   1  the screen        (standard output)
+;   2  the screen        (standard error)
+;   3 to 15              files the program opens
+;
+; Reading and writing work the same way whatever a handle is, so a program
+; that writes to handle 1 doesn't care whether that's the screen or (once
+; chapter 16 adds redirection) a file.
+;
+;   file_open       open a file to read or write       (DOS_OPEN)
+;   file_create     create a file, or empty one        (DOS_CREATE)
+;   file_close      close a handle                     (DOS_CLOSE)
+;   file_read       read bytes                         (DOS_READ)
+;   file_write      write bytes                        (DOS_WRITE)
+;   file_seek       move to a position                 (DOS_SEEK)
+;   file_info       a file's size, attributes, dates   (DOS_FILEINFO)
+;   file_flush      write everything out               (DOS_FLUSH)
+; ===========================================================================
+
+HANDLE_MAX      = 16
+H.Kind          = 0                     ; what the handle is (KIND_...)
+H.File          = 8                     ; the firmware's open file
+H_SIZE          = 16
+KIND_FREE       = 0
+KIND_CONSOLE    = 1
+KIND_FILE       = 2
+KIND_FOLDER     = 3                     ; (chapter 14)
+
+; SP-DOS's own file information record (DOS_FILEINFO, and chapter 14's
+; folder entries, which add the name).
+FI.Size         = 0                     ; length in bytes
+FI.Attr         = 8                     ; FILE_READ_ONLY, FILE_DIRECTORY...
+FI.CDate        = 16                    ; created: packed date (32 bits)
+FI.CTime        = 20                    ;          packed time
+FI.MDate        = 24                    ; modified
+FI.MTime        = 28
+FI.Name         = 32                    ; (folder entries only)
+FI_SIZE         = 32
+DIRENT_SIZE     = 32 + 256
+
+OPEN_READ       = 1                     ; DOS_OPEN modes
+OPEN_WRITE      = 2
+
+section '.text' code executable readable
+
+; ---------------------------------------------------------------------------
+; files_init: handles 0, 1 and 2 are the console; the rest are free.
+; ---------------------------------------------------------------------------
+files_init:
+        lea     rax, [FileHandles]
+        mov     qword [rax + 0 * H_SIZE + H.Kind], KIND_CONSOLE
+        mov     qword [rax + 1 * H_SIZE + H.Kind], KIND_CONSOLE
+        mov     qword [rax + 2 * H_SIZE + H.Kind], KIND_CONSOLE
+        ret
+
+; ---------------------------------------------------------------------------
+; handle_addr: RCX = a handle. Returns RAX = its entry in the table.
+; Carry set (ERR_BAD_HANDLE) if it's out of range or not open.
+; ---------------------------------------------------------------------------
+handle_addr:
+        cmp     rcx, HANDLE_MAX
+        jae     .bad
+        imul    rax, rcx, H_SIZE
+        lea     rdx, [FileHandles]
+        add     rax, rdx
+        cmp     qword [rax + H.Kind], KIND_FREE
+        je      .bad
+        clc
+        ret
+.bad:
+        mov     eax, ERR_BAD_HANDLE
+        stc
+        ret
+
+; ---------------------------------------------------------------------------
+; handle_free: Returns RAX = a free handle number. Carry set
+; (ERR_TOO_MANY_OPEN) if none is free.
+; ---------------------------------------------------------------------------
+handle_free:
+        lea     rdx, [FileHandles]
+        mov     eax, 3                  ; 0-2 are always the console
+.next:
+        cmp     eax, HANDLE_MAX
+        jae     .none
+        imul    rcx, rax, H_SIZE
+        cmp     qword [rdx + rcx + H.Kind], KIND_FREE
+        je      .found
+        inc     eax
+        jmp     .next
+.found:
+        clc
+        ret
+.none:
+        mov     eax, ERR_TOO_MANY_OPEN
+        stc
+        ret
+
+; @book-begin openpath
+; ---------------------------------------------------------------------------
+; open_path: open a file or folder by pathname, through the firmware.
+;   RCX = a pathname (any kind: full, partial, with a designator)
+;   RDX = firmware mode (FILE_MODE_READ, + WRITE, + CREATE)
+;   R8  = attributes, if creating
+;   Returns RAX = the firmware's open file. Carry set with an error.
+;
+; Three steps: make the pathname full (path_resolve), split it into a
+; volume and the firmware's \ path (path_to_fw), then ask the firmware to
+; open that path, starting from the volume's top folder.
+; ---------------------------------------------------------------------------
+open_path:
+        push    rbx
+        push    rsi
+        sub     rsp, 40
+        mov     rbx, rdx                ; RBX = mode
+        mov     rsi, r8                 ; RSI = attributes
+        lea     rdx, [OpenFull]
+        xor     r8d, r8d
+        call    path_resolve
+        jc      .out
+        lea     rcx, [OpenFull]
+        cmp     word [rcx], '/'         ; the top isn't something to open
+        je      .is_top
+        lea     rdx, [OpenFw]
+        call    path_to_fw
+        jc      .missing
+        mov     rcx, [rax + VOL.Root]
+        lea     rdx, [OpenFw]
+        mov     r8, rbx
+        mov     r9, rsi
+        call    fw_open
+        jmp     .out
+.is_top:
+        mov     eax, ERR_IS_FOLDER
+        stc
+        jmp     .out
+.missing:
+        mov     eax, ERR_PATH_NOT_FOUND
+        stc
+.out:
+        lea     rsp, [rsp + 40]
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
+; ---------------------------------------------------------------------------
+; is_folder: RCX = a firmware open file. Carry clear and RAX = 1 if it's a
+; folder, RAX = 0 if not. (Uses FileInfoRec.)
+; ---------------------------------------------------------------------------
+is_folder:
+        sub     rsp, 40
+        lea     rdx, [FileInfoRec]
+        mov     r8d, FILEINFO_MAX
+        call    fw_file_info
+        jc      .out
+        xor     eax, eax
+        test    qword [FileInfoRec + FILE_INFO.Attribute], FILE_DIRECTORY
+        jz      .out
+        inc     eax
+        clc
+.out:
+        lea     rsp, [rsp + 40]
+        ret
+
+; @book-begin fileopen
+; ---------------------------------------------------------------------------
+; file_open: RCX = a pathname, RDX = OPEN_READ, OPEN_WRITE or both.
+; Returns RAX = a handle. Carry set with an error: ERR_NOT_FOUND,
+; ERR_IS_FOLDER, ERR_TOO_MANY_OPEN, ...
+; ---------------------------------------------------------------------------
+file_open:
+        push    rbx
+        push    rsi
+        push    rdi
+        sub     rsp, 32
+        mov     rsi, rcx
+        mov     ebx, FILE_MODE_READ     ; the firmware always needs READ
+        test    edx, OPEN_WRITE
+        jz      .mode
+        or      ebx, FILE_MODE_WRITE
+.mode:
+        call    handle_free
+        jc      .out
+        mov     rdi, rax                ; RDI = the handle we'll use
+        mov     rcx, rsi
+        mov     rdx, rbx
+        xor     r8d, r8d
+        call    open_path
+        jc      .out
+        mov     rsi, rax                ; RSI = the firmware's open file
+        mov     rcx, rsi
+        call    is_folder
+        jc      .fail
+        test    eax, eax
+        jz      .file
+        mov     eax, ERR_IS_FOLDER
+.fail:
+        mov     rbx, rax
+        mov     rcx, rsi
+        call    fw_close
+        mov     rax, rbx
+        stc
+        jmp     .out
+.file:
+        imul    rax, rdi, H_SIZE
+        lea     rcx, [FileHandles]
+        mov     qword [rcx + rax + H.Kind], KIND_FILE
+        mov     [rcx + rax + H.File], rsi
+        mov     rax, rdi
+        clc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
+; ---------------------------------------------------------------------------
+; file_create: RCX = a pathname. Creates the file (or, if it's already
+; there, empties it) and opens it for writing. Returns RAX = a handle.
+; ---------------------------------------------------------------------------
+file_create:
+        push    rbx
+        push    rsi
+        push    rdi
+        sub     rsp, 32
+        mov     rsi, rcx
+        call    handle_free
+        jc      .out
+        mov     rdi, rax
+        mov     rcx, rsi
+        mov     rdx, FILE_MODE_READ + FILE_MODE_WRITE + FILE_MODE_CREATE
+        xor     r8d, r8d
+        call    open_path
+        jc      .out
+        mov     rsi, rax
+        mov     rcx, rsi
+        call    is_folder               ; (also reads FileInfoRec)
+        jc      .fail
+        test    eax, eax
+        jz      .empty
+        mov     eax, ERR_IS_FOLDER
+.fail:
+        mov     rbx, rax
+        mov     rcx, rsi
+        call    fw_close
+        mov     rax, rbx
+        stc
+        jmp     .out
+.empty:
+        ; An existing file keeps its contents when opened, so set its size
+        ; to 0: change FileSize in its info record and hand it back.
+        cmp     qword [FileInfoRec + FILE_INFO.FileSize], 0
+        je      .store
+        mov     qword [FileInfoRec + FILE_INFO.FileSize], 0
+        mov     rcx, rsi
+        lea     rdx, [FileInfoGuid]
+        mov     r8, qword [FileInfoRec + FILE_INFO.Size]
+        lea     r9, [FileInfoRec]
+        call    fw_set_info
+        jc      .fail
+.store:
+        imul    rax, rdi, H_SIZE
+        lea     rcx, [FileHandles]
+        mov     qword [rcx + rax + H.Kind], KIND_FILE
+        mov     [rcx + rax + H.File], rsi
+        mov     rax, rdi
+        clc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+
+; ---------------------------------------------------------------------------
+; file_close: RCX = a handle. (Closing 0, 1 or 2 does nothing.)
+; ---------------------------------------------------------------------------
+file_close:
+        push    rbx
+        sub     rsp, 32
+        call    handle_addr
+        jc      .out
+        mov     rbx, rax
+        cmp     qword [rbx + H.Kind], KIND_CONSOLE
+        je      .ok
+        mov     rcx, [rbx + H.File]
+        call    fw_close
+        mov     qword [rbx + H.Kind], KIND_FREE
+.ok:
+        clc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     rbx
+        ret
+
+; @book-begin readwrite
+; ---------------------------------------------------------------------------
+; file_read: RCX = handle, RDX = buffer, R8 = bytes wanted.
+;   Returns RAX = bytes read; 0 means the end of the file. For the
+;   keyboard (handle 0), reads one line, and adds a line feed.
+; file_write: RCX = handle, RDX = the bytes, R8 = how many.
+;   Returns RAX = bytes written.
+; ---------------------------------------------------------------------------
+file_read:
+        push    rbx
+        push    rsi
+        sub     rsp, 40
+        mov     rsi, rdx
+        mov     rbx, r8
+        call    handle_addr
+        jc      .out
+        cmp     qword [rax + H.Kind], KIND_CONSOLE
+        je      .keyboard
+        mov     rcx, [rax + H.File]
+        mov     rdx, rsi
+        mov     r8, rbx
+        call    fw_read
+        jmp     .out
+.keyboard:
+        mov     rcx, rsi
+        lea     rdx, [rbx - 1]          ; leave room for the line feed
+        call    con_readline
+        mov     byte [rsi + rax], 10
+        inc     rax
+        clc
+.out:
+        lea     rsp, [rsp + 40]
+        pop     rsi
+        pop     rbx
+        ret
+
+file_write:
+        push    rbx
+        push    rsi
+        sub     rsp, 40
+        mov     rsi, rdx
+        mov     rbx, r8
+        call    handle_addr
+        jc      .out
+        cmp     qword [rax + H.Kind], KIND_CONSOLE
+        je      .screen
+        mov     rcx, [rax + H.File]
+        mov     rdx, rsi
+        mov     r8, rbx
+        call    fw_write
+        jmp     .out
+.screen:
+        mov     rcx, rsi
+        mov     rdx, rbx
+        call    con_write
+        mov     rax, rbx
+        clc
+.out:
+        lea     rsp, [rsp + 40]
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
+; ---------------------------------------------------------------------------
+; file_seek: RCX = handle, RDX = a distance, R8 = from where: 0 the start,
+; 1 the current position, 2 the end. Returns RAX = the new position.
+; ---------------------------------------------------------------------------
+file_seek:
+        push    rbx
+        push    rsi
+        push    rdi
+        sub     rsp, 32
+        mov     rsi, rdx                ; RSI = distance
+        mov     rdi, r8                 ; RDI = from where
+        call    handle_addr
+        jc      .out
+        cmp     qword [rax + H.Kind], KIND_FILE
+        jne     .bad
+        mov     rbx, [rax + H.File]
+        test    rdi, rdi
+        jz      .set                    ; from the start: RSI as it is
+        cmp     rdi, 1
+        jne     .from_end
+        mov     rcx, rbx
+        call    fw_get_pos
+        jc      .out
+        add     rsi, rax
+        jmp     .set
+.from_end:
+        mov     rcx, rbx
+        lea     rdx, [FileInfoRec]
+        mov     r8d, FILEINFO_MAX
+        call    fw_file_info
+        jc      .out
+        add     rsi, qword [FileInfoRec + FILE_INFO.FileSize]
+.set:
+        mov     rcx, rbx
+        mov     rdx, rsi
+        call    fw_set_pos
+        jc      .out
+        mov     rax, rsi
+        clc
+        jmp     .out
+.bad:
+        mov     eax, ERR_BAD_HANDLE
+        stc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+
+; ---------------------------------------------------------------------------
+; efi_date / efi_time: RCX = an EFI_TIME. Returns EAX = SP-DOS's packed
+; date or time (see kernel\time.asm).
+; ---------------------------------------------------------------------------
+efi_date:
+        movzx   eax, word [rcx + EFI_TIME.Year]
+        shl     eax, 16
+        mov     ah, [rcx + EFI_TIME.Month]
+        mov     al, [rcx + EFI_TIME.Day]
+        ret
+efi_time:
+        movzx   eax, byte [rcx + EFI_TIME.Hour]
+        shl     eax, 16
+        mov     ah, [rcx + EFI_TIME.Minute]
+        mov     al, [rcx + EFI_TIME.Second]
+        ret
+
+; ---------------------------------------------------------------------------
+; fill_info: copy the firmware's EFI_FILE_INFO at RCX into SP-DOS's file
+; information record at RDX.
+; ---------------------------------------------------------------------------
+fill_info:
+        mov     rax, [rcx + FILE_INFO.FileSize]
+        mov     [rdx + FI.Size], rax
+        mov     rax, [rcx + FILE_INFO.Attribute]
+        mov     [rdx + FI.Attr], rax
+        mov     r8, rcx
+        lea     rcx, [r8 + FILE_INFO.CreateTime]
+        call    efi_date
+        mov     [rdx + FI.CDate], eax
+        call    efi_time
+        mov     [rdx + FI.CTime], eax
+        lea     rcx, [r8 + FILE_INFO.ModificationTime]
+        call    efi_date
+        mov     [rdx + FI.MDate], eax
+        call    efi_time
+        mov     [rdx + FI.MTime], eax
+        ret
+
+; ---------------------------------------------------------------------------
+; file_info: RCX = a pathname, RDX = a 32-byte record to fill (FI.Size,
+; FI.Attr, created and modified dates and times). Works for folders too.
+; ---------------------------------------------------------------------------
+file_info:
+        push    rbx
+        push    rsi
+        sub     rsp, 40
+        mov     rsi, rdx
+        mov     edx, FILE_MODE_READ
+        xor     r8d, r8d
+        call    open_path
+        jc      .out
+        mov     rbx, rax
+        mov     rcx, rbx
+        lea     rdx, [FileInfoRec]
+        mov     r8d, FILEINFO_MAX
+        call    fw_file_info
+        setc    byte [rsp + 32]         ; (above the shadow space: ours)
+        mov     [rsp + 36], eax
+        mov     rcx, rbx
+        call    fw_close
+        mov     eax, [rsp + 36]
+        cmp     byte [rsp + 32], 0
+        jne     .fail
+        lea     rcx, [FileInfoRec]
+        mov     rdx, rsi
+        call    fill_info
+        clc
+        jmp     .out
+.fail:
+        stc
+.out:
+        lea     rsp, [rsp + 40]
+        pop     rsi
+        pop     rbx
+        ret
+
+; ---------------------------------------------------------------------------
+; file_flush: write out everything waiting in memory, for every open file.
+; ---------------------------------------------------------------------------
+file_flush:
+        push    rbx
+        sub     rsp, 32
+        xor     ebx, ebx
+.next:
+        cmp     ebx, HANDLE_MAX
+        jae     .done
+        imul    rax, rbx, H_SIZE
+        lea     rcx, [FileHandles]
+        add     rax, rcx
+        cmp     qword [rax + H.Kind], KIND_FILE
+        jne     .skip
+        mov     rcx, [rax + H.File]
+        call    fw_flush
+.skip:
+        inc     ebx
+        jmp     .next
+.done:
+        clc
+        lea     rsp, [rsp + 32]
+        pop     rbx
+        ret
+
+section '.data' data readable writeable
+
+FileHandles     rb      HANDLE_MAX * H_SIZE
+OpenFull        rb      PATH_MAX + 1
+OpenFw          rw      PATH_MAX + 1
+FILEINFO_MAX    = 1024
+FileInfoRec     rb      FILEINFO_MAX

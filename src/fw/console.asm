@@ -127,6 +127,36 @@ con_puts:
 ; @book-end
 
 ; ---------------------------------------------------------------------------
+; con_write: print RDX bytes starting at RCX (they need not end in a 0).
+; A line feed (10) starts a new line; carriage returns (13) are skipped,
+; since text files from Windows end their lines with 13, 10. Used for the
+; console's file handles (1 and 2).
+; ---------------------------------------------------------------------------
+con_write:
+        push    rsi
+        push    rdi
+        sub     rsp, 40
+        mov     rsi, rcx
+        mov     rdi, rdx
+.next:
+        test    rdi, rdi
+        jz      .done
+        mov     cl, [rsi]
+        inc     rsi
+        dec     rdi
+        cmp     cl, 13
+        je      .next
+        test    cl, cl
+        jz      .next
+        call    con_putc
+        jmp     .next
+.done:
+        add     rsp, 40
+        pop     rdi
+        pop     rsi
+        ret
+
+; ---------------------------------------------------------------------------
 ; con_putc: print one character. CL = the character.
 ; ---------------------------------------------------------------------------
 con_putc:

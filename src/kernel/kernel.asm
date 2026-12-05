@@ -37,6 +37,7 @@ kernel_init:
         jc      .out
         call    vol_scan                ; find the volumes and name them
         call    path_init               ; */, 0/ and the working prefix
+        call    files_init              ; handles 0, 1, 2: the console
         clc
 .out:
 
