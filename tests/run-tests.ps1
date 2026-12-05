@@ -17,6 +17,8 @@
 #                       (a folder not in tests\disks is looked for in
 #                       build: "disk testprogs PROGS" attaches the test
 #                       programs from tests\programs)
+#   bootfiles <folder>  boot from a copy of build\esp with the files of
+#                       tests\disks\<folder> added (a STARTUP.BAT, say)
 #   image <label> [MB]  attach a fresh, blank, writable FAT16 disk image
 #                       (tools\mkfat.ps1) with that volume label
 #   timeout 30          seconds allowed for each following expect (default 30)
@@ -71,7 +73,15 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
     # more volumes. A writable one is copied fresh into tests\out first, so
     # a test can never change the original.
     $disks = @()
+    $boot = $SpEsp
     foreach ($dl in Get-Content $Case.FullName) {
+        if ($dl -match '^\s*bootfiles\s+(\S+)\s*$') {
+            $boot = Join-Path $outDir "boot-$name"
+            if (Test-Path $boot) { Remove-Item $boot -Recurse -Force }
+            Copy-Item $SpEsp $boot -Recurse
+            Copy-Item (Join-Path $PSScriptRoot "disks\$($Matches[1])\*") $boot -Recurse -Force
+            continue
+        }
         if ($dl -match '^\s*disk\s+(\S+)(?:\s+(\S+))?(?:\s+(rw))?\s*$') {
             $src = Join-Path $PSScriptRoot "disks\$($Matches[1])"
             if (-not (Test-Path $src)) {        # e.g. build\testprogs (chapter 17)
@@ -97,7 +107,7 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
             $disks += @{ Image = $img }
         }
     }
-    $qemuArgs = Get-SpQemuArgs -Headless -Serial "tcp:127.0.0.1:$port,server=on,wait=on" -Disks $disks
+    $qemuArgs = Get-SpQemuArgs -Headless -Serial "tcp:127.0.0.1:$port,server=on,wait=on" -Disks $disks -Boot $boot
     $errLog = Join-Path $outDir "$name.qemu.txt"
     $proc = Start-Process -FilePath $qemu -ArgumentList (Join-SpArgs $qemuArgs) `
         -NoNewWindow -PassThru -RedirectStandardError $errLog
@@ -141,6 +151,7 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
             'timeout'  { $timeout = [int]$arg }
             'disk'     { }                       # (handled before QEMU starts)
             'image'    { }
+            'bootfiles' { }
             'expect'   {
                 $until = (Get-Date).AddSeconds($timeout)
                 $found = $false

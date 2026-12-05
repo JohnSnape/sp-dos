@@ -32,6 +32,8 @@ CommandTable:
         table   n_date,    cmd_date,    s_date,    h_date
         table   n_delete,  cmd_delete,  s_delete,  h_delete
         table   n_echo,    cmd_echo,    s_echo,    h_echo
+        table   n_exec,    cmd_exec,    s_exec,    h_exec
+        table   n_exit,    cmd_exit,    s_exit,    h_exit
         table   n_flush,   cmd_flush,   s_flush,   h_flush
         table   n_fre,     cmd_fre,     s_fre,     h_fre
         table   n_help,    cmd_help,    s_help,    h_help
@@ -49,6 +51,17 @@ CommandTable:
         table   n_unlock,  cmd_unlock,  s_unlock,  h_unlock
         table   n_verify,  cmd_verify,  s_verify,  h_verify
         table   n_version, cmd_ver,     s_version, h_version
+        dd      0
+
+; The commands used in batch files (chapter 19). HELP lists them on one
+; line of their own, so the main list still fits on the screen.
+BatchTable:
+        table   n_call,    cmd_call,    s_call,    h_call
+        table   n_goto,    cmd_goto,    s_goto,    h_goto
+        table   n_if,      cmd_if,      s_if,      h_if
+        table   n_pause,   cmd_pause,   s_pause,   h_pause
+        table   n_rem,     cmd_rem,     s_rem,     h_rem
+        table   n_shift,   cmd_shift,   s_shift,   h_shift
         dd      0
 ; @book-end
 
@@ -90,6 +103,7 @@ cmd_help:
         add     rbx, CMD_SIZE
         jmp     .list
 .listed:
+        dos     DOS_PUTS, addr t_batchcmds
         dos     DOS_PUTS, addr t_more
         jmp     .out
 .one:
@@ -123,10 +137,30 @@ cmd_home:
 ; ECHO [text]: print the text, exactly as typed.
 ; ---------------------------------------------------------------------------
 cmd_echo:
-        sub     rsp, 40
-        dos     DOS_PUTS, r8
+        push    rbx
+        sub     rsp, 32
+        mov     rbx, r8
+        mov     rcx, rbx                ; ECHO ON / ECHO OFF (chapter 19):
+        lea     rdx, [w_on]             ; show batch-file lines as they run,
+        call    str_compare             ; or don't
+        test    eax, eax
+        jnz     .not_on
+        mov     byte [EchoOn], 1
+        jmp     .out
+.not_on:
+        mov     rcx, rbx
+        lea     rdx, [w_off]
+        call    str_compare
+        test    eax, eax
+        jnz     .print
+        mov     byte [EchoOn], 0
+        jmp     .out
+.print:
+        dos     DOS_PUTS, rbx
         dos     DOS_PUTC, 10
-        add     rsp, 40
+.out:
+        add     rsp, 32
+        pop     rbx
         ret
 
 ; ---------------------------------------------------------------------------
@@ -414,6 +448,16 @@ MemTable        dq      6 dup 0
 n_bye      db 'BYE', 0
 n_date     db 'DATE', 0
 n_echo     db 'ECHO', 0
+n_exec     db 'EXEC', 0
+n_exit     db 'EXIT', 0
+n_call     db 'CALL', 0
+n_goto     db 'GOTO', 0
+n_if       db 'IF', 0
+n_pause    db 'PAUSE', 0
+n_rem      db 'REM', 0
+n_shift    db 'SHIFT', 0
+w_on       db 'ON', 0
+w_off      db 'OFF', 0
 n_fre      db 'FRE', 0
 n_help     db 'HELP', 0
 n_home     db 'HOME', 0
@@ -424,6 +468,14 @@ n_version  db 'VERSION', 0
 s_bye      db 'Switch the computer off', 0
 s_date     db 'Show or set the date', 0
 s_echo     db 'Print a line of text', 0
+s_exec     db 'Run a batch file (a text file of commands)', 0
+s_exit     db 'Leave a batch file, or COMMAND', 0
+s_call     db 'Run a batch file, then carry on', 0
+s_goto     db 'Jump to a :label', 0
+s_if       db 'Run a command only if...', 0
+s_pause    db 'Wait for a key', 0
+s_rem      db 'A remark: does nothing', 0
+s_shift    db 'Move the parameters down one', 0
 s_fre      db 'Show how much memory is free', 0
 s_help     db 'List the commands, or explain one', 0
 s_home     db 'Clear the screen', 0
@@ -438,7 +490,38 @@ h_date     db 'DATE [date]', 10
            db '  Example: DATE 2026-11-27', 10, 0
 h_echo     db 'ECHO [text]', 10
            db '  Prints the text, exactly as typed.', 10
-           db '  Example: ECHO Hello there!', 10, 0
+           db '  Example: ECHO Hello there!', 10
+           db '  In batch files, ECHO ON shows each line before it runs; ECHO', 10
+           db '  OFF (the start) doesn''t. @ before a line keeps it quiet.', 10, 0
+h_exec     db 'EXEC file [parameters]', 10
+           db '  Runs a batch file: a text file of commands, one per line.', 10
+           db '  Typing a batch file''s name does the same (NAME.BAT is looked', 10
+           db '  for after NAME.SPX). In the file, %1 to %9 are the parameters.', 10
+           db '  Example: EXEC BACKUP.BAT /DATA', 10, 0
+h_exit     db 'EXIT [number]', 10
+           db '  In a batch file: stops it; the number becomes the RESULT.', 10
+           db '  At the prompt: leaves COMMAND (SP-DOS starts it again).', 10, 0
+h_call     db 'CALL name [parameters]', 10
+           db '  In a batch file: runs another batch file, then carries on', 10
+           db '  with the next line. (Without CALL, the other one would take', 10
+           db '  over.)', 10, 0
+h_goto     db 'GOTO label', 10
+           db '  In a batch file: carries on after the line :label.', 10
+           db '  Example: GOTO DONE ... :DONE', 10, 0
+h_if       db 'IF [NOT] EXIST name command', 10
+           db 'IF [NOT] RESULT number command', 10
+           db 'IF [NOT] text1==text2 command', 10
+           db '  Runs the command only if the name exists, the last program''s', 10
+           db '  exit code was the number, or the two texts are the same.', 10
+           db '  Example: IF "%1"=="" GOTO HELP', 10, 0
+h_pause    db 'PAUSE', 10
+           db '  Waits for a key. Esc stops the batch file.', 10, 0
+h_rem      db 'REM [text]', 10
+           db '  A remark, for whoever reads the batch file. Does nothing.', 10, 0
+h_shift    db 'SHIFT', 10
+           db '  Moves the parameters down: %2 becomes %1, and so on, so a', 10
+           db '  batch file can work through more than nine.', 10, 0
+t_batchcmds db 'In batch files: CALL, GOTO, IF, PAUSE, REM, SHIFT.', 10, 0
 h_fre      db 'FRE', 10
            db '  Shows the computer''s memory, and SP-DOS''s own memory.', 10, 0
 h_help     db 'HELP [command]', 10

@@ -1,0 +1,115 @@
+# Chapter 19: batch files. STARTUP.BAT at start-up (once); typing a batch
+# file's name (NAME.SPX first, then NAME.BAT); %0-%9 and SHIFT; IF EXIST,
+# IF RESULT, IF text==text and NOT; GOTO forwards and back; CALL and
+# chaining; EXIT with a code; ECHO ON/OFF and @; PAUSE and Esc; EXEC.
+bootfiles startup
+disk batch BATCH
+timeout 60
+expect Running STARTUP\.BAT
+expect /SYSTEM/>
+sendline echo [%COUNT%]
+expect \[x\]
+expect /SYSTEM/>
+sendline prefix /BATCH
+expect /BATCH/>
+
+# --- Parameters and SHIFT ----------------------------------------------------
+sendline args one two "three four"
+expect 0=args\.BAT 1=one 2=two 3=three four
+expect after SHIFT: 1=two 2=three four
+expect /BATCH/>
+sendline -args a
+expect 1=a 2= 3=\r?\n
+expect /BATCH/>
+
+# --- IF and GOTO ---------------------------------------------------------------
+sendline flow
+expect No parameter given
+expect ARGS\.BAT is there
+expect NOSUCH\.TXT is not
+expect Last line of FLOW
+expect /BATCH/>
+reject The parameter is
+sendline flow red
+expect The parameter is red\r?\nARGS\.BAT is there
+expect The colour is red
+expect /BATCH/>
+sendline loop a b c
+expect item a\r?\nitem b\r?\nitem c\r?\nloop done
+expect /BATCH/>
+sendline badgoto
+expect Label not found: NOWHERE
+expect /BATCH/>
+reject not reached either
+sendline goto x
+expect That works only in a batch file
+expect /BATCH/>
+
+# --- CALL, and a batch file run from a batch file ---------------------------------
+sendline outer
+expect outer starts\r?\ninner got one\r?\nouter goes on\r?\ninner got two\r?\n/BATCH/>
+reject never shown
+
+# --- RESULT and EXIT -------------------------------------------------------------
+sendline result
+expect zebra not found
+expect apple found
+expect /BATCH/>
+reject wrong
+reject not reached\r
+sendline if result 7 echo seven
+expect seven
+expect /BATCH/>
+sendline if not result 7 echo eight
+sendline echo next
+expect next
+reject eight\r
+
+# --- ECHO ON / OFF and @ -----------------------------------------------------------
+sendline echoon
+expect /BATCH/>ECHO shown twice\r?\nshown twice\r?\nquiet line\r?\n/BATCH/>ECHO OFF\r?\nafter off\r?\n/BATCH/>
+reject /BATCH/>@ECHO
+
+# --- PAUSE -------------------------------------------------------------------------
+sendline pauser
+expect before pause\r?\nPress a key
+send x
+expect after pause\r?\nPress a key
+key esc
+expect /BATCH/>
+reject not after Esc
+
+# --- Esc stops a batch file, even one that never ends -----------------------------
+sendline forever
+wait 1500
+key esc
+expect Batch file stopped\.
+expect /BATCH/>
+sendline echo still fine
+expect still fine
+expect /BATCH/>
+
+# --- EXEC ----------------------------------------------------------------------------
+sendline exec inner hi
+expect inner got hi
+expect /BATCH/>
+sendline exec words.txt
+expect Unknown command: apple
+expect Unknown command: banana
+expect /BATCH/>
+sendline exec nosuch
+expect File not found: nosuch
+expect /BATCH/>
+sendline help
+expect In batch files: CALL, GOTO, IF, PAUSE, REM, SHIFT
+expect /BATCH/>
+sendline if -?
+expect IF \[NOT\] EXIST name command
+expect /BATCH/>
+
+# --- EXIT at the prompt: COMMAND starts again, without STARTUP.BAT ---------------------
+sendline exit
+expect SP-DOS version
+expect /BATCH/>
+sendline echo [%COUNT%]
+expect \[x\]

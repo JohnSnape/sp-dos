@@ -34,17 +34,87 @@ section '.text' code executable readable
 ; COMMAND is a program, and this is where the loader starts it.)
 ; ---------------------------------------------------------------------------
 command_main:
-        sub     rsp, 40
+        push    rbx
+        sub     rsp, 32
+        mov     rbx, rcx                ; RBX = COMMAND's own command line
         call    cmd_banner
         dos     DOS_GETENV, addr n_path ; no PATH yet? Then programs are
-        jnc     .loop                   ; looked for in */SPDOS (chapter 17)
+        jnc     .startup                ; looked for in */SPDOS (chapter 17)
         dos     DOS_SETENV, addr n_path, addr t_defpath
+.startup:
+        ; Chapter 19: SP-DOS starts the first COMMAND with -S, which means
+        ; "run */STARTUP.BAT, if there is one".
+        mov     rcx, rbx
+        call    str_skip_spaces
+        mov     rcx, rax
+        lea     rdx, [w_startup_opt]
+        call    str_compare
+        test    eax, eax
+        jnz     .loop
+        dos     DOS_FILEINFO, addr t_startup, addr StartInfo
+        jc      .loop
+        lea     rcx, [t_startup]
+        xor     edx, edx
+        xor     r8d, r8d
+        call    batch_start
+; @book-begin mainloop
 .loop:
-        call    cmd_prompt
+        cmp     qword [BatchDepth], 0   ; a batch file running? Its next line
+        je      .typed
+        call    batch_check_stop        ; (unless Esc was pressed)
+        lea     rcx, [CmdLine]
+        call    batch_line
+        jc      .loop                   ; (it has just ended)
+        lea     rcx, [CmdLine]
+        call    batch_prepare           ; labels, @ and ECHO ON
+        jc      .loop                   ; (nothing to run on this line)
+        mov     rcx, rax
+        call    cmd_run_line
+        jmp     .loop
+.typed:
+        call    cmd_prompt              ; otherwise, what's typed
         dos     DOS_READLINE, addr CmdLine, LINE_MAX
         lea     rcx, [CmdLine]
         call    cmd_run_line
         jmp     .loop
+; @book-end
+
+; ---------------------------------------------------------------------------
+; batch_prepare: RCX = a line from a batch file. A line starting with : is
+; a label, not a command; @ in front of a command keeps it from being
+; shown; after ECHO ON, each line is shown (after the prompt) before it
+; runs. Returns RAX = the command to run, or carry set for none.
+; ---------------------------------------------------------------------------
+batch_prepare:
+        push    rbx
+        sub     rsp, 32
+        call    str_skip_spaces
+        mov     rbx, rax
+        mov     al, [rbx]
+        test    al, al
+        jz      .nothing                ; an empty line
+        cmp     al, ':'
+        je      .nothing                ; a label
+        cmp     al, '@'
+        jne     .echo
+        inc     rbx                     ; @: run it quietly
+        jmp     .run
+.echo:
+        cmp     byte [EchoOn], 0
+        je      .run
+        call    cmd_prompt
+        dos     DOS_PUTS, rbx
+        dos     DOS_PUTC, 10
+.run:
+        mov     rax, rbx
+        clc
+        jmp     .out
+.nothing:
+        stc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     rbx
+        ret
 
 ; ---------------------------------------------------------------------------
 ; cmd_banner: say who we are.
@@ -226,9 +296,20 @@ cmd_expand:
         jmp     .next
 .percent:
         cmp     byte [rsi + 1], '%'     ; %% -> %
-        jne     .name
+        jne     .param
         inc     rsi
         jmp     .copy
+.param:
+        ; %0 to %9 in a batch file: its parameters (chapter 19).
+        movzx   ecx, byte [rsi + 1]
+        sub     ecx, '0'
+        cmp     ecx, 9
+        ja      .name
+        cmp     qword [BatchDepth], 0
+        je      .name                   ; (typed at the prompt: left alone)
+        add     rsi, 2
+        call    batch_arg               ; RAX = its text
+        jmp     .value
 .name:
         ; Copy the name into NameBuf, up to a closing %.
         lea     rbx, [NameBuf]
@@ -361,7 +442,13 @@ cmd_find:
         lea     rbx, [CommandTable]
 .next:
         cmp     dword [rbx + CMD.Name], 0
-        je      .none                   ; the end of the table
+        jne     .compare
+        lea     rax, [BatchTable]       ; the end of a table: after the
+        cmp     rbx, rax                ; main one, the batch-file commands
+        jae     .none                   ; (chapter 19); after those, no more
+        mov     rbx, rax
+        jmp     .next
+.compare:
         mov     rcx, rbx
         mov     edx, CMD.Name
         call    cmd_field
@@ -518,6 +605,9 @@ Argv            dq      ARG_MAX dup 0
 
 t_defprompt db '$P>', 0
 t_defpath  db '*/SPDOS', 0
+t_startup  db '*/STARTUP.BAT', 0
+w_startup_opt db '-S', 0
+StartInfo  rb FI_SIZE
 n_prompt   db 'PROMPT', 0
 t_helphint db 'Type HELP for a list of commands.', 10, 10, 0
 t_unknown  db 'Unknown command: ', 0

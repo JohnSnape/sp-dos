@@ -251,6 +251,12 @@ con_where:
 ; WaitForKey, which fires as soon as a key is pressed, and try again.
 ; ---------------------------------------------------------------------------
 con_getkey:
+        mov     eax, [PendingKey]       ; a key con_peekkey already took
+        test    eax, eax                ; (chapter 19)?
+        jz      .wait
+        mov     dword [PendingKey], 0
+        ret
+.wait:
         sub     rsp, 40 + 32            ; shadow space, the key, an index (+8 to line up)
 .try:
         mov     rax, [ConIn]
@@ -272,6 +278,34 @@ con_getkey:
         add     rsp, 40 + 32
         ret
 ; @book-end
+
+; ---------------------------------------------------------------------------
+; con_peekkey: has a key been pressed? Doesn't wait (chapter 19).
+;   Returns EAX = the key, as con_getkey would, which stays waiting: the
+;   next con_getkey returns it. Carry set (EAX = 0) if no key is waiting.
+; ---------------------------------------------------------------------------
+con_peekkey:
+        mov     eax, [PendingKey]
+        test    eax, eax
+        jnz     .have
+        sub     rsp, 40 + 8             ; shadow space and the key
+        mov     rax, [ConIn]
+        uefi    [rax + TEXT_INPUT.ReadKeyStroke], rax, addr rsp + 40
+        test    rax, rax
+        js      .none
+        movzx   eax, word [rsp + 40 + INPUT_KEY.ScanCode]
+        shl     eax, 16
+        mov     ax, [rsp + 40 + INPUT_KEY.UnicodeChar]
+        mov     [PendingKey], eax
+        add     rsp, 40 + 8
+.have:
+        clc
+        ret
+.none:
+        add     rsp, 40 + 8
+        xor     eax, eax
+        stc
+        ret
 
 ; @book-begin readline
 ; ---------------------------------------------------------------------------
@@ -628,6 +662,7 @@ con_dec:
 section '.data' data readable writeable
 
 t_ctrlz         db      '^Z', 10, 0
+PendingKey      dd      0               ; a key looked at but not yet taken
 
 ConOut          dq      0               ; the screen's table
 ConIn           dq      0               ; the keyboard's table

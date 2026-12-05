@@ -1,7 +1,7 @@
 ; ===========================================================================
 ; SP-DOS - boot.asm
 ;
-; Chapter 18: Writing Loadable Commands.
+; Chapter 19: Batch Files.
 ;
 ; This is the file FASM assembles into BOOTX64.EFI. It holds very little
 ; itself: the program's starting point, and the list of every other source
@@ -40,7 +40,8 @@ start:
         jc      .no_memory
 .command:
         lea     rcx, [CommandName]      ; run COMMAND...
-        xor     edx, edx
+        mov     rdx, [CommandLine]      ; (-S the first time: STARTUP.BAT)
+        mov     qword [CommandLine], 0
         call    prog_exec
         jnc     .command                ; ...and again, if it ever ends
         mov     rcx, rax                ; it couldn't be loaded: say why
@@ -85,6 +86,8 @@ section '.data' data readable writeable
 
 t_nomem     db 'SP-DOS could not get its memory from the firmware.', 10, 0
 CommandName db '*/SPDOS/COMMAND.SPX', 0
+CommandLine dq t_startup                ; (a pointer: fine in the kernel,
+t_startup   db '-S', 0                  ; which the firmware relocates)
 t_nocommand db ': */SPDOS/COMMAND.SPX', 10
             db 'SP-DOS can''t start without it. Press a key.', 10, 0
 

@@ -119,10 +119,12 @@ DOS_GETENV      = 0x48  ; RCX = name -> RAX = value (carry: not set)
 DOS_SETENV      = 0x49  ; RCX = name, RDX = value (0 or "" removes it)
 DOS_ENVENUM     = 0x4A  ; RCX = 0, 1, 2... -> RAX = "NAME=value" (carry: no more)
 
-; --- 0x50 More file calls (chapter 18) --------------------------------------
+; --- 0x50 More calls (chapter 18 on) ----------------------------------------
 DOS_ISCONSOLE   = 0x50  ; RCX = handle -> RAX = 1 keyboard/screen, 0 a file
+DOS_KEYPEEK     = 0x51  ; -> EAX = a key that's waiting (it stays waiting, for
+                        ;       DOS_GETKEY); carry set if none (doesn't wait)
 
-DOS_FUNCTIONS   = 0x51  ; one more than the highest number so far
+DOS_FUNCTIONS   = 0x52  ; one more than the highest number so far
 
 ; ---------------------------------------------------------------------------
 ; dos: make an SP-DOS call in one line, like the uefi macro.

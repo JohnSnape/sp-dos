@@ -21,4 +21,5 @@ include 'catalog.asm'                   ; CAT, CATALOG, CREATE
 include 'filecmds.asm'                  ; COPY, DELETE, RENAME...
 include 'redirect.asm'                  ; >, >>, < and |
 include 'programs.asm'                  ; running programs
+include 'batch.asm'                     ; batch files
 include '..\lib\string.asm'             ; strings and numbers

@@ -13,7 +13,7 @@
 ; way, but "-/DOCS/TOOL.BIN" runs TOOL.BIN too (if it's really a program),
 ; and a built-in command's name can't get in the way.
 ;
-; (Batch files, NAME.BAT, join the search in chapter 19.)
+; Batch files join the search in chapter 19: NAME.SPX, then NAME.BAT.
 ; ===========================================================================
 
 section '.text' code executable readable
@@ -128,17 +128,19 @@ cmd_program:
 
 ; @book-begin try
 ; ---------------------------------------------------------------------------
-; prog_try: is there a program here? If so, run it.
+; prog_try: is there a program or batch file here? If so, run it.
 ;   RCX = a pathname to try (in a buffer with room to add ".SPX")
 ;   RDX = the command line to give it
-;   R8  = 1 to accept any extension (for -name), 0 for .SPX only
+;   R8  = 1 to accept any extension (for -name), 0 for .SPX and .BAT only
 ;   Carry set if there's nothing to run there.
+; With no extension, NAME.SPX is tried, then NAME.BAT (chapter 19).
 ; ---------------------------------------------------------------------------
 prog_try:
         push    rbx
         push    rsi
         push    rdi
-        sub     rsp, 32
+        push    r12
+        sub     rsp, 40
         mov     rsi, rcx
         mov     rdi, rdx
         mov     rbx, r8
@@ -163,26 +165,49 @@ prog_try:
 .scanned:
         test    rdx, rdx
         jnz     .has_ext
-        lea     rdx, [w_spx]            ; none: add .SPX
+        mov     r12, rcx                ; R12 = the end of the name
+        lea     rdx, [w_spx]            ; none: NAME.SPX...
         call    str_copy
-        jmp     .look
+        call    .exists
+        jnc     .program
+        mov     rcx, r12                ; ...then NAME.BAT
+        lea     rdx, [w_bat]
+        call    str_copy
+        call    .exists
+        jnc     .batch
+        jmp     .nothing
 .has_ext:
-        test    rbx, rbx
-        jnz     .look                   ; -name: any extension will do
-        mov     rcx, rdx
+        mov     r12, rdx                ; R12 = the extension
+        mov     rcx, r12
+        lea     rdx, [w_bat]
+        call    str_compare
+        test    eax, eax
+        jz      .bat_ext
+        mov     rcx, r12
         lea     rdx, [w_spx]
         call    str_compare
         test    eax, eax
-        jnz     .nothing                ; not .SPX: not a program
-
-.look:
-        dos     DOS_FILEINFO, rsi, addr ProgInfo
+        jz      .spx_ext
+        test    rbx, rbx
+        jz      .nothing                ; another extension: only for -name
+.spx_ext:
+        call    .exists
         jc      .nothing
-        test    qword [ProgInfo + FI.Attr], FILE_DIRECTORY
-        jnz     .nothing
+.program:
         dos     DOS_EXEC, rsi, rdi      ; run it
         jc      .error
-        mov     [LastResult], rax       ; its exit code (for chapter 19)
+        mov     [LastResult], rax       ; its exit code (for IF RESULT)
+        clc
+        jmp     .out
+.bat_ext:
+        call    .exists
+        jc      .nothing
+.batch:
+        mov     rcx, rsi                ; a batch file: start it; COMMAND's
+        mov     rdx, rdi                ; main loop reads its lines
+        movzx   r8d, byte [BatchNest]
+        call    batch_start
+        jc      .error
         clc
         jmp     .out
 .error:
@@ -194,10 +219,23 @@ prog_try:
 .nothing:
         stc
 .out:
-        lea     rsp, [rsp + 32]
+        lea     rsp, [rsp + 40]
+        pop     r12
         pop     rdi
         pop     rsi
         pop     rbx
+        ret
+
+; .exists: carry clear if RSI names a file (not a folder).
+.exists:
+        sub     rsp, 40
+        dos     DOS_FILEINFO, rsi, addr ProgInfo
+        jc      .exists_out
+        test    qword [ProgInfo + FI.Attr], FILE_DIRECTORY
+        jz      .exists_out             ; (TEST clears the carry flag)
+        stc
+.exists_out:
+        lea     rsp, [rsp + 40]
         ret
 ; @book-end
 

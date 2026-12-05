@@ -1,0 +1,7 @@
+:AGAIN
+IF "%1"=="" GOTO DONE
+ECHO item %1
+SHIFT
+GOTO AGAIN
+:DONE
+ECHO loop done

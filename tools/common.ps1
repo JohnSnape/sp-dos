@@ -106,7 +106,7 @@ function Invoke-SpProgram([string]$Source, [string]$Output) {
 #             'tcp:127.0.0.1:5555,server=on,wait=on'
 #   -Headless : no window at all (used by the tests)
 function Get-SpQemuArgs {
-    param([string]$Serial = 'none', [switch]$Headless, [object[]]$Disks = @())
+    param([string]$Serial = 'none', [switch]$Headless, [object[]]$Disks = @(), [string]$Boot = $SpEsp)
 
     $qemu  = Get-SpQemu
     $share = Join-Path (Split-Path -Parent $qemu) 'share'
@@ -130,7 +130,7 @@ function Get-SpQemuArgs {
         # build\esp served to the PC as a read-only FAT disk named SYSTEM.
         # It's attached as a virtio disk because QEMU's SATA disks can't be
         # read-only.
-        '-drive', ('if=virtio,format=raw,readonly=on,file.driver=vvfat,file.label=SYSTEM,file.dir=' + (ConvertTo-SpQemuPath $SpEsp)),
+        '-drive', ('if=virtio,format=raw,readonly=on,file.driver=vvfat,file.label=SYSTEM,file.dir=' + (ConvertTo-SpQemuPath $Boot)),
         '-net', 'none',
         '-serial', $Serial
     )

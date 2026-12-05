@@ -98,6 +98,7 @@ DosTable:
         dq      dos_envenum             ; 0x4A DOS_ENVENUM
         dq      5 dup (dos_bad)         ; 0x4B-0x4F (unused)
         dq      std_is_console          ; 0x50 DOS_ISCONSOLE
+        dq      dos_keypeek             ; 0x51 DOS_KEYPEEK
 ; @book-end
 
 section '.text' code executable readable
@@ -128,6 +129,7 @@ name:
 }
 
 wrap    dos_getkey, con_getkey
+wrapc   dos_keypeek, con_peekkey
 wrap    dos_clear, con_clear
 wrap    dos_color, con_color
 wrap    dos_goto, con_goto

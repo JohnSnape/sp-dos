@@ -1,0 +1,2 @@
+:TOP
+GOTO TOP
