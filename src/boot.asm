@@ -1,15 +1,16 @@
 ; ===========================================================================
 ; SP-DOS - boot.asm
 ;
-; Chapter 2: Hello, Firmware.
+; Chapter 3: An x64 Crash Course.
 ;
 ; When a PC with UEFI firmware starts, the firmware looks on each disk for
 ; a file named \EFI\BOOT\BOOTX64.EFI, loads it into memory and calls it like
 ; a subroutine. This file is that program.
 ;
-; It now uses two firmware services: it switches off the firmware's
-; watchdog timer, then prints a greeting on the screen. Then it returns,
-; and the firmware carries on with the next thing on its boot list.
+; It switches off the firmware's watchdog timer, prints a greeting, then
+; runs the chapter 3 examples (crash.asm), each of which prints its result
+; using the routines in print.asm. Then it returns, and the firmware
+; carries on with the next thing on its boot list.
 ; ===========================================================================
 
 ; Tell FASM what kind of file to produce. "PE64" is the 64-bit Windows
@@ -55,11 +56,18 @@ start:
         mov     rax, [rax + SYSTEM_TABLE.ConOut]
         uefi    [rax + TEXT_OUTPUT.OutputString], rax, addr hello
 
+        ; Run the chapter 3 examples.
+        call    examples
+
         ; Give back the stack space and return success to the firmware.
         add     rsp, 40
         xor     eax, eax                ; EFI_SUCCESS
         ret
 ; @book-end
+
+; The printing routines, and the chapter 3 examples that use them.
+include 'print.asm'
+include 'crash.asm'
 
 ; ---------------------------------------------------------------------------
 ; The data section: variables and text. "readable writeable" because we

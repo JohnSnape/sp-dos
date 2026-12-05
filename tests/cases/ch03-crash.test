@@ -1,0 +1,21 @@
+# Chapter 3: every crash-course example prints the result it should.
+timeout 90
+expect Hello from SP-DOS!
+expect Chapter 3: an x64 crash course
+expect 3\.1 mov rax, 0x1234\s+0000000000001234
+expect 3\.1 mov rax, 255\s+00000000000000FF
+expect 3\.2 100 \+ 23\s+000000000000007B
+expect 3\.2 5 - 8\s+FFFFFFFFFFFFFFFD
+expect 3\.3 mov al, 0 \(RAX all Fs\)\s+FFFFFFFFFFFFFF00
+expect 3\.3 mov eax, 0x12345678\s+0000000012345678
+expect 3\.4 third number in table\s+000000000000001E
+expect 3\.4 table entry 3\s+0000000000000028
+expect 3\.5 1 \+ 2 \+ \.\.\. \+ 10\s+0000000000000037
+expect 3\.6 larger of 0x1F, 0x2A\s+000000000000002A
+expect 3\.7 two PUSHes move RSP by\s+0000000000000010
+expect 3\.8 square\(12\)\s+0000000000000090
+expect 3\.9 1 shifted left 10 times\s+0000000000000400
+# The load address changes from run to run, so accept any 16 hex digits.
+expect 3\.10 our code starts at\s+[0-9A-F]{16}
+expect BdsDxe: loading Boot0000 "UiApp"
+reject X64 Exception
