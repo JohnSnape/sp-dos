@@ -1,0 +1,32 @@
+# Chapter 5: every string and number routine gives the right answer, and
+# the adding machine reads, totals and reports numbers.
+timeout 90
+expect Chapter 5: strings and numbers
+expect Decimal: 0\s+-> 0\r?\n
+expect Decimal: 1234567890\s+-> 1234567890
+expect With commas: 1234567890\s+-> 1,234,567,890
+expect Largest 64-bit number\s+-> 18,446,744,073,709,551,615
+expect Length of "SP-DOS"\s+-> 6
+expect Upper case of "Hello, World"\s+-> "HELLO, WORLD"
+expect Compare "apple" and "APPLE"\s+-> the same
+expect Compare "apple" and "banana"\s+-> the first comes earlier
+expect Compare "banana" and "apple"\s+-> the first comes later
+expect Read "  1234"\s+-> 1234\r?\n
+expect Read "0x1F"\s+-> 31\r?\n
+expect Read "12abc"\s+-> 12, then "abc"
+expect Read "abc"\s+-> not a number
+expect Read 20 nines\s+-> not a number
+expect 8 bits to 16 and back\s+-> "Round trip"
+expect Adding machine
+sendline 10 20 0x10
+expect = 46  \(hex 000000000000002E\)
+sendline 1000000 2000000
+expect = 3,000,000
+sendline 5 six 7
+expect Not a number, or too big: six 7
+sendline   0xFFFFFFFFFFFFFFFF
+expect = 18,446,744,073,709,551,615
+key enter
+expect Goodbye!
+expect BdsDxe: loading Boot0000 "UiApp"
+reject X64 Exception
