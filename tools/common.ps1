@@ -56,7 +56,47 @@ function Invoke-SpBuild {
     $efi = Join-Path $out 'BOOTX64.EFI'
     & $fasm $src $efi | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "FASM reported errors in $src." }
+
+    # The programs (chapter 17): COMMAND, and every .asm in src\programs,
+    # into the boot disk's SPDOS folder. The test programs go into
+    # build\testprogs, which tests can attach as a volume.
+    $spdos = Join-Path $SpEsp 'SPDOS'
+    New-Item -ItemType Directory -Force $spdos | Out-Null
+    Invoke-SpProgram (Join-Path $SpRoot 'src\command\main.asm') (Join-Path $spdos 'COMMAND.SPX')
+    foreach ($p in Get-ChildItem (Join-Path $SpRoot 'src\programs\*.asm') -ErrorAction SilentlyContinue) {
+        Invoke-SpProgram $p.FullName (Join-Path $spdos ($p.BaseName.ToUpper() + '.SPX'))
+    }
+    $tests = Join-Path $SpBuild 'testprogs'
+    New-Item -ItemType Directory -Force $tests | Out-Null
+    foreach ($p in Get-ChildItem (Join-Path $SpRoot 'tests\programs\*.asm') -ErrorAction SilentlyContinue) {
+        Invoke-SpProgram $p.FullName (Join-Path $tests ($p.BaseName.ToUpper() + '.SPX'))
+    }
     return $efi
+}
+
+# Assemble one program into an .SPX file, twice: at the usual origin and
+# at another one. The two must be byte for byte the same; if not, the
+# program holds an address that only works at one place in memory (see
+# include\program.inc), and it would crash wherever it was loaded.
+function Invoke-SpProgram([string]$Source, [string]$Output) {
+    $fasm = Get-SpFasm
+    $env:INCLUDE = Join-Path $SpRoot 'include'
+    & $fasm $Source $Output | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "FASM reported errors in $Source." }
+    $check = "$Output.check"
+    & $fasm -d SPX_ORG=0x20000000000 $Source $check | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "FASM reported errors in $Source (second origin)." }
+    $a = [IO.File]::ReadAllBytes($Output)
+    $b = [IO.File]::ReadAllBytes($check)
+    Remove-Item $check
+    $bad = @()
+    for ($i = 0; $i -lt $a.Length -and $bad.Count -lt 8; $i++) {
+        if ($a[$i] -ne $b[$i]) { $bad += ('0x{0:X}' -f $i) }
+    }
+    if ($a.Length -ne $b.Length -or $bad.Count) {
+        Remove-Item $Output
+        throw "$Source holds an address of its own (bytes differ at $($bad -join ', ')). Use LEA, or a distance between two labels."
+    }
 }
 
 # Put together QEMU's arguments.

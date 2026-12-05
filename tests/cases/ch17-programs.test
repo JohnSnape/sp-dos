@@ -1,0 +1,83 @@
+# Chapter 17: COMMAND is itself a program (0/ is its folder); programs are
+# found in the working prefix, then each PATH folder; they get their command
+# line and their own pathname; 0/ follows the running program and comes back
+# afterwards; exit codes, including DOS_EXIT from deep inside; SP-DOS frees
+# the memory and closes the files a program leaves behind; -name; errors.
+disk docs DOCS
+disk testprogs PROGS
+image DATA
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline path
+expect \*/SPDOS
+expect /SYSTEM/>
+sendline hello one   two
+expect Hello from an SP-DOS program!
+expect Command line: one   two
+expect (?i)My pathname:  /SYSTEM/SPDOS/HELLO\.SPX
+expect Prefix 0/:    /SYSTEM/SPDOS/
+expect /SYSTEM/>
+sendline prefix /PROGS
+expect /PROGS/>
+sendline runner */SPDOS/HELLO.SPX 42
+expect Command line: 42
+expect Leaving with exit code 42
+expect Exit code: 42
+expect Blocks before: (\d+), after: \1\r?\n
+expect RUNNER 0/: /PROGS/
+expect /PROGS/>
+sendline runner LEAKY.SPX
+expect LEAKY has blocks in use: [3-9]
+expect LEAKY opened 1[0-3] files
+expect Exit code: 5
+expect Blocks before: (\d+), after: \1\r?\n
+expect /PROGS/>
+sendline leaky
+expect LEAKY opened 1[0-3] files
+expect /PROGS/>
+sendline type /DOCS/README.TXT
+expect Hello from the DOCS disk
+expect /PROGS/>
+sendline recurse
+expect \*{7}\r?\nToo many programs running
+expect /PROGS/>
+sendline runner nosuch
+expect File not found
+expect /PROGS/>
+sendline -runner.spx */SPDOS/HELLO.SPX
+expect Exit code: 0
+expect /PROGS/>
+sendline -hello
+expect Hello from an SP-DOS program!
+expect /PROGS/>
+sendline /SYSTEM/SPDOS/HELLO
+expect (?i)My pathname:  /SYSTEM/SPDOS/HELLO\.SPX
+expect /PROGS/>
+sendline -/DOCS/README.TXT
+expect Not an SP-DOS program: /DOCS/README\.TXT
+expect /PROGS/>
+sendline readme.txt
+expect Unknown command: readme\.txt
+expect /PROGS/>
+sendline -nosuch
+expect File not found: nosuch
+expect /PROGS/>
+sendline path ;
+sendline hello
+expect Unknown command: hello
+expect /PROGS/>
+sendline path /NOVOL;*/SPDOS
+sendline hello
+expect (?i)My pathname:  /SYSTEM/SPDOS/HELLO\.SPX
+expect /PROGS/>
+sendline echo still here
+expect still here
+expect /PROGS/>
+sendline prefix /DATA
+expect /DATA/>
+sendline hello redirected > hello.txt
+expect /DATA/>
+sendline type hello.txt
+expect Command line: redirected
+expect /DATA/>

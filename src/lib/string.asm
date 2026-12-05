@@ -14,7 +14,6 @@
 ;   str_to_utf16    8-bit string -> the firmware's 16-bit form
 ;   utf16_to_str    the firmware's 16-bit form -> 8-bit string
 ;   num_to_dec      a number -> decimal digits, optionally with commas
-;   con_dec         print a number in decimal
 ;   str_to_num      decimal or 0x-hex digits -> a number
 ;
 ; All follow the firmware's calling convention (arguments in RCX, RDX, R8,
@@ -240,20 +239,6 @@ num_to_dec:
         pop     rdi
         ret
 ; @book-end
-
-; ---------------------------------------------------------------------------
-; con_dec: print a number in decimal.
-;   RCX = the number, RDX = 1 for commas between thousands, 0 for none.
-; ---------------------------------------------------------------------------
-con_dec:
-        sub     rsp, 40 + 32
-        mov     r8, rdx
-        lea     rdx, [rsp + 40]
-        call    num_to_dec
-        lea     rcx, [rsp + 40]
-        call    con_puts
-        add     rsp, 40 + 32
-        ret
 
 ; @book-begin parse
 ; ---------------------------------------------------------------------------

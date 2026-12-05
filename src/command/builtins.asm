@@ -13,34 +13,43 @@ section '.data' data readable writeable
 ; ---------------------------------------------------------------------------
 ; The command table: name, routine, summary, full help. Kept in
 ; alphabetical order, so HELP lists them that way. A 0 marks the end.
+; Each part is a distance from the start of the table, not an address
+; (see cmd_field in command.asm): the table macro writes "n_bye -
+; CommandTable" and so on, as four 32-bit numbers.
 ; ---------------------------------------------------------------------------
+macro table name, routine, summary, help
+{
+        dd      name - CommandTable, routine - CommandTable
+        dd      summary - CommandTable, help - CommandTable
+}
+
 CommandTable:
-        dq      n_bye,     cmd_bye,     s_bye,     h_bye
-        dq      n_cat,     cmd_cat,     s_cat,     h_cat
-        dq      n_catalog, cmd_catalog, s_catalog, h_catalog
-        dq      n_copy,    cmd_copy,    s_copy,    h_copy
-        dq      n_create,  cmd_create,  s_create,  h_create
-        dq      n_date,    cmd_date,    s_date,    h_date
-        dq      n_delete,  cmd_delete,  s_delete,  h_delete
-        dq      n_echo,    cmd_echo,    s_echo,    h_echo
-        dq      n_flush,   cmd_flush,   s_flush,   h_flush
-        dq      n_fre,     cmd_fre,     s_fre,     h_fre
-        dq      n_help,    cmd_help,    s_help,    h_help
-        dq      n_home,    cmd_home,    s_home,    h_home
-        dq      n_lock,    cmd_lock,    s_lock,    h_lock
-        dq      n_online,  cmd_online,  s_online,  h_online
-        dq      n_path,    cmd_path,    s_path,    h_path
-        dq      n_prefix,  cmd_prefix,  s_prefix,  h_prefix
-        dq      n_promptc, cmd_promptc, s_prompt,  h_prompt
-        dq      n_rename,  cmd_rename,  s_rename,  h_rename
-        dq      n_restart, cmd_restart, s_restart, h_restart
-        dq      n_set,     cmd_set,     s_set,     h_set
-        dq      n_time,    cmd_time,    s_time,    h_time
-        dq      n_type,    cmd_type,    s_type,    h_type
-        dq      n_unlock,  cmd_unlock,  s_unlock,  h_unlock
-        dq      n_verify,  cmd_verify,  s_verify,  h_verify
-        dq      n_version, cmd_ver,     s_version, h_version
-        dq      0
+        table   n_bye,     cmd_bye,     s_bye,     h_bye
+        table   n_cat,     cmd_cat,     s_cat,     h_cat
+        table   n_catalog, cmd_catalog, s_catalog, h_catalog
+        table   n_copy,    cmd_copy,    s_copy,    h_copy
+        table   n_create,  cmd_create,  s_create,  h_create
+        table   n_date,    cmd_date,    s_date,    h_date
+        table   n_delete,  cmd_delete,  s_delete,  h_delete
+        table   n_echo,    cmd_echo,    s_echo,    h_echo
+        table   n_flush,   cmd_flush,   s_flush,   h_flush
+        table   n_fre,     cmd_fre,     s_fre,     h_fre
+        table   n_help,    cmd_help,    s_help,    h_help
+        table   n_home,    cmd_home,    s_home,    h_home
+        table   n_lock,    cmd_lock,    s_lock,    h_lock
+        table   n_online,  cmd_online,  s_online,  h_online
+        table   n_path,    cmd_path,    s_path,    h_path
+        table   n_prefix,  cmd_prefix,  s_prefix,  h_prefix
+        table   n_promptc, cmd_promptc, s_prompt,  h_prompt
+        table   n_rename,  cmd_rename,  s_rename,  h_rename
+        table   n_restart, cmd_restart, s_restart, h_restart
+        table   n_set,     cmd_set,     s_set,     h_set
+        table   n_time,    cmd_time,    s_time,    h_time
+        table   n_type,    cmd_type,    s_type,    h_type
+        table   n_unlock,  cmd_unlock,  s_unlock,  h_unlock
+        table   n_verify,  cmd_verify,  s_verify,  h_verify
+        table   n_version, cmd_ver,     s_version, h_version
+        dd      0
 ; @book-end
 
 section '.text' code executable readable
@@ -57,9 +66,12 @@ cmd_help:
         dos     DOS_PUTS, addr t_commands
         lea     rbx, [CommandTable]
 .list:
-        mov     rsi, [rbx + CMD.Name]
-        test    rsi, rsi
-        jz      .listed
+        cmp     dword [rbx + CMD.Name], 0
+        je      .listed
+        mov     rcx, rbx
+        mov     edx, CMD.Name
+        call    cmd_field
+        mov     rsi, rax
         dos     DOS_PUTS, addr t_indent
         dos     DOS_PUTS, rsi
         mov     rcx, rsi                ; pad the name to 11 characters
@@ -70,7 +82,10 @@ cmd_help:
         dos     DOS_PUTC, ' '
         dec     rsi
         jg      .pad
-        dos     DOS_PUTS, [rbx + CMD.Summary]
+        mov     rcx, rbx
+        mov     edx, CMD.Summary
+        call    cmd_field
+        dos     DOS_PUTS, rax
         dos     DOS_PUTC, 10
         add     rbx, CMD_SIZE
         jmp     .list

@@ -14,15 +14,23 @@
 section '.text' code executable readable
 
 ; ---------------------------------------------------------------------------
-; fw_alloc_pages: RCX = number of 4 KB pages.
+; fw_alloc_pages: RCX = number of 4 KB pages, for data.
+; fw_alloc_code:  the same, for a program's code (chapter 17). The firmware
+;   may forbid running instructions from data memory, so a program has to
+;   be loaded into memory marked as code.
 ;   Returns RAX = their address; carry set (RAX = ERR_NO_MEMORY) if the
 ;   firmware can't supply them.
 ; ---------------------------------------------------------------------------
+fw_alloc_code:
+        mov     edx, EFI_LOADER_CODE
+        jmp     fw_alloc_type
 fw_alloc_pages:
+        mov     edx, EFI_LOADER_DATA
+fw_alloc_type:
         sub     rsp, 40 + 16            ; shadow space + the address it fills in
         mov     r8, rcx
         mov     rax, [BootServices]
-        uefi    [rax + BOOT_SERVICES.AllocatePages], ALLOCATE_ANY_PAGES, EFI_LOADER_DATA, r8, addr rsp + 40
+        uefi    [rax + BOOT_SERVICES.AllocatePages], ALLOCATE_ANY_PAGES, rdx, r8, addr rsp + 40
         test    rax, rax
         js      .fail
         mov     rax, [rsp + 40]
@@ -46,7 +54,7 @@ fw_alloc_at:
         mov     rax, [BootServices]
         uefi    [rax + BOOT_SERVICES.AllocatePages], ALLOCATE_ADDRESS, EFI_LOADER_DATA, r8, addr rsp + 40
         test    rax, rax
-        js      fw_alloc_pages.fail
+        js      fw_alloc_type.fail
         add     rsp, 40 + 16
         clc
         ret
@@ -63,15 +71,15 @@ fw_alloc_low:
         mov     rax, [BootServices]
         uefi    [rax + BOOT_SERVICES.AllocatePages], ALLOCATE_MAX_ADDRESS, EFI_LOADER_DATA, r8, addr rsp + 40
         test    rax, rax
-        js      fw_alloc_pages.fail
+        js      fw_alloc_type.fail
         mov     rax, [rsp + 40]
         add     rsp, 40 + 16
         clc
         ret
 
 ; ---------------------------------------------------------------------------
-; fw_free_pages: RCX = the pages' address, RDX = how many pages. Give them
-; back to the firmware.
+; fw_free_pages: RCX = an address from fw_alloc_pages or fw_alloc_code,
+; RDX = how many pages. Give them back to the firmware.
 ; ---------------------------------------------------------------------------
 fw_free_pages:
         sub     rsp, 40

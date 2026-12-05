@@ -19,21 +19,26 @@
 
 ARG_MAX         = 32                    ; the most words on one line
 
-; One entry in the command table (builtins.asm): four addresses.
+; One entry in the command table (builtins.asm): four distances, each
+; counted from the start of the table (see cmd_field).
 CMD.Name        = 0                     ; the command's name
-CMD.Routine     = 8                     ; the routine that does it
-CMD.Summary     = 16                    ; one line, for HELP's list
-CMD.Help        = 24                    ; the full help, for HELP name
-CMD_SIZE        = 32
+CMD.Routine     = 4                     ; the routine that does it
+CMD.Summary     = 8                     ; one line, for HELP's list
+CMD.Help        = 12                    ; the full help, for HELP name
+CMD_SIZE        = 16
 
 section '.text' code executable readable
 
 ; ---------------------------------------------------------------------------
-; command_main: COMMAND's main loop. Never returns.
+; command_main: COMMAND's main loop. Never returns. (Since chapter 17,
+; COMMAND is a program, and this is where the loader starts it.)
 ; ---------------------------------------------------------------------------
 command_main:
         sub     rsp, 40
         call    cmd_banner
+        dos     DOS_GETENV, addr n_path ; no PATH yet? Then programs are
+        jnc     .loop                   ; looked for in */SPDOS (chapter 17)
+        dos     DOS_SETENV, addr n_path, addr t_defpath
 .loop:
         call    cmd_prompt
         dos     DOS_READLINE, addr CmdLine, LINE_MAX
@@ -345,7 +350,7 @@ cmd_tokenize:
 ; @book-begin lookup
 ; ---------------------------------------------------------------------------
 ; cmd_find: RCX = a command name. Returns RAX = its entry in CommandTable,
-; or carry set if there's no such command. Each entry is four addresses:
+; or carry set if there's no such command. Each entry holds four things:
 ; the name, the routine, a one-line summary, and the full help text.
 ; ---------------------------------------------------------------------------
 cmd_find:
@@ -355,9 +360,12 @@ cmd_find:
         mov     rsi, rcx
         lea     rbx, [CommandTable]
 .next:
-        mov     rdx, [rbx + CMD.Name]
-        test    rdx, rdx
-        jz      .none                   ; the end of the table
+        cmp     dword [rbx + CMD.Name], 0
+        je      .none                   ; the end of the table
+        mov     rcx, rbx
+        mov     edx, CMD.Name
+        call    cmd_field
+        mov     rdx, rax
         mov     rcx, rsi
         call    str_compare             ; (ignores upper and lower case)
         test    eax, eax
@@ -374,6 +382,22 @@ cmd_find:
         lea     rsp, [rsp + 40]
         pop     rsi
         pop     rbx
+        ret
+
+; ---------------------------------------------------------------------------
+; cmd_field: RCX = an entry in CommandTable, RDX = which part (CMD.Name,
+; CMD.Routine...). Returns RAX = its address.
+;
+; The table can't simply hold addresses: COMMAND is a program, loaded
+; wherever there's room, so it can't know any address before it runs. Each
+; part holds instead how far its target is from the start of the table,
+; and adding the table's address (found with LEA, relative to RIP) gives
+; the real address.
+; ---------------------------------------------------------------------------
+cmd_field:
+        movsxd  rax, dword [rcx + rdx]
+        lea     rdx, [CommandTable]
+        add     rax, rdx
         ret
 
 ; ---------------------------------------------------------------------------
@@ -425,12 +449,19 @@ cmd_dispatch:
         call    cmd_show_help
         jmp     .out
 .run:
+        mov     rcx, rbx
+        mov     edx, CMD.Routine
+        call    cmd_field
         mov     rcx, rdi
         lea     rdx, [Argv]
         mov     r8, rsi
-        call    qword [rbx + CMD.Routine]
+        call    rax
         jmp     .out
 .unknown:
+        mov     rcx, [Argv]             ; not built in: a program? (chapter 17)
+        mov     rdx, rsi
+        call    cmd_program
+        jnc     .out
         dos     DOS_EPUTS, addr t_unknown       ; errors go to handle 2:
         dos     DOS_EPUTS, [Argv]               ; still on the screen when
         dos     DOS_EPUTS, addr t_unknown2      ; output is redirected
@@ -447,7 +478,9 @@ cmd_dispatch:
 ; ---------------------------------------------------------------------------
 cmd_show_help:
         sub     rsp, 40
-        dos     DOS_PUTS, [rcx + CMD.Help]
+        mov     edx, CMD.Help
+        call    cmd_field
+        dos     DOS_PUTS, rax
         add     rsp, 40
         ret
 
@@ -484,6 +517,7 @@ TokBuf          rb      LINE_MAX + ARG_MAX + 2
 Argv            dq      ARG_MAX dup 0
 
 t_defprompt db '$P>', 0
+t_defpath  db '*/SPDOS', 0
 n_prompt   db 'PROMPT', 0
 t_helphint db 'Type HELP for a list of commands.', 10, 10, 0
 t_unknown  db 'Unknown command: ', 0

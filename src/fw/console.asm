@@ -593,6 +593,22 @@ con_readline:
         call    con_goto
         add     rsp, 40
         ret
+
+; ---------------------------------------------------------------------------
+; con_dec: print a number in decimal. (It's here, not in lib\string.asm,
+; because it prints: programs have their own copy of the string library.)
+;   RCX = the number, RDX = 1 for commas between thousands, 0 for none.
+; ---------------------------------------------------------------------------
+con_dec:
+        sub     rsp, 40 + 32
+        mov     r8, rdx
+        lea     rdx, [rsp + 40]
+        call    num_to_dec
+        lea     rcx, [rsp + 40]
+        call    con_puts
+        add     rsp, 40 + 32
+        ret
+
 section '.data' data readable writeable
 
 ConOut          dq      0               ; the screen's table

@@ -13,7 +13,7 @@ expect /DOCS/
 expect /UNNAMED\.1/
 expect working  /SYSTEM/
 expect \*/       /SYSTEM/
-expect 0/       /SYSTEM/EFI/BOOT/
+expect 0/       /SYSTEM/SPDOS/
 
 sendline prefix /docs
 expect /DOCS/>
@@ -44,7 +44,7 @@ expect /DOCS/LETTERS/>
 sendline prefix */
 expect /SYSTEM/>
 sendline prefix 0/
-expect /SYSTEM/EFI/BOOT/>
+expect /SYSTEM/SPDOS/>
 sendline prefix 2/
 expect /UNNAMED\.1/>
 sendline online

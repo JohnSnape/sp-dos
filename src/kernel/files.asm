@@ -33,19 +33,9 @@ KIND_FREE       = 0
 KIND_CONSOLE    = 1
 KIND_FILE       = 2
 KIND_FOLDER     = 3                     ; (chapter 14)
-
-; SP-DOS's own file information record (DOS_FILEINFO, and chapter 14's
-; folder entries, which add the name).
-FI.Size         = 0                     ; length in bytes
-FI.Attr         = 8                     ; FILE_READ_ONLY, FILE_DIRECTORY...
-FI.CDate        = 16                    ; created: packed date (32 bits)
-FI.CTime        = 20                    ;          packed time
-FI.MDate        = 24                    ; modified
-FI.MTime        = 28
-FI.Name         = 32                    ; (folder entries only)
-                                        ; (FI_SIZE = 32 and DIRENT_SIZE =
-                                        ; 288, OPEN_READ = 1, OPEN_WRITE = 2:
-                                        ; see dos.inc)
+                                        ; (SP-DOS's file information record,
+                                        ; FI.Size and the rest, is in dos.inc:
+                                        ; programs use it too)
 
 section '.text' code executable readable
 
@@ -94,6 +84,9 @@ handle_free:
         inc     eax
         jmp     .next
 .found:
+        lea     rcx, [HandleOwner]      ; it will belong to the program
+        mov     r8, [ProgLevel]         ; running now (chapter 17)
+        mov     [rcx + rax], r8b
         clc
         ret
 .none:
@@ -518,9 +511,42 @@ file_flush:
         pop     rbx
         ret
 
+; ---------------------------------------------------------------------------
+; files_close_owned: RCX = a program's level. Close every file (and folder)
+; it left open, for when it ends (chapter 17).
+; ---------------------------------------------------------------------------
+files_close_owned:
+        push    rbx
+        push    rsi
+        sub     rsp, 40
+        mov     rsi, rcx
+        mov     ebx, 3                  ; (0-2 are the console)
+.next:
+        cmp     ebx, HANDLE_MAX
+        jae     .done
+        imul    rax, rbx, H_SIZE
+        lea     rcx, [FileHandles]
+        cmp     qword [rcx + rax + H.Kind], KIND_FREE
+        je      .skip
+        lea     rcx, [HandleOwner]
+        movzx   eax, byte [rcx + rbx]
+        cmp     rax, rsi
+        jne     .skip
+        mov     ecx, ebx
+        call    file_close
+.skip:
+        inc     ebx
+        jmp     .next
+.done:
+        add     rsp, 40
+        pop     rsi
+        pop     rbx
+        ret
+
 section '.data' data readable writeable
 
 FileHandles     rb      HANDLE_MAX * H_SIZE
+HandleOwner     rb      HANDLE_MAX      ; the program each one belongs to
 OpenFull        rb      PATH_MAX + 1
 OpenFw          rw      PATH_MAX + 1
 FILEINFO_MAX    = 1024

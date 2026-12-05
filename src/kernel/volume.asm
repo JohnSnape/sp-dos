@@ -21,7 +21,7 @@ VOL.Root        = 40                    ; its top folder, open
 VOL.Handle      = 48                    ; the firmware's handle for it
 VOL.Flags       = 56                    ; VOL_BOOT if SP-DOS started from it
 VOL_SIZE        = 64
-VOL_BOOT        = 1
+                                        ; (VOL_BOOT = 1: see dos.inc)
 VOLNAME_MAX     = 36                    ; (leaves room for ".9")
 
 section '.text' code executable readable

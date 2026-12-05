@@ -124,7 +124,8 @@ BOOT_SERVICES.SetWatchdogTimer  = 256   ; (Timeout, Code, DataSize, Data)
 ALLOCATE_ANY_PAGES      = 0
 ALLOCATE_MAX_ADDRESS    = 1             ; nothing above the address given
 ALLOCATE_ADDRESS        = 2             ; exactly at the address given
-EFI_LOADER_DATA         = 2             ; memory owned by a loaded program
+EFI_LOADER_CODE         = 1             ; a loaded program's code: may be run
+EFI_LOADER_DATA         = 2             ; a loaded program's data: may not be run
 PAGE_SIZE               = 4096          ; the firmware hands out 4 KB pages
 
 ; EFI_MEMORY_DESCRIPTOR: one entry of the memory map. The firmware says how
@@ -135,6 +136,7 @@ MEMDESC.NumberOfPages   = 24
 EFI_CONVENTIONAL_MEMORY = 7             ; free for anyone to use
 
 EFI_BUFFER_TOO_SMALL    = 0x8000000000000005
+EFI_LOAD_ERROR          = 0x8000000000000001
 EFI_OUT_OF_RESOURCES    = 0x8000000000000009
 
 BOOT_SERVICES.FreePool          = 72    ; (Buffer)

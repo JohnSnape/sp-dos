@@ -23,8 +23,8 @@
 ;   prefix_set      set (or clear) a prefix          (DOS_SETPREFIX)
 ; ===========================================================================
 
-PATH_MAX        = 255
-PREFIX_ZERO     = 0                     ; prefix numbers for the calls:
+                                        ; (PATH_MAX = 255: see spdos.inc)
+PREFIX_ZERO    = 0                     ; prefix numbers for the calls:
                                         ; (PREFIX_STAR = 10 is */ and
                                         ; PREFIX_WORK = 11 the working prefix:
                                         ; see dos.inc)

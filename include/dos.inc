@@ -65,6 +65,7 @@ DOS_VOLSPACE    = 0x24  ; RCX = 0, 1, 2... -> RAX = size, RDX = free (bytes)
 DOS_RESCAN      = 0x25  ; look for volumes again
 PREFIX_STAR     = 10
 PREFIX_WORK     = 11
+VOL_BOOT        = 1     ; DOS_VOLUME flag: SP-DOS started from this volume
 
 ; --- 0x30 Files -------------------------------------------------------------
 ; Handles 0, 1 and 2 are the keyboard, the screen and the screen (errors).
@@ -98,6 +99,19 @@ OPEN_READ       = 1
 OPEN_WRITE      = 2
 DIRENT_SIZE     = 288
 FI_SIZE         = 32
+; The file information record (DOS_FILEINFO; DOS_READDIR adds the name).
+FI.Size         = 0     ; length in bytes
+FI.Attr         = 8     ; FILE_READ_ONLY, FILE_DIRECTORY...
+FI.CDate        = 16    ; created: packed date (32 bits)
+FI.CTime        = 20    ;          packed time
+FI.MDate        = 24    ; modified
+FI.MTime        = 28
+FI.Name         = 32    ; (folder entries only)
+
+; --- 0x40 Programs (chapter 17) --------------------------------------------
+DOS_EXEC        = 0x40  ; RCX = a program's pathname, RDX = its command line
+                        ;       -> RAX = the program's exit code once it ends
+DOS_EXIT        = 0x41  ; RCX = exit code: end this program now (no return)
 
 ; --- 0x48 Environment -------------------------------------------------------
 DOS_GETENV      = 0x48  ; RCX = name -> RAX = value (carry: not set)

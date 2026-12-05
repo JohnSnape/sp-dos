@@ -90,7 +90,9 @@ DosTable:
         dq      dos_setattr             ; 0x3D DOS_SETATTR
         dq      dos_redirect            ; 0x3E DOS_REDIRECT
         dq      dos_restore             ; 0x3F DOS_RESTORE
-        dq      8 dup (dos_bad)         ; 0x40-0x47 programs (chapter 17)
+        dq      prog_exec               ; 0x40 DOS_EXEC
+        dq      prog_exit               ; 0x41 DOS_EXIT
+        dq      6 dup (dos_bad)         ; 0x42-0x47 (unused)
         dq      dos_getenv              ; 0x48 DOS_GETENV
         dq      dos_setenv              ; 0x49 DOS_SETENV
         dq      dos_envenum             ; 0x4A DOS_ENVENUM
@@ -237,5 +239,6 @@ ErrorMessages:
         db      'Not an SP-DOS program', 0                      ; 21
         db      'The firmware reported an error', 0             ; 22
         db      'End of file', 0                                ; 23
-        db      'The volume can''t be written to', 0              ; 24
+        db      'The volume can''t be written to', 0            ; 24
+        db      'Too many programs running', 0                  ; 25
 m_unknown db    'Unknown error', 0

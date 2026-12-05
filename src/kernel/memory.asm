@@ -12,7 +12,7 @@
 ;   offset  4   1 = in use, 0 = free, 2 = a gap in the memory
 ;   offset  8   size of the data that follows (a multiple of 16)
 ;   offset 16   address of the previous block's header (0 for the first)
-;   offset 24   (spare)
+;   offset 24   the program that owns it (chapter 17; 0 = SP-DOS)
 ;   offset 32   the data itself: what the caller gets
 ;
 ; The blocks lie one after another, so the next block's header is always
@@ -36,6 +36,7 @@ MB.Signature    = 0
 MB.Used         = 4
 MB.Size         = 8
 MB.Prev         = 16
+MB.Owner        = 24
 
 section '.text' code executable readable
 
@@ -122,6 +123,7 @@ mem_add:
         mov     dword [r9 + MB.Signature], MB_SIGNATURE
         mov     dword [r9 + MB.Used], MB_GAP
         mov     [r9 + MB.Prev], rax
+        mov     qword [r9 + MB.Owner], 0
         mov     rax, rcx
         sub     rax, r8                 ; the gap's size
         mov     [r9 + MB.Size], rax
@@ -226,6 +228,8 @@ mem_alloc:
         call    .fix_next_prev          ; the block after R8 points back to it
 .take_all:
         mov     dword [rax + MB.Used], 1
+        mov     rdx, [ProgLevel]        ; who it belongs to (chapter 17)
+        mov     [rax + MB.Owner], rdx
         add     rax, HDR_SIZE           ; the caller gets the data, not the header
         clc
         ret
@@ -311,6 +315,34 @@ mem_merge_next:
 .no:
         ret
 ; @book-end
+
+; ---------------------------------------------------------------------------
+; mem_free_owned: RCX = a program's level. Free every block it still has,
+; for when it ends (chapter 17). Freeing joins blocks together, so after
+; each one the walk starts again from the beginning.
+; ---------------------------------------------------------------------------
+mem_free_owned:
+        push    rbx
+        mov     rbx, rcx
+.again:
+        mov     rax, [HeapStart]
+.next:
+        cmp     rax, [HeapEnd]
+        jae     .done
+        cmp     dword [rax + MB.Used], 0
+        je      .skip
+        cmp     [rax + MB.Owner], rbx
+        jne     .skip
+        lea     rcx, [rax + HDR_SIZE]
+        call    mem_free
+        jmp     .again
+.skip:
+        mov     rdx, [rax + MB.Size]
+        lea     rax, [rax + HDR_SIZE + rdx]
+        jmp     .next
+.done:
+        pop     rbx
+        ret
 
 ; ---------------------------------------------------------------------------
 ; mem_resize: RCX = a block's data address, RDX = the new size wanted.

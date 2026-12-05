@@ -14,6 +14,9 @@
 #                       with that label (- for QEMU's default, BLANK for
 #                       an all-spaces label: no label); rw lets SP-DOS write
 #                       to a fresh copy
+#                       (a folder not in tests\disks is looked for in
+#                       build: "disk testprogs PROGS" attaches the test
+#                       programs from tests\programs)
 #   image <label> [MB]  attach a fresh, blank, writable FAT16 disk image
 #                       (tools\mkfat.ps1) with that volume label
 #   timeout 30          seconds allowed for each following expect (default 30)
@@ -71,6 +74,9 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
     foreach ($dl in Get-Content $Case.FullName) {
         if ($dl -match '^\s*disk\s+(\S+)(?:\s+(\S+))?(?:\s+(rw))?\s*$') {
             $src = Join-Path $PSScriptRoot "disks\$($Matches[1])"
+            if (-not (Test-Path $src)) {        # e.g. build\testprogs (chapter 17)
+                $src = Join-Path $PSScriptRoot "..\build\$($Matches[1])"
+            }
             $label = if ($Matches[2] -and $Matches[2] -ne '-') { $Matches[2] } else { $null }
             if ($label -eq 'BLANK') { $label = ' ' * 11 }   # a label of only spaces: "no label"
             $rw = [bool]$Matches[3]
