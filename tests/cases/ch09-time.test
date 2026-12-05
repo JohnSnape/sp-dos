@@ -1,0 +1,17 @@
+# Chapter 9: the clock is read, set and formatted; impossible dates and
+# times are refused.
+timeout 90
+expect SP-DOS version 0\.9
+expect The clock says: (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) \d{4}-\d\d-\d\d, \d\d:\d\d:\d\d
+expect Set to 2030-01-01: Tuesday 2030-01-01, \d\d:\d\d:\d\d
+expect Set to 2028-02-29: Tuesday 2028-02-29
+expect Set to 2027-02-29: Not a valid date or time
+expect Set to 2026-13-01: Not a valid date or time
+expect Set to 12:34:56: Tuesday 2028-02-29, 12:34:5\d
+expect Set to 9:15: Tuesday 2028-02-29, 09:15:0\d
+expect Set to 25:00: Not a valid date or time
+sendline hello
+expect You typed: hello
+key enter
+expect Goodbye!
+reject X64 Exception

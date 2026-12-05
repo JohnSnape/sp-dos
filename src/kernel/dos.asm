@@ -56,6 +56,14 @@ DosTable:
         dq      dos_resize              ; 0x12 DOS_RESIZE
         dq      dos_meminfo             ; 0x13 DOS_MEMINFO
         dq      dos_sysmem              ; 0x14 DOS_SYSMEM
+        dq      dos_bad, dos_bad, dos_bad       ; 0x15-0x17 (unused)
+        dq      dos_getdate             ; 0x18 DOS_GETDATE
+        dq      dos_setdate             ; 0x19 DOS_SETDATE
+        dq      dos_settime             ; 0x1A DOS_SETTIME
+        dq      dos_datestr             ; 0x1B DOS_DATESTR
+        dq      dos_timestr             ; 0x1C DOS_TIMESTR
+        dq      dos_parsedate           ; 0x1D DOS_PARSEDATE
+        dq      dos_parsetime           ; 0x1E DOS_PARSETIME
 ; @book-end
 
 section '.text' code executable readable
@@ -100,6 +108,13 @@ wrapc   dos_free, mem_free
 wrapc   dos_resize, mem_resize
 wrapc   dos_meminfo, mem_info
 wrapc   dos_sysmem, fw_memory_map
+wrapc   dos_getdate, time_get
+wrapc   dos_setdate, time_set_date
+wrapc   dos_settime, time_set_time
+wrap    dos_datestr, date_to_str
+wrap    dos_timestr, time_to_str
+wrapc   dos_parsedate, str_to_date
+wrapc   dos_parsetime, str_to_time
 
 ; DOS_VERSION: RAX = major * 256 + minor.
 dos_version:

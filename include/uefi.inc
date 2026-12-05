@@ -135,3 +135,23 @@ MEMDESC.NumberOfPages   = 24
 EFI_CONVENTIONAL_MEMORY = 7             ; free for anyone to use
 
 EFI_BUFFER_TOO_SMALL    = 0x8000000000000005
+
+; ---------------------------------------------------------------------------
+; EFI_RUNTIME_SERVICES: services that last as long as the computer is on.
+; ---------------------------------------------------------------------------
+RUNTIME_SERVICES.GetTime        = 24    ; (&Time, &Capabilities or 0)
+RUNTIME_SERVICES.SetTime        = 32    ; (&Time)
+RUNTIME_SERVICES.ResetSystem    = 104   ; (Type, Status, DataSize, Data)
+RESET_COLD              = 0             ; restart the computer
+RESET_SHUTDOWN          = 2             ; switch it off
+
+; EFI_TIME: 16 bytes.
+EFI_TIME.Year           = 0             ; 16 bits, e.g. 2026
+EFI_TIME.Month          = 2             ; 8 bits each from here
+EFI_TIME.Day            = 3
+EFI_TIME.Hour           = 4
+EFI_TIME.Minute         = 5
+EFI_TIME.Second         = 6
+EFI_TIME.Nanosecond     = 8             ; 32 bits
+EFI_TIME.TimeZone       = 12            ; 16 bits
+EFI_TIME.Daylight       = 14

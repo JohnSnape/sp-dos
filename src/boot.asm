@@ -1,7 +1,7 @@
 ; ===========================================================================
 ; SP-DOS - boot.asm
 ;
-; Chapter 8: Memory.
+; Chapter 9: Time and Date.
 ;
 ; This is the file FASM assembles. It holds very little itself: the
 ; program's starting point, and the list of every other source file, layer
@@ -136,78 +136,104 @@ memory_report:
         ret
 ; @book-end
 
-; @book-begin trymem
+; @book-begin trytime
 ; ---------------------------------------------------------------------------
-; try_memory: put the memory manager through its paces.
+; show_now: print today's date and the time, from the clock.
 ; ---------------------------------------------------------------------------
-try_memory:
+show_now:
         push    rbx
         push    rsi
-        push    rdi
-        push    r12
         sub     rsp, 40
-        dos     DOS_ALLOC, 100
-        mov     rbx, rax                ; RBX = block A
-        dos     DOS_ALLOC, 200
-        mov     rsi, rax                ; RSI = block B
-        dos     DOS_ALLOC, 300
-        mov     rdi, rax                ; RDI = block C
-        dos     DOS_MEMINFO, addr Info
-        dos     DOS_PUTS, addr t_abc
-        dos     DOS_PUTDEC, [Info + 32], 0
-        dos     DOS_PUTS, addr t_inuse
-
-        ; Free B, then ask for 150 bytes: first fit should reuse B's space.
-        dos     DOS_FREE, rsi
-        dos     DOS_ALLOC, 150
-        mov     r12, rax                ; R12 = block D
-        dos     DOS_PUTS, addr t_reuse
-        lea     rcx, [t_yes]
-        cmp     r12, rsi
-        je      .say
-        lea     rcx, [t_no]
-.say:
-        dos     DOS_PUTS, rcx
-
-        ; Grow a block: the data must come along.
-        mov     dword [r12], 'hell'     ; put "hello" in D
-        mov     word [r12 + 4], 'o'
-        dos     DOS_RESIZE, r12, 5000
-        mov     r12, rax
-        dos     DOS_PUTS, addr t_grown
-        dos     DOS_PUTS, r12
-        dos     DOS_PUTS, addr t_endq
-
-        ; Free everything: the heap should be one free block again.
-        dos     DOS_FREE, rbx
-        dos     DOS_FREE, rdi
-        dos     DOS_FREE, r12
-        dos     DOS_MEMINFO, addr Info
-        dos     DOS_PUTS, addr t_all
-        dos     DOS_PUTDEC, [Info + 32], 0
-        dos     DOS_PUTS, addr t_freeall
-        dos     DOS_PUTDEC, [Info + 16], 1
-        dos     DOS_PUTS, addr t_bytes
-
-        ; Freeing A a second time must fail.
-        dos     DOS_FREE, rbx
-        jnc     .odd
+        dos     DOS_GETDATE             ; RAX = date, RDX = time
         mov     rbx, rax
-        dos     DOS_PUTS, addr t_again
-        dos     DOS_PUTDEC, rbx, 0
-        dos     DOS_PUTS, addr t_colon
-        dos     DOS_ERRMSG, rbx
-        dos     DOS_PUTS, rax
-        dos     DOS_PUTS, addr t_nl2
-        jmp     .done
-.odd:
-        dos     DOS_PUTS, addr t_odd
-.done:
+        mov     rsi, rdx
+        dos     DOS_DATESTR, rbx, addr Text
+        dos     DOS_PUTS, addr Text
+        dos     DOS_PUTS, addr t_at
+        dos     DOS_TIMESTR, rsi, addr Text
+        dos     DOS_PUTS, addr Text
+        dos     DOS_PUTS, addr t_nl
         add     rsp, 40
-        pop     r12
-        pop     rdi
         pop     rsi
         pop     rbx
+        ret
+
+; ---------------------------------------------------------------------------
+; try_date: read RCX as a date; set the clock to it, or say why not.
+; ---------------------------------------------------------------------------
+try_date:
+        push    rbx
+        sub     rsp, 32
+        mov     rbx, rcx
+        dos     DOS_PUTS, addr t_setting
+        dos     DOS_PUTS, rbx
+        dos     DOS_PUTS, addr t_arrow
+        dos     DOS_PARSEDATE, rbx
+        jc      .bad
+        dos     DOS_SETDATE, rax
+        jc      .bad
+        call    show_now
+        jmp     .out
+.bad:
+        mov     rbx, rax
+        dos     DOS_ERRMSG, rbx
+        dos     DOS_PUTS, rax
+        dos     DOS_PUTS, addr t_nl
+.out:
+        add     rsp, 32
+        pop     rbx
+        ret
+
+; ---------------------------------------------------------------------------
+; try_time: read RCX as a time; set the clock to it, or say why not.
+; ---------------------------------------------------------------------------
+try_time:
+        push    rbx
+        sub     rsp, 32
+        mov     rbx, rcx
+        dos     DOS_PUTS, addr t_setting
+        dos     DOS_PUTS, rbx
+        dos     DOS_PUTS, addr t_arrow
+        dos     DOS_PARSETIME, rbx
+        jc      .bad
+        dos     DOS_SETTIME, rax
+        jc      .bad
+        call    show_now
+        jmp     .out
+.bad:
+        mov     rbx, rax
+        dos     DOS_ERRMSG, rbx
+        dos     DOS_PUTS, rax
+        dos     DOS_PUTS, addr t_nl
+.out:
+        add     rsp, 32
+        pop     rbx
+        ret
+
+; ---------------------------------------------------------------------------
+; try_clock: show the time, then set it to some dates and times, good and
+; bad.
+; ---------------------------------------------------------------------------
+try_clock:
+        sub     rsp, 40
+        dos     DOS_PUTS, addr t_now
+        call    show_now
+        lea     rcx, [s_date1]
+        call    try_date                ; 2030-01-01: a Tuesday
+        lea     rcx, [s_date2]
+        call    try_date                ; 2028-02-29: a leap year
+        lea     rcx, [s_date3]
+        call    try_date                ; 2027-02-29: not a leap year
+        lea     rcx, [s_date4]
+        call    try_date                ; month 13
+        lea     rcx, [s_time1]
+        call    try_time                ; 12:34:56
+        lea     rcx, [s_time2]
+        call    try_time                ; 9:15 (no seconds)
+        lea     rcx, [s_time3]
+        call    try_time                ; 25:00
+        dos     DOS_PUTS, addr t_nl
+        add     rsp, 40
         ret
 ; @book-end
 ; ---------------------------------------------------------------------------
@@ -216,8 +242,7 @@ try_memory:
 ; ---------------------------------------------------------------------------
 placeholder:
         sub     rsp, 40
-        call    memory_report
-        call    try_memory
+        call    try_clock
         dos     DOS_PUTS, addr t_hint
 .line:
         dos     DOS_PUTS, addr t_prompt
@@ -239,8 +264,10 @@ include 'fw\console.asm'                ; firmware layer
 include 'lib\string.asm'                ; shared routines
 include 'kernel\kernel.asm'             ; kernel
 include 'fw\memory.asm'                 ; firmware layer: memory
+include 'fw\time.asm'                   ; firmware layer: the clock
 include 'kernel\dos.asm'                ; kernel: the SP-DOS call table
 include 'kernel\memory.asm'             ; kernel: the memory manager
+include 'kernel\time.asm'               ; kernel: dates and times
 
 section '.data' data readable writeable
 
@@ -252,6 +279,18 @@ t_by     db ' columns by ', 0
 t_rows   db ' rows', 10, 10, 0
 t_colon  db ': ', 0
 t_odd    db '  It worked?', 10, 10, 0
+t_now    db 'The clock says: ', 0
+t_at     db ', ', 0
+t_setting db 'Set to ', 0
+t_arrow  db ': ', 0
+s_date1  db '2030-01-01', 0
+s_date2  db '2028-02-29', 0
+s_date3  db '2027-02-29', 0
+s_date4  db '2026-13-01', 0
+s_time1  db '12:34:56', 0
+s_time2  db '9:15', 0
+s_time3  db '25:00', 0
+Text     rb 32
 t_kb     db ' KB', 10, 0
 t_mb     db ' MB', 10, 0
 t_mem    db 'Memory', 10, 0
@@ -270,8 +309,8 @@ t_no     db 'no', 10, 0
 t_grown  db 'Put "hello" in D and grew it to 5000 bytes: "', 0
 t_endq   db '"', 10, 0
 t_all    db 'Freed A, C and D: ', 0
-t_freeall db ' blocks in use, ', 0
-t_bytes  db ' bytes free', 10, 0
+t_largest2 db ' blocks in use, largest free block ', 0
+t_bytes  db ' bytes', 10, 0
 t_again  db 'Freeing A a second time: error ', 0
 Info     dq 6 dup 0
 t_nl2    db 10, 10, 0

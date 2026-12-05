@@ -39,7 +39,18 @@ DOS_MEMINFO     = 0x13  ; RCX = 6-quadword table: heap size, used, free,
                         ;       largest free block, blocks in use, spare
 DOS_SYSMEM      = 0x14  ; -> RAX = the computer's RAM, RDX = RAM still free
 
-DOS_FUNCTIONS   = 0x15  ; one more than the highest number so far
+; --- 0x18 Time ----------------------------------------------------------------
+; A date is packed as year * 65536 + month * 256 + day, a time as
+; hour * 65536 + minute * 256 + second.
+DOS_GETDATE     = 0x18  ; -> RAX = date, RDX = time
+DOS_SETDATE     = 0x19  ; RCX = date
+DOS_SETTIME     = 0x1A  ; RCX = time
+DOS_DATESTR     = 0x1B  ; RCX = date, RDX = buffer (24) -> "Friday 2026-11-27"
+DOS_TIMESTR     = 0x1C  ; RCX = time, RDX = buffer (9)  -> "14:05:09"
+DOS_PARSEDATE   = 0x1D  ; RCX = text "2026-11-27" -> RAX = date
+DOS_PARSETIME   = 0x1E  ; RCX = text "14:05" or "14:05:09" -> RAX = time
+
+DOS_FUNCTIONS   = 0x1F  ; one more than the highest number so far
 
 ; ---------------------------------------------------------------------------
 ; dos: make an SP-DOS call in one line, like the uefi macro.
