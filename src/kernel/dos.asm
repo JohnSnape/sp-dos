@@ -50,6 +50,12 @@ DosTable:
         dq      dos_puthex              ; 0x0A DOS_PUTHEX
         dq      dos_errmsg              ; 0x0B DOS_ERRMSG
         dq      dos_screen              ; 0x0C DOS_SCREEN
+        dq      dos_bad, dos_bad, dos_bad       ; 0x0D-0x0F (unused)
+        dq      dos_alloc               ; 0x10 DOS_ALLOC
+        dq      dos_free                ; 0x11 DOS_FREE
+        dq      dos_resize              ; 0x12 DOS_RESIZE
+        dq      dos_meminfo             ; 0x13 DOS_MEMINFO
+        dq      dos_sysmem              ; 0x14 DOS_SYSMEM
 ; @book-end
 
 section '.text' code executable readable
@@ -68,6 +74,17 @@ name:
         ret
 }
 
+; wrapc: the same, but for a routine that reports errors itself with the
+; carry flag: LEA gives back the stack space without touching the flags.
+macro wrapc name, routine
+{
+name:
+        sub     rsp, 40
+        call    routine
+        lea     rsp, [rsp + 40]
+        ret
+}
+
 wrap    dos_putc, con_putc
 wrap    dos_puts, con_puts
 wrap    dos_getkey, con_getkey
@@ -78,6 +95,11 @@ wrap    dos_goto, con_goto
 wrap    dos_where, con_where
 wrap    dos_putdec, con_dec
 wrap    dos_puthex, con_hex
+wrapc   dos_alloc, mem_alloc
+wrapc   dos_free, mem_free
+wrapc   dos_resize, mem_resize
+wrapc   dos_meminfo, mem_info
+wrapc   dos_sysmem, fw_memory_map
 
 ; DOS_VERSION: RAX = major * 256 + minor.
 dos_version:

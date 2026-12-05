@@ -114,5 +114,24 @@ SCAN_ESC            = 0x17
 ; entries SP-DOS uses so far are named; more are added as chapters need
 ; them.
 ; ---------------------------------------------------------------------------
+BOOT_SERVICES.AllocatePages     = 40    ; (Type, MemoryType, Pages, &Memory)
+BOOT_SERVICES.FreePages         = 48    ; (Memory, Pages)
+BOOT_SERVICES.GetMemoryMap      = 56    ; (&Size, Map, &Key, &DescSize, &DescVersion)
 BOOT_SERVICES.WaitForEvent      = 96    ; (NumberOfEvents, Events, Index)
 BOOT_SERVICES.SetWatchdogTimer  = 256   ; (Timeout, Code, DataSize, Data)
+
+; AllocatePages: how to choose the pages, and what they'll be used for.
+ALLOCATE_ANY_PAGES      = 0
+ALLOCATE_MAX_ADDRESS    = 1             ; nothing above the address given
+ALLOCATE_ADDRESS        = 2             ; exactly at the address given
+EFI_LOADER_DATA         = 2             ; memory owned by a loaded program
+PAGE_SIZE               = 4096          ; the firmware hands out 4 KB pages
+
+; EFI_MEMORY_DESCRIPTOR: one entry of the memory map. The firmware says how
+; big each entry really is (DescriptorSize); use that to step through.
+MEMDESC.Type            = 0             ; 32 bits: what the memory is for
+MEMDESC.PhysicalStart   = 8
+MEMDESC.NumberOfPages   = 24
+EFI_CONVENTIONAL_MEMORY = 7             ; free for anyone to use
+
+EFI_BUFFER_TOO_SMALL    = 0x8000000000000005

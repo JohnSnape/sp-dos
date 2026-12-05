@@ -31,10 +31,11 @@ kernel_init:
         mov     rax, [BootServices]
         uefi    [rax + BOOT_SERVICES.SetWatchdogTimer], 0, 0, 0, 0
 
-        ; Start the firmware layer.
+        ; Start the firmware layer, then the memory manager.
         call    con_init
+        call    mem_init                ; carry set if there's no memory
 
-        add     rsp, 40
+        lea     rsp, [rsp + 40]         ; (keeps mem_init's carry flag)
         ret
 
 section '.data' data readable writeable

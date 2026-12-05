@@ -31,7 +31,15 @@ DOS_PUTHEX      = 0x0A  ; RCX = number, RDX = digits
 DOS_ERRMSG      = 0x0B  ; RCX = error code -> RAX = message (a string)
 DOS_SCREEN      = 0x0C  ; -> RAX = columns, RDX = rows
 
-DOS_FUNCTIONS   = 0x0D  ; one more than the highest number so far
+; --- 0x10 Memory --------------------------------------------------------------
+DOS_ALLOC       = 0x10  ; RCX = bytes -> RAX = address of the block
+DOS_FREE        = 0x11  ; RCX = block
+DOS_RESIZE      = 0x12  ; RCX = block, RDX = new size -> RAX = block (may move)
+DOS_MEMINFO     = 0x13  ; RCX = 6-quadword table: heap size, used, free,
+                        ;       largest free block, blocks in use, spare
+DOS_SYSMEM      = 0x14  ; -> RAX = the computer's RAM, RDX = RAM still free
+
+DOS_FUNCTIONS   = 0x15  ; one more than the highest number so far
 
 ; ---------------------------------------------------------------------------
 ; dos: make an SP-DOS call in one line, like the uefi macro.
