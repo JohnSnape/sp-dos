@@ -58,7 +58,8 @@ DosTable:
         dq      dos_resize              ; 0x12 DOS_RESIZE
         dq      dos_meminfo             ; 0x13 DOS_MEMINFO
         dq      dos_sysmem              ; 0x14 DOS_SYSMEM
-        dq      dos_bad, dos_bad, dos_bad       ; 0x15-0x17 (unused)
+        dq      dos_alloclow            ; 0x15 DOS_ALLOCLOW
+        dq      dos_bad, dos_bad        ; 0x16-0x17 (unused)
         dq      dos_getdate             ; 0x18 DOS_GETDATE
         dq      dos_setdate             ; 0x19 DOS_SETDATE
         dq      dos_settime             ; 0x1A DOS_SETTIME
@@ -154,6 +155,7 @@ wrapc   dos_alloc, mem_alloc
 wrapc   dos_free, mem_free
 wrapc   dos_resize, mem_resize
 wrapc   dos_meminfo, mem_info
+wrapc   dos_alloclow, low_alloc
 wrapc   dos_sysmem, fw_memory_map
 wrapc   dos_getdate, time_get
 wrapc   dos_setdate, time_set_date

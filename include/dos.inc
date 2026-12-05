@@ -41,6 +41,10 @@ DOS_RESIZE      = 0x12  ; RCX = block, RDX = new size -> RAX = block (may move)
 DOS_MEMINFO     = 0x13  ; RCX = 6-quadword table: heap size, used, free,
                         ;       largest free block, blocks in use, spare
 DOS_SYSMEM      = 0x14  ; -> RAX = the computer's RAM, RDX = RAM still free
+DOS_ALLOCLOW    = 0x15  ; RCX = bytes -> RAX = address of a block, all zeros,
+                        ;       below 2 GB, where code may run; it's freed
+                        ;       when the program ends, not with
+                        ;       DOS_FREE (chapter 29)
 
 ; --- 0x18 Time ----------------------------------------------------------------
 ; A date is packed as year * 65536 + month * 256 + day, a time as

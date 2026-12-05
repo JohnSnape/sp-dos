@@ -4,8 +4,8 @@
 ; Chapter 8: memory from the firmware.
 ;
 ;   fw_alloc_pages  ask the firmware for whole 4 KB pages
+;   fw_alloc_low    the same, below 2 GB, for code (chapter 29)
 ;   fw_alloc_at     ask for the pages at one particular address
-;   fw_alloc_low    ask for pages below 2 GB
 ;   fw_free_pages   give pages back
 ;   fw_memory_map   read the firmware's memory map and add it up
 ;   fw_next_free    find the next big piece of free memory in the map
@@ -59,8 +59,10 @@ fw_alloc_at:
         clc
         ret
 
+; @book-begin fwlow
 ; ---------------------------------------------------------------------------
-; fw_alloc_low: RCX = number of 4 KB pages, all of them below 2 GB.
+; fw_alloc_low: RCX = number of 4 KB pages, marked as code, all of them
+;   below 2 GB, for a program that keeps its addresses in 32 bits.
 ;   Returns RAX = their address; carry set (RAX = ERR_NO_MEMORY) if there
 ;   aren't that many together down there.
 ; ---------------------------------------------------------------------------
@@ -69,13 +71,14 @@ fw_alloc_low:
         mov     r8, rcx
         mov     qword [rsp + 40], 0x7FFFFFFF    ; in: the highest byte allowed
         mov     rax, [BootServices]
-        uefi    [rax + BOOT_SERVICES.AllocatePages], ALLOCATE_MAX_ADDRESS, EFI_LOADER_DATA, r8, addr rsp + 40
+        uefi    [rax + BOOT_SERVICES.AllocatePages], ALLOCATE_MAX_ADDRESS, EFI_LOADER_CODE, r8, addr rsp + 40
         test    rax, rax
         js      fw_alloc_type.fail
         mov     rax, [rsp + 40]
         add     rsp, 40 + 16
         clc
         ret
+; @book-end
 
 ; ---------------------------------------------------------------------------
 ; fw_free_pages: RCX = an address from fw_alloc_pages or fw_alloc_code,

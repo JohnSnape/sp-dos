@@ -26,6 +26,8 @@
 ;   mem_free        give a block back         (DOS_FREE)
 ;   mem_resize      change a block's size     (DOS_RESIZE)
 ;   mem_info        how much is used and free (DOS_MEMINFO)
+;   low_alloc       a block below 2 GB, straight from the firmware
+;                                             (DOS_ALLOCLOW)
 ; ===========================================================================
 
 SPARE_PAGES     = 16384                 ; leave at least 64 MB free
@@ -434,8 +436,102 @@ mem_info:
         clc
         ret
 
+; @book-begin low
+; ---------------------------------------------------------------------------
+; low_alloc: RCX = bytes wanted.
+;   Returns RAX = the address of a block below 2 GB, all zeros, where code
+;   may run; carry set (RAX = ERR_NO_MEMORY) if there's no room.
+;
+; For a program that keeps its addresses in 32 bits (FASM, chapter 29). The
+; heap could be anywhere, so these blocks come from the firmware, and
+; LowTable remembers each one: its address (0 = this entry is free), how
+; many pages, and the program that owns it.
+; ---------------------------------------------------------------------------
+LOW_MAX         = 8                     ; blocks at once, at most
+LOW.Address     = 0
+LOW.Pages       = 8
+LOW.Owner       = 16
+LOW_SIZE        = 24
+
+low_alloc:
+        push    rbx
+        push    rsi
+        push    rdi
+        sub     rsp, 32                 ; 3 pushes + 32: RSP lined up on 16
+        mov     rax, 0x80000000         ; 2 GB or more can't fit (and can't
+        cmp     rcx, rax                ; overflow the sums below)
+        jae     .none
+        lea     rsi, [rcx + PAGE_SIZE - 1]
+        shr     rsi, 12                 ; RSI = pages
+        jz      .none                   ; (0 bytes)
+        lea     rbx, [LowTable]         ; RBX = a free entry
+        mov     ecx, LOW_MAX
+.find:
+        cmp     qword [rbx + LOW.Address], 0
+        je      .found
+        add     rbx, LOW_SIZE
+        dec     ecx
+        jnz     .find
+.none:
+        mov     eax, ERR_NO_MEMORY
+        stc
+        jmp     .out
+.found:
+        mov     rcx, rsi
+        call    fw_alloc_low
+        jc      .out
+        mov     [rbx + LOW.Address], rax
+        mov     [rbx + LOW.Pages], rsi
+        mov     rcx, [ProgLevel]
+        mov     [rbx + LOW.Owner], rcx
+        mov     rdx, rax
+        mov     rdi, rax                ; all zeros to start with
+        mov     rcx, rsi
+        shl     rcx, 12
+        xor     eax, eax
+        rep     stosb
+        mov     rax, rdx
+        clc
+.out:
+        lea     rsp, [rsp + 32]         ; (LEA keeps the carry flag)
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+
+; low_free_owned: RCX = a program's level. Give back every low block it
+; has, when it ends.
+low_free_owned:
+        push    rbx
+        push    rsi
+        push    rdi
+        sub     rsp, 32
+        mov     rdi, rcx
+        lea     rbx, [LowTable]
+        mov     esi, LOW_MAX
+.next:
+        mov     rcx, [rbx + LOW.Address]
+        test    rcx, rcx
+        jz      .skip
+        cmp     [rbx + LOW.Owner], rdi
+        jne     .skip
+        mov     rdx, [rbx + LOW.Pages]
+        call    fw_free_pages
+        mov     qword [rbx + LOW.Address], 0
+.skip:
+        add     rbx, LOW_SIZE
+        dec     esi
+        jnz     .next
+        add     rsp, 32
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
 section '.data' data readable writeable
 
+LowTable        rb      LOW_MAX * LOW_SIZE
 HeapStart       dq      0
 HeapEnd         dq      0
 LastBlock       dq      0               ; the last piece's first block (mem_add)

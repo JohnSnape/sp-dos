@@ -19,6 +19,8 @@ It has no networking, by design.
 | `include/` | Shared definitions: the SP-DOS call table, UEFI structures, macros |
 | `tools/` | Build and run scripts |
 | `tests/` | Automated tests that boot SP-DOS in QEMU and check its output |
+| `fasm/` | The flat assembler, running inside SP-DOS (by Tomasz Grysztar, under its own license) |
+| `selfbuild/` | Batch files that build SP-DOS inside SP-DOS |
 
 ## Following along with the book
 
@@ -58,4 +60,5 @@ powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). FASM, in `fasm/`, is the exception: it's under
+[its own license](fasm/LICENSE.TXT).

@@ -66,6 +66,9 @@ function Invoke-SpBuild {
     foreach ($p in Get-ChildItem (Join-Path $SpRoot 'src\programs\*.asm') -ErrorAction SilentlyContinue) {
         Invoke-SpProgram $p.FullName (Join-Path $spdos ($p.BaseName.ToUpper() + '.SPX'))
     }
+    Invoke-SpFasmPort (Join-Path $spdos 'FASM.SPX')
+    # (FASM's license goes wherever FASM goes.)
+    Copy-Item (Join-Path $SpRoot 'fasm\LICENSE.TXT') (Join-Path $spdos 'FASM-LICENSE.TXT')
     $tests = Join-Path $SpBuild 'testprogs'
     New-Item -ItemType Directory -Force $tests | Out-Null
     $more = @(Get-ChildItem (Join-Path $SpRoot 'tests\programs\*.asm') -ErrorAction SilentlyContinue) +
@@ -73,6 +76,12 @@ function Invoke-SpBuild {
     foreach ($p in $more) {
         Invoke-SpProgram $p.FullName (Join-Path $tests ($p.BaseName.ToUpper() + '.SPX'))
     }
+    # SP-DOS's own source, laid out to be a disk, so that SP-DOS can build
+    # itself (selfbuild\README.md).
+    $srcDisk = Join-Path $SpBuild 'srcdisk'
+    if (Test-Path $srcDisk) { Remove-Item $srcDisk -Recurse -Force }
+    New-Item -ItemType Directory -Force $srcDisk | Out-Null
+    foreach ($d in 'src', 'include', 'fasm', 'selfbuild') { Copy-Item (Join-Path $SpRoot $d) $srcDisk -Recurse }
     return $efi
 }
 
@@ -99,6 +108,23 @@ function Invoke-SpProgram([string]$Source, [string]$Output) {
         Remove-Item $Output
         throw "$Source holds an address of its own (bytes differ at $($bad -join ', ')). Use LEA, or a distance between two labels."
     }
+}
+
+# Build FASM itself as an SP-DOS program (fasm\README.md). FASM's core only
+# works at the address it's assembled for, so it's assembled at three, and
+# fasm\spdos\relocs.asm compares them to find the addresses inside it.
+function Invoke-SpFasmPort([string]$Output) {
+    $fasm = Get-SpFasm
+    $dir = Join-Path $SpBuild 'fasm'
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    $src = Join-Path $SpRoot 'fasm\spdos\fasm.asm'
+    foreach ($c in @('0x10000000', 'core.bin'), @('0x11000000', 'core2.bin'), @('0x2345E000', 'core3.bin')) {
+        & $fasm -d "CORE_ORG=$($c[0])" $src (Join-Path $dir $c[1]) | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "FASM reported errors in $src." }
+    }
+    & $fasm (Join-Path $SpRoot 'fasm\spdos\relocs.asm') (Join-Path $dir 'core.rel') | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "FASM's core can't be moved." }
+    Invoke-SpProgram (Join-Path $SpRoot 'fasm\spdos\program.asm') $Output
 }
 
 # Put together QEMU's arguments.

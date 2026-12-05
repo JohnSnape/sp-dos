@@ -1,0 +1,77 @@
+# Chapter 29: SP-DOS, started from a USB stick, changes its own source, builds itself,
+# puts the result on the stick and restarts as the new version. (Also: the
+# build stops at a program with a mistake in it.)
+usbboot
+image SRC 16 from srcdisk
+disk fasmsrc WORK
+timeout 240
+expect SP-DOS version 0\.\d\d\r?\n
+expect /SYSTEM/>
+reject SP-DOS version 0\.99
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
+sendline prefix /SRC
+expect /SRC/>
+
+# Programs that can't be built.
+sendline copy /WORK/*.ASM src/programs
+expect 3 files copied
+expect /SRC/>
+sendline selfbuild/build BAD HELLO
+expect BAD\r?\n.*\[5\]:\r?\n
+expect error: undefined symbol 'nosuch'\.
+expect The build stopped:
+expect /SRC/>
+sendline selfbuild/build FIXED
+expect FIXED\r?\nThis program holds an address of its own\.
+expect error: error directive encountered in source file\.
+expect The build stopped:
+expect /SRC/>
+sendline selfbuild/build HELLO
+expect HELLO\r?\nBuilt\.
+expect /SRC/>
+
+# The version number, changed with LINED.
+sendline lined include/spdos.inc
+expect \*
+sendline s SPDOS_MINOR
+expect \d+:\*SPDOS_MINOR +=
+expect \*
+sendline 10
+expect 10:\*SPDOS_MINOR +=.*\r?\n +10:\*
+sendline SPDOS_MINOR = 99
+expect \*
+sendline e
+expect /SRC/>
+
+# Build it, put it on the stick, and start again.
+sendline selfbuild/build
+expect Built\. The files are in build/esp\.
+expect /SRC/>
+sendline copy build/esp/SPDOS/* /SYSTEM/SPDOS
+expect files copied
+expect /SRC/>
+sendline copy build/esp/EFI/BOOT/BOOTX64.EFI /SYSTEM/EFI/BOOT
+expect 1 file copied
+expect /SRC/>
+sendline restart
+expect SP-DOS version 0\.99\r?\n
+expect /SYSTEM/>
+sendline checkdisk /SYSTEM
+expect No problems found\.
+expect /SYSTEM/>
+sendline hello again
+expect Command line: again
+expect /SYSTEM/>
+# The new SP-DOS's new FASM works too.
+sendline guard off
+expect /SYSTEM/>
+sendline prefix /SRC
+expect /SRC/>
+sendline selfbuild/build SORT
+expect SORT\r?\nBuilt\.
+expect /SRC/>
+sendline bye
+exited
+reject X64 Exception

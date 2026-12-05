@@ -1,0 +1,77 @@
+# Chapter 29: FASM running inside SP-DOS (fasm/README.md). It assembles HELLO, then
+# COMMAND, SP-DOS's kernel and FASM itself, and each one is compared with
+# what FASM for Windows made from the same source.
+disk srcdisk SRC
+disk fasmsrc WORK
+image DATA
+timeout 60
+expect /SYSTEM/>
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
+sendline mem
+expect Computer memory:
+expect /SYSTEM/>
+sendline set INCLUDE=/SRC/include
+expect /SYSTEM/>
+
+# No parameters: how to use it. The options and quotes; the output's name
+# made from the source's.
+sendline fasm
+expect usage: fasm <source> \[output\]
+expect /SYSTEM/>
+sendline fasm -x
+expect usage: fasm
+expect /SYSTEM/>
+sendline prefix /DATA
+expect /DATA/>
+sendline copy /WORK/WORDS.ASM "my words.asm"
+expect /DATA/>
+sendline fasm "my words.asm" -d MESSAGE='two_words' -m 2048
+expect \(2048 kilobytes memory, x64\)\r?\nmade by FASM\r?\n\d passes, 11 bytes\.
+expect /DATA/>
+sendline type "my words.bin"
+expect two_words\r?\n
+expect /DATA/>
+
+# Errors: the file, the line and the reason, and a non-zero exit code.
+sendline fasm /WORK/bad.asm bad.spx
+expect /WORK/bad\.asm \[5\]:\r?\n\s*mov\s+eax, nosuch\r?\nprocessed: mov eax,nosuch\r?\nerror: undefined symbol 'nosuch'\.
+expect /DATA/>
+sendline if result 2 echo it failed
+expect echo it failed\r?\nit failed\r?\n
+expect /DATA/>
+sendline fasm nosuch.asm
+expect error: source file not found\.
+expect /DATA/>
+sendline fasm /SRC/src/programs/hello.asm -m 3000000
+expect error: failed to allocate memory
+expect /DATA/>
+
+# HELLO, and it runs.
+sendline fasm /SRC/src/programs/hello.asm HELLO.SPX
+expect passes, .*1229 bytes\.
+expect /DATA/>
+sendline /DATA/HELLO one two
+expect Hello from an SP-DOS program!\r?\nCommand line: one two\r?\nMy pathname:  /DATA/HELLO\.SPX
+expect /DATA/>
+
+# All of SP-DOS, and FASM.
+sendline fasm /SRC/src/command/main.asm COMMAND.SPX
+expect passes, .* bytes\.
+expect /DATA/>
+sendline fasm /SRC/src/boot.asm BOOTX64.EFI
+expect passes, .* bytes\.
+expect /DATA/>
+sendline fasm /SRC/fasm/spdos/fasm.asm CORE.BIN
+expect passes, .* bytes\.
+expect /DATA/>
+sendline mem
+expect Computer memory:
+expect /DATA/>
+sendline bye
+exited
+samefile DATA HELLO.SPX esp/SPDOS/HELLO.SPX
+samefile DATA COMMAND.SPX esp/SPDOS/COMMAND.SPX
+samefile DATA BOOTX64.EFI esp/EFI/BOOT/BOOTX64.EFI
+samefile DATA CORE.BIN fasm/core.bin

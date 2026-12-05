@@ -1,0 +1,21 @@
+# Chapter 29: SP-DOS builds itself (selfbuild/README.md): every file on the boot disk,
+# from a disk holding only the source, compared with what the Windows build
+# made.
+image SRC 16 from srcdisk
+timeout 240
+expect /SYSTEM/>
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
+sendline /SRC/selfbuild/build
+expect Go to the source's top folder first
+expect /SYSTEM/>
+sendline prefix /SRC
+expect /SRC/>
+sendline selfbuild/build
+expect The kernel\r?\n
+expect Built\. The files are in build/esp\.
+expect /SRC/>
+sendline bye
+exited
+samefolder SRC build/esp esp

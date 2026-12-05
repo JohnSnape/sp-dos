@@ -227,6 +227,8 @@ prog_exec:
         call    files_close_owned
         mov     rcx, [ProgLevel]
         call    mem_free_owned
+        mov     rcx, [ProgLevel]
+        call    low_free_owned
         mov     rcx, [rbx + PR.Pages]
         mov     rdx, [rbx + PR.Count]
         call    fw_free_pages

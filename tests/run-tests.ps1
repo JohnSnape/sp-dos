@@ -26,6 +26,8 @@
 #                       all zeros, no volume, with blank; attached as a
 #                       fixed USB disk instead of an internal one with usb)
 #                       (tools\mkfat.ps1) with that volume label
+#                       (with the files of build/<folder> on it, if the line
+#                       ends in: from <folder>)
 #   usbboot [MB]        boot from a USB stick image made by tools\mkusb.ps1
 #                       from build\esp (64 MB unless given), instead of
 #                       from the build\esp folder (chapter 25)
@@ -49,6 +51,14 @@
 #   pcdown <k>          hold a key down on the PC keyboard (pcdown alt)
 #   pcup <k>            let it go
 #   exited              wait until SP-DOS has switched the emulated PC off
+#   samefile <image> <path> <file>
+#                       (after exited) the file <path> on the disk image
+#                       labelled <image> must be byte for byte the same as
+#                       build/<file>. In a .EFI file, the date and checksum
+#                       FASM puts in the header don't count
+#   samefolder <image> <path> <folder>
+#                       the same for a folder: the same files, with the same
+#                       bytes, in it and every folder inside it
 #
 # Each expect searches only the output after the previous match, so a test
 # reads in order, like a conversation. Transcripts are saved in tests\out.
@@ -83,6 +93,66 @@ $keys = @{
 function Get-FreePort {
     $l = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
     $l.Start(); $p = $l.LocalEndpoint.Port; $l.Stop(); return $p
+}
+
+# Read every file on a FAT16 disk image made by tools/mkfat.ps1 without
+# partitions. Returns a table: each file's path, with / between the names
+# -> its bytes.
+function Get-SpImageFiles([string]$Image) {
+    $d = [IO.File]::ReadAllBytes($Image)
+    $cluster = $d[13] * 512
+    $fat = [BitConverter]::ToUInt16($d, 14) * 512
+    $root = $fat + $d[16] * [BitConverter]::ToUInt16($d, 22) * 512
+    $rootBytes = [BitConverter]::ToUInt16($d, 17) * 32
+    $data = $root + $rootBytes
+    function ReadChain([int]$cl) {
+        $m = New-Object System.IO.MemoryStream
+        while ($cl -ge 2 -and $cl -lt 0xFFF0) {
+            $m.Write($d, $data + ($cl - 2) * $cluster, $cluster)
+            $cl = [BitConverter]::ToUInt16($d, $fat + $cl * 2)
+        }
+        return ,$m.ToArray()
+    }
+    $files = @{}
+    function ReadFolder([byte[]]$f, [string]$path) {
+        $long = ''
+        for ($e = 0; $e -lt $f.Length -and $f[$e]; $e += 32) {
+            if ($f[$e] -eq 0xE5) { $long = ''; continue }
+            if ($f[$e + 11] -eq 0x0F) {          # part of a long name
+                $part = -join (@(1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30) | ForEach-Object {
+                    $c = [BitConverter]::ToUInt16($f, $e + $_)
+                    if ($c -and $c -ne 0xFFFF) { [char]$c } })
+                $long = $part + $long
+                continue
+            }
+            $n = [Text.Encoding]::ASCII.GetString($f, $e, 8).Trim()
+            $x = [Text.Encoding]::ASCII.GetString($f, $e + 8, 3).Trim()
+            if ($x) { $n = "$n.$x" }
+            if ($long) { $n = $long; $long = '' }
+            if ($n -in '.', '..' -or ($f[$e + 11] -band 8)) { continue }
+            $bytes = ReadChain ([BitConverter]::ToUInt16($f, $e + 26))
+            if ($f[$e + 11] -band 0x10) { ReadFolder $bytes "$path$n/"; continue }
+            $size = [BitConverter]::ToUInt32($f, $e + 28)
+            $one = New-Object byte[] $size
+            [Array]::Copy($bytes, $one, $size)
+            $files["$path$n"] = $one
+        }
+    }
+    $top = New-Object byte[] $rootBytes
+    [Array]::Copy($d, $root, $top, 0, $rootBytes)
+    ReadFolder $top ''
+    return $files
+}
+
+# The same bytes? (A .EFI file's date and checksum don't count.)
+function Test-SpSame([string]$Name, [byte[]]$A, [byte[]]$B) {
+    if ($Name -like '*.EFI') {
+        foreach ($f in @($A, $B)) {
+            $h = [BitConverter]::ToInt32($f, 0x3C)
+            foreach ($o in 8..11 + 88..91) { $f[$h + $o] = 0 }
+        }
+    }
+    return [BitConverter]::ToString($A) -eq [BitConverter]::ToString($B)
 }
 
 function Invoke-SpTest([System.IO.FileInfo]$Case) {
@@ -127,7 +197,7 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
             }
             $disks += @{ Dir = $dir; Label = $label; Writable = $rw }
         }
-        elseif ($dl -match '^\s*image\s+(\S+)(?:\s+(\d+))?(?:\s+(mbr|gpt))?(?:\s+fat(12|16|32))?(?:\s+(blank))?(?:\s+(usb))?\s*$') {
+        elseif ($dl -match '^\s*image\s+(\S+)(?:\s+(\d+))?(?:\s+(mbr|gpt))?(?:\s+fat(12|16|32))?(?:\s+(blank))?(?:\s+(usb))?(?:\s+from\s+(\S+))?\s*$') {
             # "image <label> [MB]": a fresh, blank, writable FAT16 disk image.
             $img = Join-Path $outDir "$name-$($Matches[1]).img"
             $mb = if ($Matches[2]) { [int]$Matches[2] } else { 16 }
@@ -136,6 +206,7 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
             if ($Matches[3] -eq 'gpt') { $table = @('-Gpt') }
             if ($Matches[4]) { $table += @('-Fat', $Matches[4]) }
             if ($Matches[5]) { $table = @('-Blank') }
+            if ($Matches[7]) { $table += @('-From', (Join-Path $SpBuild $Matches[7])) }
             & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '..\tools\mkfat.ps1') -Path $img -Label $Matches[1] -SizeMB $mb @table | Out-Null
             $disks += @{ Image = $img; Usb = [bool]$Matches[6] }
         }
@@ -267,6 +338,24 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
                 if (-not $proc.WaitForExit($timeout * 1000)) {
                     $result = @{ Pass = $false; Why = "line ${lineNo}: QEMU still running after $timeout s" }
                 }
+            }
+            { $_ -in 'samefile', 'samefolder' } {
+                $image, $path, $built = $arg -split '\s+'
+                $there = Get-SpImageFiles (Join-Path $outDir "$name-$image.img")
+                $want = @{}
+                $from = Join-Path $SpBuild $built
+                if ($cmd -eq 'samefile') { $want[$path] = $from }
+                else {
+                    $top = (Resolve-Path $from).Path
+                    foreach ($f in Get-ChildItem $top -Recurse -File) {
+                        $want["$path/" + $f.FullName.Substring($top.Length + 1).Replace('\', '/')] = $f.FullName
+                    }
+                }
+                $bad = @($want.Keys | Where-Object {
+                    -not $there.ContainsKey($_) -or -not (Test-SpSame $_ $there[$_] ([IO.File]::ReadAllBytes($want[$_]))) })
+                if ($cmd -eq 'samefolder') { $bad += @($there.Keys | Where-Object { $_ -like "$path/*" -and -not $want.ContainsKey($_) }) }
+                if (-not $want.Count) { $bad = @('(nothing to compare)') }
+                if ($bad.Count) { $result = @{ Pass = $false; Why = "line ${lineNo}: missing, extra or different: $($bad -join ', ')" } }
             }
             'pckey'    {
                 foreach ($combo in ($arg -split '\s+' | Where-Object { $_ })) {
