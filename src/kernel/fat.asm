@@ -55,7 +55,11 @@ FV.RootClus     = 96                    ; FAT32: the root folder's cluster
 FV.ReadOnly     = 104
 FV.NextFree     = 112                   ; where to start looking for a free one
 FV.LabelOff     = 120                   ; the label's offset in the boot sector
-FV_SIZE         = 128
+FV.MediaRO      = 128                   ; 1: the disk itself is read-only
+FV.Internal     = 136                   ; 1: one of the PC's own disks (ch. 25)
+FV_SIZE         = 144
+; FV.ReadOnly: 0 writable, 1 a read-only disk, FV_GUARDED protected by GUARD
+FV_GUARDED      = 2
 
 ; One cache entry: which volume and block its buffer holds.
 CE.Vol          = 0                     ; (0: empty)
@@ -160,7 +164,12 @@ fat_mount_volume:
         cmp     dword [rax + MEDIA.BlockSize], SECTOR
         jne     .drop
         movzx   ecx, byte [rax + MEDIA.ReadOnly]
-        mov     [rsi + FV.ReadOnly], rcx
+        mov     [rsi + FV.MediaRO], rcx
+        mov     rcx, rdi                ; one of the PC's own disks? (ch. 25)
+        call    disk_internal
+        mov     [rsi + FV.Internal], rax
+        mov     rcx, rsi
+        call    fv_set_guard            ; FV.ReadOnly from those two and GUARD
 
         mov     rcx, rsi                ; the boot sector
         xor     edx, edx
@@ -389,12 +398,77 @@ sec_write:
         call    fw_write_blocks
         jmp     .out
 .protected:
-        mov     eax, ERR_WRITE_PROTECTED
-        stc
+        call    fv_protected_err        ; (RCX is still the FV)
 .out:
         lea     rsp, [rsp + 40]
         ret
 ; @book-end
+
+; @book-begin guardfv
+; ---------------------------------------------------------------------------
+; fv_set_guard: RCX = an FV. Works out whether it may be written, from what
+; we know about its disk and whether GUARD is on (chapter 25):
+;   a read-only disk                        -> 1, never
+;   one of the PC's own disks, GUARD on     -> FV_GUARDED, not for now
+;   anything else                           -> 0, yes
+; Every routine that writes checks FV.ReadOnly, so this is the one place
+; protection is decided.
+; ---------------------------------------------------------------------------
+fv_set_guard:
+        xor     eax, eax
+        cmp     qword [rcx + FV.MediaRO], 0
+        je      .internal
+        mov     eax, 1
+        jmp     .set
+.internal:
+        cmp     qword [rcx + FV.Internal], 0
+        je      .set
+        cmp     qword [Guard], 0
+        je      .set
+        mov     eax, FV_GUARDED
+.set:
+        mov     [rcx + FV.ReadOnly], rax
+        ret
+
+; ---------------------------------------------------------------------------
+; fat_guard_all: GUARD has changed: work out every mounted volume again.
+; ---------------------------------------------------------------------------
+fat_guard_all:
+        lea     rcx, [FatVols]
+        mov     edx, FAT_VOLS
+.next:
+        cmp     qword [rcx + FV.Handle], 0
+        je      .skip
+        call    fv_set_guard            ; (changes only RAX)
+.skip:
+        add     rcx, FV_SIZE
+        dec     edx
+        jnz     .next
+        ret
+; @book-end
+
+; ---------------------------------------------------------------------------
+; fv_protected_err: RCX = an FV that can't be written. Returns EAX = the
+; reason, ERR_GUARDED or ERR_WRITE_PROTECTED, with the carry flag set.
+; fv_protected_efi: the same, as RAX = an EFI status, for the routines
+; that answer like the firmware's file protocol.
+; ---------------------------------------------------------------------------
+fv_protected_err:
+        mov     eax, ERR_GUARDED
+        cmp     qword [rcx + FV.ReadOnly], FV_GUARDED
+        je      .out
+        mov     eax, ERR_WRITE_PROTECTED
+.out:
+        stc
+        ret
+
+fv_protected_efi:
+        mov     rax, EFI_SPDOS_GUARDED
+        cmp     qword [rcx + FV.ReadOnly], FV_GUARDED
+        je      .out
+        mov     rax, EFI_WRITE_PROTECTED
+.out:
+        ret
 
 ; ---------------------------------------------------------------------------
 ; cluster_sector: RCX = an FV, RDX = a cluster. Returns RAX = its first
@@ -1492,7 +1566,8 @@ dir_create_entry:
         mov     [NewAttr], r9
         cmp     qword [rsi + FV.ReadOnly], 0
         je      .writable
-        mov     eax, ERR_WRITE_PROTECTED
+        mov     rcx, rsi
+        call    fv_protected_err
         jmp     .fail
 .writable:
         mov     rcx, r12                ; its length

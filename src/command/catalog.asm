@@ -11,6 +11,9 @@
 ;
 ; As in ProDOS, a * before a name in CATALOG means the file is locked.
 ; CAT / and CATALOG / list the volumes.
+;
+; Added after chapter 24: CATALOG -TREE [path] draws the folder and
+; everything inside it, each level indented by "|  ".
 ; ===========================================================================
 
 section '.text' code executable readable
@@ -119,13 +122,19 @@ put_two:
 ; if there isn't one) into CatPath. Carry set (error reported) on failure.
 ; ---------------------------------------------------------------------------
 catalog_path:
+        lea     rax, [w_here]
+        cmp     rdx, 2
+        jb      catalog_word.go
+        mov     rax, [rcx + 8]
+        jmp     catalog_word.go
+
+; catalog_word: the same, for the path word at RCX.
+catalog_word:
+        mov     rax, rcx
+.go:
         push    rbx
         sub     rsp, 32
-        lea     rbx, [w_here]
-        cmp     rdx, 2
-        jb      .resolve
-        mov     rbx, [rcx + 8]
-.resolve:
+        mov     rbx, rax
         dos     DOS_RESOLVE, rbx, addr CatPath, 0
         jnc     .out
         mov     rcx, rax
@@ -258,11 +267,43 @@ cmd_catalog:
         push    r12
         push    r13
         sub     rsp, 32
-        mov     rax, rcx
-        mov     rcx, rdx
-        mov     rdx, rax
-        call    catalog_path
+        mov     rsi, rdx                ; RSI = the words
+        mov     rdi, rcx                ; RDI = how many
+        mov     byte [TreeMode], 0
+        lea     r13, [w_here]           ; R13 = the path (. if none given)
+        mov     ebx, 1
+.word:
+        cmp     rbx, rdi
+        jae     .words_done
+        mov     r12, [rsi + rbx*8]
+        cmp     byte [r12], '-'
+        jne     .path_word
+        mov     rcx, r12
+        lea     rdx, [o_tree]
+        call    str_compare             ; -TREE, in any case
+        test    eax, eax
+        jnz     .bad_option
+        mov     byte [TreeMode], 1
+        jmp     .next_word
+.path_word:
+        mov     r13, r12
+.next_word:
+        inc     rbx
+        jmp     .word
+.bad_option:
+        dos     DOS_EPUTS, addr t_badopt
+        dos     DOS_EPUTS, r12
+        dos     DOS_EPUTS, addr t_nl
+        jmp     .out
+.words_done:
+        mov     rcx, r13
+        call    catalog_word
         jc      .out
+        cmp     byte [TreeMode], 0
+        je      .full
+        call    show_tree
+        jmp     .out
+.full:
         cmp     word [CatPath], '/'
         jne     .folder
         call    list_volumes
@@ -354,6 +395,134 @@ cmd_catalog:
         dos     DOS_PUTS, addr t_mbonvol
 .no_free:
         dos     DOS_PUTC, 10
+.out:
+        add     rsp, 32
+        pop     r13
+        pop     r12
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
+; @book-begin tree
+; ---------------------------------------------------------------------------
+; show_tree: CATALOG -TREE. Draw CatPath and everything in it; for the top
+; (/), draw every volume in turn.
+; ---------------------------------------------------------------------------
+show_tree:
+        push    rbx
+        push    rsi
+        sub     rsp, 40
+        cmp     word [CatPath], '/'
+        je      .volumes
+        dos     DOS_PUTS, addr CatPath
+        dos     DOS_PUTS, addr t_slashnl
+        mov     ecx, 1
+        call    tree_folder
+        jmp     .out
+.volumes:
+        xor     ebx, ebx                ; RBX = the volume's number
+.volume:
+        dos     DOS_VOLUME, rbx
+        jc      .out
+        mov     rsi, rax                ; RSI = its name
+        test    rbx, rbx                ; a blank line between volumes
+        jz      .first
+        dos     DOS_PUTC, 10
+.first:
+        lea     rcx, [CatPath]          ; CatPath = /NAME
+        mov     byte [rcx], '/'
+        inc     rcx
+        mov     rdx, rsi
+        call    str_copy
+        dos     DOS_PUTS, addr CatPath
+        dos     DOS_PUTS, addr t_slashnl
+        mov     ecx, 1
+        call    tree_folder
+        inc     rbx
+        jmp     .volume
+.out:
+        add     rsp, 40
+        pop     rsi
+        pop     rbx
+        ret
+
+; ---------------------------------------------------------------------------
+; tree_folder: RCX = the depth (1 for the first level). List CatPath's
+; entries, each after depth "|  " marks, and walk into each folder.
+; CatPath is the same on return.
+;
+; Only one folder is open at a time, whatever the depth: the folder is
+; closed before walking into a subfolder, then opened again and read past
+; the entries already shown. (A handle kept open at each level would run
+; out of handles, 16 in all, well before the paths run out of room.)
+; ---------------------------------------------------------------------------
+tree_folder:
+        push    rbx                     ; the folder's handle
+        push    rsi                     ; entries shown so far
+        push    rdi                     ; the depth
+        push    r12                     ; CatPath's length
+        push    r13
+        sub     rsp, 32
+        mov     rdi, rcx
+        lea     rcx, [CatPath]
+        call    str_len
+        mov     r12, rax
+        xor     esi, esi
+.open:
+        dos     DOS_OPENDIR, addr CatPath
+        jc      .cant
+        mov     rbx, rax
+        xor     r13d, r13d              ; read past the entries shown
+.skip:
+        cmp     r13, rsi
+        jae     .entry
+        dos     DOS_READDIR, rbx, addr CatEntry
+        jc      .done
+        inc     r13
+        jmp     .skip
+.entry:
+        dos     DOS_READDIR, rbx, addr CatEntry
+        jc      .done
+        inc     rsi
+        mov     r13, rdi                ; the marks
+.mark:
+        dos     DOS_PUTS, addr t_mark
+        dec     r13
+        jnz     .mark
+        lea     rcx, [CatEntry + FI.Name]
+        dos     DOS_PUTS, rcx
+        test    qword [CatEntry + FI.Attr], FILE_DIRECTORY
+        jnz     .folder
+        dos     DOS_PUTC, 10
+        jmp     .entry
+.folder:
+        dos     DOS_PUTS, addr t_slashnl
+        lea     rcx, [CatEntry + FI.Name]
+        call    str_len
+        lea     rdx, [r12 + rax + 1]    ; the length of CatPath/name
+        cmp     rdx, PATH_MAX
+        ja      .entry                  ; too long a path: shown, not opened
+        dos     DOS_CLOSE, rbx
+        lea     rcx, [CatPath]          ; CatPath = CatPath/name
+        add     rcx, r12
+        mov     byte [rcx], '/'
+        inc     rcx
+        lea     rdx, [CatEntry + FI.Name]
+        call    str_copy
+        lea     rcx, [rdi + 1]
+        call    tree_folder
+        lea     rcx, [CatPath]          ; CatPath back as it was
+        mov     byte [rcx + r12], 0
+        jmp     .open
+.cant:
+        mov     rcx, rax
+        lea     rdx, [CatPath]
+        call    cmd_error
+        jmp     .out
+.done:
+        dos     DOS_CLOSE, rbx
 .out:
         add     rsp, 32
         pop     r13
@@ -488,24 +657,29 @@ CatEntry           rb      DIRENT_SIZE
 NumText         rb      32
 TypeText        rb      8
 VolText         rb      64
+TreeMode        rb      1
 
 w_here     db '.', 0
 n_cat      db 'CAT', 0
 n_catalog  db 'CATALOG', 0
 n_create   db 'CREATE', 0
 s_cat      db 'List the names in a folder', 0
-s_catalog  db 'List a folder in full: types, sizes and dates', 0
+s_catalog  db 'List a folder in full: types, sizes and dates; or as a tree', 0
 s_create   db 'Make a folder', 0
 h_cat      db 'CAT [path]', 10
            db '  Lists the names in a folder (the working prefix, if no path is', 10
            db '  given), in columns. Folders end in /. CAT / lists the volumes.', 10
            db '  Example: CAT */SPDOS', 10, 0
-h_catalog  db 'CATALOG [path]', 10
+h_catalog  db 'CATALOG [-TREE] [path]', 10
            db '  Lists a folder in full: each name with its type, size, and the', 10
            db '  dates it was changed and made. A * before a name means the file', 10
            db '  is locked. Then the number of files and folders, the bytes they', 10
            db '  hold, and the space left on the volume.', 10
-           db '  Example: CATALOG /DATADISK/LETTERS', 10, 0
+           db '  -TREE draws the folder and everything inside it instead, one', 10
+           db '  name per line, each level indented. CATALOG -TREE / draws every', 10
+           db '  volume.', 10
+           db '  Example: CATALOG /DATADISK/LETTERS', 10
+           db '  Example: CATALOG -TREE /SYSTEM | MORE', 10, 0
 h_create   db 'CREATE folder', 10
            db '  Makes a folder.', 10
            db '  Example: CREATE LETTERS', 10, 0
@@ -522,3 +696,7 @@ t_folder1  db ' folder: ', 0
 t_folders  db ' folders: ', 0
 t_bytes    db ' bytes in files, ', 0
 t_mbonvol   db ' MB free on the volume', 0
+t_mark     db '|  ', 0
+o_tree     db '-TREE', 0
+t_badopt   db 'Unknown option: ', 0
+t_nl       db 10, 0

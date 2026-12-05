@@ -305,6 +305,16 @@ disk_write:
         call    disk_io
         jc      .out
         mov     rbx, rax                ; RBX = the Block I/O protocol
+        cmp     qword [Guard], 0        ; one of the PC's own disks, while
+        je      .unguarded              ; GUARD is on? (chapter 25)
+        mov     rcx, rdx
+        call    disk_internal
+        test    rax, rax
+        jz      .unguarded
+        mov     eax, ERR_GUARDED
+        stc
+        jmp     .out
+.unguarded:
         test    r13, r13
         jz      .done
         mov     rdi, [rbx + BLOCK_IO.Media]
@@ -360,6 +370,94 @@ disk_write:
         pop     rbx
         ret
 ; @book-end
+
+; @book-begin internal
+; ---------------------------------------------------------------------------
+; disk_internal: RCX = a block device's handle (a disk or a partition).
+; Returns RAX = 1 if it's one of the PC's own disks, which GUARD protects
+; (chapter 25), or 0.
+;
+; "The PC's own" means: not removable, not on USB, and not the volume
+; SP-DOS started from. Removable alone isn't enough, because many USB
+; hard disks and fast sticks say they're fixed; so the device path is
+; walked, one node at a time, looking for a USB node on the way. Each
+; node starts with its type (1 byte), sub-type (1 byte) and length (2
+; bytes); type 0x7F ends the path. Type 3 is "messaging" (the cable or
+; bus a device is on), and its sub-types 5, 15 and 16 are USB.
+; ---------------------------------------------------------------------------
+disk_internal:
+        push    rbx
+        push    rsi
+        sub     rsp, 40
+        mov     rbx, rcx                ; RBX = the handle
+        call    fw_boot_volume          ; never the volume we started from
+        jc      .not_boot
+        cmp     rax, rbx
+        je      .no
+.not_boot:
+        mov     rcx, rbx
+        lea     rdx, [BlockIoGuid]
+        call    fw_protocol
+        jc      .no
+        mov     rax, [rax + BLOCK_IO.Media]
+        cmp     byte [rax + MEDIA.Removable], 0
+        jne     .no                     ; a removable disk
+        mov     rcx, rbx
+        call    fw_device_path
+        test    rax, rax
+        jz      .yes                    ; (no path: assume it's the PC's)
+.node:
+        movzx   ecx, byte [rax]         ; the node's type
+        cmp     ecx, 0x7F
+        je      .yes                    ; the end, and no USB on the way
+        cmp     ecx, 3                  ; messaging?
+        jne     .step
+        movzx   ecx, byte [rax + 1]     ; its sub-type
+        cmp     ecx, 5                  ; USB
+        je      .no
+        cmp     ecx, 15                 ; USB class
+        je      .no
+        cmp     ecx, 16                 ; USB by serial number (WWID)
+        je      .no
+.step:
+        movzx   ecx, word [rax + 2]     ; the node's length
+        cmp     ecx, 4
+        jb      .yes                    ; (a broken path: stop looking)
+        add     rax, rcx
+        jmp     .node
+.yes:
+        mov     eax, 1
+        jmp     .out
+.no:
+        xor     eax, eax
+.out:
+        add     rsp, 40
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
+; ---------------------------------------------------------------------------
+; disk_guard: DOS_GUARD. RCX = 1 to protect the PC's own disks, 0 to allow
+; writing to them, -1 to just ask. Returns RAX = 1 protected, 0 not.
+; ---------------------------------------------------------------------------
+disk_guard:
+        cmp     rcx, -1
+        je      .ask
+        cmp     rcx, 1
+        ja      .bad
+        mov     [Guard], rcx
+        sub     rsp, 40
+        call    fat_guard_all           ; every mounted volume, again
+        add     rsp, 40
+.ask:
+        mov     rax, [Guard]
+        clc
+        ret
+.bad:
+        mov     eax, ERR_BAD_NUMBER
+        stc
+        ret
 
 ; ---------------------------------------------------------------------------
 ; is_boot_device: RCX = a device number. Carry set (ERR_ACCESS_DENIED) if
@@ -446,5 +544,6 @@ disk_remount:
 section '.data' data readable writeable
 
 DiskCount       dq      0
+Guard           dq      1               ; 1: the PC's own disks are protected
 DiskHandles     dq      DISK_MAX dup 0
 Bounce          dq      0               ; our 64 KB buffer for reading

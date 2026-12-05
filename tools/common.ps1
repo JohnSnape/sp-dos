@@ -105,12 +105,20 @@ function Invoke-SpProgram([string]$Source, [string]$Output) {
 #   -Serial : what to do with the serial port, e.g. 'stdio' or
 #             'tcp:127.0.0.1:5555,server=on,wait=on'
 #   -Headless : no window at all (used by the tests)
+#   -QmpPort  : open QEMU's control port (QMP) on this local TCP port, so a
+#               test can press keys on the emulated PC keyboard (chapter 28)
+#   -BootImage: start from this disk image, plugged in as a USB stick,
+#               instead of from the folder -Boot (chapter 25)
+#   -SecureBoot : use the firmware build that offers Secure Boot (chapter
+#               25). It starts in setup mode, with no keys, so it still
+#               starts SP-DOS.
 function Get-SpQemuArgs {
-    param([string]$Serial = 'none', [switch]$Headless, [object[]]$Disks = @(), [string]$Boot = $SpEsp)
+    param([string]$Serial = 'none', [switch]$Headless, [object[]]$Disks = @(), [string]$Boot = $SpEsp, [int]$QmpPort = 0,
+          [string]$BootImage = '', [switch]$SecureBoot)
 
     $qemu  = Get-SpQemu
     $share = Join-Path (Split-Path -Parent $qemu) 'share'
-    $code  = Join-Path $share 'edk2-x86_64-code.fd'
+    $code  = Join-Path $share $(if ($SecureBoot) { 'edk2-x86_64-secure-code.fd' } else { 'edk2-x86_64-code.fd' })
     $varsT = Join-Path $share 'edk2-i386-vars.fd'
     foreach ($f in @($code, $varsT)) {
         if (-not (Test-Path $f)) { throw "QEMU's UEFI firmware file is missing: $f" }
@@ -123,21 +131,39 @@ function Get-SpQemuArgs {
     Copy-Item $varsT $vars -Force
 
     $a = @(
-        '-machine', 'q35',
+        '-machine', $(if ($SecureBoot) { 'q35,smm=on' } else { 'q35' }),
         '-m', '256M',
         '-drive', ('if=pflash,format=raw,readonly=on,file=' + (ConvertTo-SpQemuPath $code)),
         '-drive', ('if=pflash,format=raw,file=' + (ConvertTo-SpQemuPath $vars)),
-        # build\esp served to the PC as a read-only FAT disk named SYSTEM.
-        # It's attached as a virtio disk because QEMU's SATA disks can't be
-        # read-only.
-        '-drive', ('if=virtio,format=raw,readonly=on,file.driver=vvfat,file.label=SYSTEM,file.dir=' + (ConvertTo-SpQemuPath $Boot)),
         '-net', 'none',
         '-serial', $Serial
     )
+    # The Secure Boot firmware keeps its settings where only its own
+    # protected code (SMM) may write them.
+    if ($SecureBoot) { $a += @('-global', 'driver=cfi.pflash01,property=secure,value=on') }
+    # A USB 3 (xHCI) controller, for a USB stick to boot from or USB disks.
+    if ($BootImage -or @($Disks | Where-Object { $_.Usb }).Count) { $a += @('-device', 'qemu-xhci,id=xhci') }
+    if ($BootImage) {
+        # A USB stick: a USB disk on that controller.
+        $a += @('-drive', ('if=none,id=stick,format=raw,file=' + (ConvertTo-SpQemuPath $BootImage)),
+                '-device', 'usb-storage,bus=xhci.0,drive=stick,removable=on')
+    } else {
+        # build\esp served to the PC as a read-only FAT disk named SYSTEM.
+        # It's attached as a virtio disk because QEMU's SATA disks can't be
+        # read-only.
+        $a += @('-drive', ('if=virtio,format=raw,readonly=on,file.driver=vvfat,file.label=SYSTEM,file.dir=' + (ConvertTo-SpQemuPath $Boot)))
+    }
     # More disks: a folder served as a FAT volume, @{ Dir = ...; Label =
     # ... (or none) } (QEMU's writable folder disks are unreliable, so these
     # are for reading), or a disk image file, @{ Image = ... }, for writing.
+    $u = 0
     foreach ($d in $Disks) {
+        if ($d.Image -and $d.Usb) {    # chapter 25: an image as a USB disk that
+            $u++                       # says it's fixed, like a USB hard disk
+            $a += @('-drive', ("if=none,id=usb$u,format=raw,file=" + (ConvertTo-SpQemuPath $d.Image)),
+                    '-device', "usb-storage,bus=xhci.0,drive=usb$u,removable=off")
+            continue
+        }
         if ($d.Image) {                # a disk image file: always writable
             $a += @('-drive', ('if=virtio,format=raw,file=' + (ConvertTo-SpQemuPath $d.Image)))
             continue
@@ -148,6 +174,7 @@ function Get-SpQemuArgs {
         $a += @('-drive', $spec)
     }
     if ($Headless) { $a += @('-display', 'none', '-monitor', 'none') }
+    if ($QmpPort) { $a += @('-qmp', "tcp:127.0.0.1:$QmpPort,server=on,wait=off") }
     return ,$a
 }
 

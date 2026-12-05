@@ -19,8 +19,10 @@
 ;   con_goto        move the cursor
 ;   con_where       find out where the cursor is
 ;   con_cursor_on   show the cursor
-;   con_getkey      wait for a key and return it
 ;   con_readline    read a whole line, with editing
+;
+; Since chapter 28 the keyboard has a file of its own, fw\keyboard.asm:
+; con_getkey and con_peekkey are there, with SP-DOS's key buffer.
 ;
 ; Every routine follows the firmware's calling convention: arguments in
 ; RCX, RDX, R8, R9; result in RAX; RBX, RSI, RDI, RBP and R12-R15 kept.
@@ -52,6 +54,7 @@ con_init:
         mov     qword [ScreenRows], 25
 .done:
         call    con_cursor_on           ; it may start out hidden
+        call    key_init                ; the keyboard (chapter 28)
         add     rsp, 40
         ret
 
@@ -67,6 +70,77 @@ con_cursor_on:
         add     rsp, 40
         ret
 ; @book-end
+
+; @book-begin modes
+; ---------------------------------------------------------------------------
+; con_mode_info: RCX = a text mode's number, or -1 (chapter 25).
+;   -1: returns RAX = the mode in use, RDX = how many modes there are.
+;   A mode: returns RAX = its columns, RDX = its rows; carry set
+;   (ERR_BAD_NUMBER) if there's no such mode or the screen can't use it.
+;
+; Every screen has mode 0, 80 x 25. The rest depend on the PC and its
+; screen: the firmware numbers whatever it offers 1, 2, 3... and QueryMode
+; says how big each one is, or that this screen can't show it.
+; ---------------------------------------------------------------------------
+con_mode_info:
+        sub     rsp, 56
+        mov     rax, [ConOut]
+        mov     r8, [rax + TEXT_OUTPUT.Mode]
+        mov     edx, [r8 + OUTPUT_MODE.MaxMode]
+        cmp     rcx, -1
+        jne     .one
+        mov     eax, [r8 + OUTPUT_MODE.Mode]
+        jmp     .ok
+.one:
+        cmp     rcx, rdx
+        jae     .bad                    ; (also catches other negatives)
+        mov     rdx, rcx
+        uefi    [rax + TEXT_OUTPUT.QueryMode], rax, rdx, addr rsp + 32, addr rsp + 40
+        test    rax, rax
+        js      .bad
+        mov     rax, [rsp + 32]
+        mov     rdx, [rsp + 40]
+.ok:
+        lea     rsp, [rsp + 56]
+        clc
+        ret
+.bad:
+        mov     eax, ERR_BAD_NUMBER
+        lea     rsp, [rsp + 56]
+        stc
+        ret
+
+; ---------------------------------------------------------------------------
+; con_set_mode: RCX = a text mode. Switches the screen to it, which clears
+; the screen, and remembers its size for everything that asks (DOS_SCREEN).
+; Carry set: ERR_BAD_NUMBER (no such mode) or ERR_FIRMWARE.
+; ---------------------------------------------------------------------------
+con_set_mode:
+        push    rbx
+        sub     rsp, 32
+        mov     rbx, rcx
+        call    con_mode_info           ; can the screen use it?
+        jc      .out
+        mov     rax, [ConOut]
+        uefi    [rax + TEXT_OUTPUT.SetMode], rax, rbx
+        test    rax, rax
+        js      .fail
+        mov     rcx, rbx
+        call    con_mode_info
+        mov     [ScreenCols], rax
+        mov     [ScreenRows], rdx
+        call    con_cursor_on           ; the new mode may have hidden it
+        clc
+        jmp     .out
+.fail:
+        mov     eax, ERR_FIRMWARE
+        stc
+.out:
+        lea     rsp, [rsp + 32]         ; (LEA and POP leave the carry alone)
+        pop     rbx
+        ret
+; @book-end
+
 
 ; ---------------------------------------------------------------------------
 ; con_out16: print a 16-bit (UCS-2) string. RCX = its address.
@@ -101,6 +175,13 @@ con_puts:
         test    eax, eax
         jz      .last                   ; the 0 at the end of the string
         inc     rsi
+        cmp     eax, 0x80               ; Windows-1252's 128-159 (chapter
+        jb      .ascii                  ; 28): the firmware's font hasn't
+        cmp     eax, 0xA0               ; got them, so a look-alike
+        jae     .ascii
+        lea     r8, [Lookalike]
+        movzx   eax, byte [r8 + rax - 0x80]
+.ascii:
         cmp     eax, 10                 ; a line feed?
         jne     .store
         mov     word [rdx], 13          ; put a carriage return first
@@ -238,73 +319,6 @@ con_where:
         mov     rcx, [rax + TEXT_OUTPUT.Mode]
         mov     eax, [rcx + OUTPUT_MODE.CursorColumn]
         mov     edx, [rcx + OUTPUT_MODE.CursorRow]
-        ret
-
-; @book-begin getkey
-; ---------------------------------------------------------------------------
-; con_getkey: wait for a key and return it.
-;   Returns EAX = the character in the low 16 bits (0 for a special key)
-;               + the scan code in the high 16 bits (0 for an ordinary key)
-;
-; ReadKeyStroke returns at once, with an error, if no key is waiting. So
-; when that happens we ask the firmware to wait for the keyboard's event,
-; WaitForKey, which fires as soon as a key is pressed, and try again.
-; ---------------------------------------------------------------------------
-con_getkey:
-        mov     eax, [PendingKey]       ; a key con_peekkey already took
-        test    eax, eax                ; (chapter 19)?
-        jz      .wait
-        mov     dword [PendingKey], 0
-        ret
-.wait:
-        sub     rsp, 40 + 32            ; shadow space, the key, an index (+8 to line up)
-.try:
-        mov     rax, [ConIn]
-        uefi    [rax + TEXT_INPUT.ReadKeyStroke], rax, addr rsp + 40
-        test    rax, rax
-        jns     .got                    ; success: a key was waiting
-
-        ; No key yet. WaitForEvent(1, &ConIn->WaitForKey, &Index)
-        mov     rdx, [ConIn]
-        add     rdx, TEXT_INPUT.WaitForKey      ; the address of the event
-        mov     rax, [BootServices]
-        uefi    [rax + BOOT_SERVICES.WaitForEvent], 1, rdx, addr rsp + 48
-        jmp     .try
-
-.got:
-        movzx   eax, word [rsp + 40 + INPUT_KEY.ScanCode]
-        shl     eax, 16                 ; scan code to the top half
-        mov     ax, [rsp + 40 + INPUT_KEY.UnicodeChar]
-        add     rsp, 40 + 32
-        ret
-; @book-end
-
-; ---------------------------------------------------------------------------
-; con_peekkey: has a key been pressed? Doesn't wait (chapter 19).
-;   Returns EAX = the key, as con_getkey would, which stays waiting: the
-;   next con_getkey returns it. Carry set (EAX = 0) if no key is waiting.
-; ---------------------------------------------------------------------------
-con_peekkey:
-        mov     eax, [PendingKey]
-        test    eax, eax
-        jnz     .have
-        sub     rsp, 40 + 8             ; shadow space and the key
-        mov     rax, [ConIn]
-        uefi    [rax + TEXT_INPUT.ReadKeyStroke], rax, addr rsp + 40
-        test    rax, rax
-        js      .none
-        movzx   eax, word [rsp + 40 + INPUT_KEY.ScanCode]
-        shl     eax, 16
-        mov     ax, [rsp + 40 + INPUT_KEY.UnicodeChar]
-        mov     [PendingKey], eax
-        add     rsp, 40 + 8
-.have:
-        clc
-        ret
-.none:
-        add     rsp, 40 + 8
-        xor     eax, eax
-        stc
         ret
 
 ; @book-begin readline
@@ -662,7 +676,15 @@ con_dec:
 section '.data' data readable writeable
 
 t_ctrlz         db      '^Z', 10, 0
-PendingKey      dd      0               ; a key looked at but not yet taken
+
+; What the screen shows for Windows-1252's 128-159: the euro sign, curly
+; quotes, dashes and the rest. The firmware's font has every Latin-1 letter
+; (160-255) but none of these, and draws nothing at all for a character it
+; hasn't got; its TestString still says yes. So the screen shows a plain
+; look-alike: E for the euro sign, ' and " for curly quotes, - for dashes.
+; The file keeps the real character.
+Lookalike       db      'E?,f".++^%S<O?Z?'
+                db      '?', 39, 39, '""*--~Ts>o?zY'
 
 ConOut          dq      0               ; the screen's table
 ConIn           dq      0               ; the keyboard's table

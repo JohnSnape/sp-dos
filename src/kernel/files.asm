@@ -122,6 +122,16 @@ open_path:
         lea     rdx, [OpenFw]
         call    path_to_fw
         jc      .missing
+        test    ebx, FILE_MODE_WRITE    ; to write on one of the PC's own
+        jz      .open                   ; disks, GUARD has to be off
+        cmp     qword [Guard], 0        ; (chapter 25)
+        je      .open
+        test    qword [rax + VOL.Flags], VOL_INTERNAL
+        jz      .open
+        mov     eax, ERR_GUARDED
+        stc
+        jmp     .out
+.open:
         mov     rcx, [rax + VOL.Root]
         lea     rdx, [OpenFw]
         mov     r8, rbx

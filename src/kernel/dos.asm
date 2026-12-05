@@ -103,6 +103,10 @@ DosTable:
         dq      dos_readblock           ; 0x53 DOS_READBLOCK
         dq      dos_writeblock          ; 0x54 DOS_WRITEBLOCK
         dq      dos_remount             ; 0x55 DOS_REMOUNT
+        dq      dos_sysinfo             ; 0x56 DOS_SYSINFO
+        dq      dos_textmode            ; 0x57 DOS_TEXTMODE
+        dq      dos_setmode             ; 0x58 DOS_SETMODE
+        dq      dos_guard               ; 0x59 DOS_GUARD
 ; @book-end
 
 section '.text' code executable readable
@@ -138,6 +142,10 @@ wrapc   dos_diskinfo, disk_info
 wrapc   dos_readblock, disk_read
 wrapc   dos_writeblock, disk_write
 wrapc   dos_remount, disk_remount
+wrapc   dos_sysinfo, fw_sysinfo
+wrapc   dos_textmode, con_mode_info
+wrapc   dos_setmode, con_set_mode
+wrapc   dos_guard, disk_guard
 wrap    dos_clear, con_clear
 wrap    dos_color, con_color
 wrap    dos_goto, con_goto
@@ -255,4 +263,5 @@ ErrorMessages:
         db      'Too many programs running', 0                  ; 25
         db      'Can''t move to another volume', 0              ; 26
         db      'No such disk', 0                               ; 27
+        db      'Protected (one of this PC''s own disks; see GUARD)', 0 ; 28
 m_unknown db    'Unknown error', 0

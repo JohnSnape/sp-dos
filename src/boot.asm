@@ -50,14 +50,16 @@ start:
         call    con_puts
         lea     rcx, [t_nocommand]
         call    con_puts
-        call    con_getkey              ; wait for a key, then give back
-        call    mem_release             ; our memory and go back to the
-        add     rsp, 40                 ; firmware
+        call    con_getkey              ; wait for a key, then go back to
+        call    key_stop                ; the firmware (without our timer
+        call    mem_release             ; or our memory)
+        add     rsp, 40
         mov     rax, EFI_LOAD_ERROR
         ret
 .no_memory:
         lea     rcx, [t_nomem]
         call    con_puts
+        call    key_stop
         add     rsp, 40
         mov     rax, EFI_OUT_OF_RESOURCES
         ret
@@ -67,10 +69,12 @@ start:
 ; The layers, bottom to top.
 ; ---------------------------------------------------------------------------
 include 'fw\console.asm'                ; firmware layer: screen and keyboard
+include 'fw\keyboard.asm'               ; firmware layer: the key buffer
 include 'fw\memory.asm'                 ; firmware layer: memory
 include 'fw\time.asm'                   ; firmware layer: the clock
 include 'fw\files.asm'                  ; firmware layer: volumes and files
 include 'fw\disk.asm'                   ; firmware layer: raw blocks
+include 'fw\firmware.asm'               ; firmware layer: facts about it
 include 'lib\string.asm'                ; shared: strings and numbers
 include 'kernel\kernel.asm'             ; kernel: start-up, restart, shutdown
 include 'kernel\dos.asm'                ; kernel: the SP-DOS call table

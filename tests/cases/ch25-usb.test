@@ -1,0 +1,39 @@
+# Chapter 25: starting from a USB stick. tools\mkusb.ps1 makes the image
+# (GPT, an EFI system partition, FAT32 named SYSTEM, with long names where
+# a name doesn't fit 8.3), and QEMU plugs it in as a USB disk.
+usbboot
+# A second USB disk that says it's fixed, as many USB hard disks do.
+image USBHD 16 usb
+timeout 60
+expect USB HARDDRIVE
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline sysinfo
+expect Started from: PciRoot\(0x0\)/Pci\(0x\w+,0x0\)/USB\(0x0,0x0\)/HD\(1,GPT,
+expect /SYSTEM/>
+sendline catalog -tree
+expect /SYSTEM/\r?\n\|  EFI/\r?\n\|  \|  BOOT/\r?\n\|  \|  \|  BOOTX64\.EFI\r?\n\|  SPDOS/\r?\n\|  \|  CHECKDISK\.SPX\r?\n\|  \|  COMMAND\.SPX
+expect /SYSTEM/>
+sendline checkdisk /system
+expect Checked /system: FAT32
+expect No problems found\.
+expect /SYSTEM/>
+# DISKVIEW sees the stick as a removable disk with one partition on it.
+sendline diskview
+expect \d+    partition +64 MB +131,072 +512 +\d+  /SYSTEM  \(removable\)
+expect /SYSTEM/>
+# GUARD covers neither USB disk: the stick or the "fixed" USB hard disk.
+sendline guard
+expect Volumes on them: none
+expect /SYSTEM/>
+sendline create /usbhd/notes
+expect /SYSTEM/>
+sendline create /system/notes
+expect /SYSTEM/>
+sendline catalog /usbhd
+expect notes
+expect /SYSTEM/>
+reject Protected .one of this PC
+sendline bye
+exited
+reject X64 Exception

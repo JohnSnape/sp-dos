@@ -10,6 +10,11 @@ image SPARE
 timeout 60
 expect SP-DOS version \d+\.\d+
 expect /SYSTEM/>
+# Chapter 25: the test disks count as this PC's own, which GUARD
+# protects; let SP-DOS write to them.
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
 sendline set TEMP=/DATA
 expect /SYSTEM/>
 sendline prefix /TEXT

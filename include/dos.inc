@@ -66,6 +66,8 @@ DOS_RESCAN      = 0x25  ; look for volumes again
 PREFIX_STAR     = 10
 PREFIX_WORK     = 11
 VOL_BOOT        = 1     ; DOS_VOLUME flag: SP-DOS started from this volume
+VOL_INTERNAL    = 2     ; DOS_VOLUME flag: on one of the PC's own disks
+                        ;       (chapter 25: protected while GUARD is on)
 
 ; --- 0x30 Files -------------------------------------------------------------
 ; Handles 0, 1 and 2 are the keyboard, the screen and the screen (errors).
@@ -144,7 +146,27 @@ DISK_READ_ONLY  = 2
 DISK_PARTITION  = 4
 DISK_NO_MEDIA   = 8
 
-DOS_FUNCTIONS   = 0x56  ; one more than the highest number so far
+; --- Real PCs (chapter 25) -------------------------------------------------
+DOS_SYSINFO     = 0x56  ; RCX = an SI_SIZE record (below): facts about the
+                        ;       firmware and where SP-DOS started from
+DOS_TEXTMODE    = 0x57  ; RCX = a text mode -> RAX = columns, RDX = rows
+                        ;       (carry: the screen can't use it); RCX = -1
+                        ;       -> RAX = the mode in use, RDX = how many
+DOS_SETMODE     = 0x58  ; RCX = a text mode: switch to it (clears the screen)
+DOS_GUARD       = 0x59  ; RCX = 1 protect the PC's own disks, 0 don't,
+                        ;       -1 just ask -> RAX = 1 protected, 0 not
+; DOS_SYSINFO's record (chapter 25).
+SI.Vendor       = 0     ; who made the firmware (up to 63 characters + 0)
+SI.FwRevision   = 64    ; 32 bits: their own revision number
+SI.UefiRevision = 68    ; 32 bits: the UEFI version, major * 65536 + minor
+SI.SecureBoot   = 72    ; 1 on, 0 off, 0xFF the firmware doesn't say
+SI.SetupMode    = 73    ; 1: no Secure Boot keys set up yet (0xFF: doesn't say)
+SI.BootDevice   = 80    ; the device SP-DOS started from, as a device path
+                        ;       in text (up to 255 characters + 0)
+SI.BootFile     = 336   ; SP-DOS's own file on it (up to 127 characters + 0)
+SI_SIZE         = 464
+
+DOS_FUNCTIONS   = 0x5A  ; one more than the highest number so far
 
 ; ---------------------------------------------------------------------------
 ; dos: make an SP-DOS call in one line, like the uefi macro.

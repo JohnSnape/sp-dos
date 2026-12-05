@@ -5,6 +5,11 @@ image DATA
 timeout 60
 expect SP-DOS version \d+\.\d+
 expect /SYSTEM/>
+# Chapter 25: the test disks count as this PC's own, which GUARD
+# protects; let SP-DOS write to them.
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
 sendline cat /
 expect /SYSTEM/\r?\n/DOCS/\r?\n/DATA/
 expect /SYSTEM/>
@@ -50,6 +55,22 @@ expect OLD/
 expect /DATA/>
 sendline create
 expect CREATE needs a name
+expect /DATA/>
+
+# CATALOG -TREE (added after chapter 24): every level, indented by "|  ".
+sendline create letters/old/2025
+expect /DATA/>
+sendline create notes
+expect /DATA/>
+sendline catalog -tree
+expect /DATA/\r?\n\|  LETTERS/\r?\n\|  \|  OLD/\r?\n\|  \|  \|  2025/\r?\n\|  notes/\r?\n/DATA/>
+sendline catalog /docs -TREE
+expect /DOCS/\r?\n\|  BIG\.TXT\r?\n\|  LETTERS/\r?\n\|  \|  LETTER1\.TXT\r?\n\|  NOTES/\r?\n\|  \|  FIRST\.TXT\r?\n\|  README\.TXT\r?\n/DATA/>
+sendline catalog -tree /
+expect /SYSTEM/\r?\n\|  EFI/\r?\n\|  \|  BOOT/\r?\n\|  \|  \|  BOOTX64\.EFI\r?\n\|  SPDOS/[\s\S]*COMMAND\.SPX[\s\S]*\r?\n\r?\n/DOCS/\r?\n\|  BIG[\s\S]*\r?\n\r?\n/DATA/\r?\n\|  LETTERS/
+expect /DATA/>
+sendline catalog -wide
+expect Unknown option: -wide
 expect /DATA/>
 # CATALOG cuts a name longer than 23 characters, so the columns stay put.
 sendline create exactly-twenty-three-ch

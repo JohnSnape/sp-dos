@@ -1,0 +1,78 @@
+# Chapter 28: the key buffer, Alt codes and accented letters.
+# Alt can't be sent down the serial line, so these keys are pressed on the
+# emulated PC keyboard (pckey, pcdown, pcup). The accented letters are
+# written to a file and checked with HEXDUMP, because the serial terminal
+# can't show them.
+disk docs DOCS
+image DATA
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+# Chapter 25: the test disks count as this PC's own, which GUARD
+# protects; let SP-DOS write to them.
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
+sendline prefix /DATA
+expect /DATA/>
+
+# e, then Alt+' : the e has already reached the prompt, so it's replaced
+# with Backspace and the accented letter.
+send echo caf
+wait 300
+pckey e
+pcdown alt
+pckey apostrophe
+pcup alt
+wait 300
+# Alt+0233 on the number pad, then Alt+0128 (the euro sign) on the top row
+sendhex 20 3D
+wait 300
+pcdown alt
+pckey kp_0 kp_2 kp_3 kp_3
+pcup alt
+pcdown alt
+pckey 0 1 2 8
+pcup alt
+wait 300
+# n then Alt+~ ; C then Alt+, ; u then Alt+" ; A then Alt+`
+sendhex 20
+wait 300
+pckey n
+pcdown alt
+pckey shift+grave_accent
+pcup alt
+pckey shift+c
+pcdown alt
+pckey comma
+pcup alt
+pckey u
+pcdown alt
+pckey shift+apostrophe
+pcup alt
+pckey shift+a
+pcdown alt
+pckey grave_accent
+pcup alt
+# Alt+233 without the leading 0: it ends when Alt goes up
+pcdown alt
+pckey kp_2 kp_3 kp_3
+pcup alt
+wait 300
+sendline > T.TXT
+expect /DATA/>
+sendline hexdump t.txt
+# caf e-acute, space, =, e-acute (0233), euro (0128), space, n-tilde,
+# C-cedilla, u-diaeresis, A-grave, e-acute (233)
+expect 63 61 66 E9 20 3D E9 80  20 F1 C7 FC C0 E9 0D 0A
+expect /DATA/>
+
+# The key buffer: lines typed while a command is still busy wait their turn.
+sendline catalog -tree /
+sendline echo typed ahead 1
+sendline echo typed ahead 2
+expect /DATA/>echo typed ahead 1\r?\ntyped ahead 1\r?\n/DATA/>echo typed ahead 2\r?\ntyped ahead 2
+expect /DATA/>
+sendline bye
+exited
+reject X64 Exception

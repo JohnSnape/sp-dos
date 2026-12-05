@@ -66,6 +66,9 @@ efi_error:
         mov     rcx, EFI_WRITE_PROTECTED
         cmp     eax, ERR_WRITE_PROTECTED
         je      .is
+        mov     rcx, EFI_SPDOS_GUARDED
+        cmp     eax, ERR_GUARDED
+        je      .is
         mov     rcx, EFI_VOLUME_FULL
         cmp     eax, ERR_DISK_FULL
         je      .is
@@ -455,7 +458,8 @@ fat_open:
         jmp     .out
 .protected:
         mov     qword [rbx + OF.InUse], 0
-        mov     rax, EFI_WRITE_PROTECTED
+        mov     rcx, [rbx + OF.Vol]
+        call    fv_protected_efi
         jmp     .out
 .denied:
         mov     qword [rbx + OF.InUse], 0
@@ -506,7 +510,8 @@ create_object:
         mov     r12, r8
         cmp     qword [rsi + FV.ReadOnly], 0
         je      .writable
-        mov     eax, ERR_WRITE_PROTECTED
+        mov     rcx, rsi
+        call    fv_protected_err
         jmp     .fail
 .writable:
         mov     qword [NewFirst], 0
@@ -1070,7 +1075,8 @@ fat_write:
         mov     rax, EFI_UNSUPPORTED
         jmp     .out
 .protected:
-        mov     rax, EFI_WRITE_PROTECTED
+        mov     rcx, [rbx + OF.Vol]
+        call    fv_protected_efi
         jmp     .out
 .denied:
         mov     rax, EFI_ACCESS_DENIED
@@ -1361,7 +1367,8 @@ write_label:
         mov     rdi, rdx
         cmp     qword [rsi + FV.ReadOnly], 0
         je      .writable
-        mov     eax, ERR_WRITE_PROTECTED
+        mov     rcx, rsi
+        call    fv_protected_err
         stc
         jmp     .out
 .writable:
@@ -1528,7 +1535,8 @@ fat_set_info:
         call    efi_error
         jmp     .out
 .protected:
-        mov     rax, EFI_WRITE_PROTECTED
+        mov     rcx, [rbx + OF.Vol]
+        call    fv_protected_efi
         jmp     .out
 .denied:
         mov     rax, EFI_ACCESS_DENIED

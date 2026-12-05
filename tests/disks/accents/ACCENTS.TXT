@@ -1,0 +1,9 @@
+Grave:      à è ì ò ù  À È Ì Ò Ù
+Acute:      á é í ó ú ý  Á É Í Ó Ú Ý
+Circumflex: â ê î ô û  Â Ê Î Ô Û
+Tilde:      ã ñ õ  Ã Ñ Õ
+Diaeresis:  ä ë ï ö ü ÿ  Ä Ë Ï Ö Ü Ÿ
+Cedilla:    ç Ç
+Spanish:    ¿Qué tal, señor? ¡Olé!
+Symbols:    € £ ¥ ¢ © ® ° ± ² ³ µ ¶ § ½ ¼ ¾ × ÷
+Windows:    ‘ ’ “ ” – — … • ™ ‰

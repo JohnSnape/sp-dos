@@ -23,8 +23,13 @@
 #                       attach a fresh, blank, writable FAT16 disk image
 #                       (in a partition, with an MBR or GPT, if asked;
 #                       FAT12 or FAT32 with fat12 / fat32 at the end;
-#                       all zeros, no volume, with blank)
+#                       all zeros, no volume, with blank; attached as a
+#                       fixed USB disk instead of an internal one with usb)
 #                       (tools\mkfat.ps1) with that volume label
+#   usbboot [MB]        boot from a USB stick image made by tools\mkusb.ps1
+#                       from build\esp (64 MB unless given), instead of
+#                       from the build\esp folder (chapter 25)
+#   securefirmware      use the firmware build that offers Secure Boot
 #   timeout 30          seconds allowed for each following expect (default 30)
 #   expect <regex>      wait until the output matches <regex>
 #   reject <regex>      fail if anything seen so far matches <regex>
@@ -36,6 +41,13 @@
 #                       down, left, right, home, end, insert, delete,
 #                       pageup, pagedown
 #   wait <ms>           pause for that many milliseconds
+#   pckey <k> [<k>...]  press keys on the emulated PC keyboard, not the
+#                       serial line (the serial line can't send Alt).
+#                       Each <k> is a QEMU key name (e, kp_0, apostrophe,
+#                       grave_accent...) or several joined by + to press
+#                       together (shift+grave_accent is ~)
+#   pcdown <k>          hold a key down on the PC keyboard (pcdown alt)
+#   pcup <k>            let it go
 #   exited              wait until SP-DOS has switched the emulated PC off
 #
 # Each expect searches only the output after the previous match, so a test
@@ -81,7 +93,16 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
     # a test can never change the original.
     $disks = @()
     $boot = $SpEsp
+    $usb = ''
+    $secure = $false
     foreach ($dl in Get-Content $Case.FullName) {
+        if ($dl -match '^\s*usbboot(?:\s+(\d+))?\s*$') {
+            $usb = Join-Path $outDir "$name-usb.img"
+            $mb = if ($Matches[1]) { [int]$Matches[1] } else { 64 }
+            & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '..\tools\mkusb.ps1') -Image $usb -SizeMB $mb -NoBuild | Out-Null
+            continue
+        }
+        if ($dl -match '^\s*securefirmware\s*$') { $secure = $true; continue }
         if ($dl -match '^\s*bootfiles\s+(\S+)\s*$') {
             $boot = Join-Path $outDir "boot-$name"
             if (Test-Path $boot) { Remove-Item $boot -Recurse -Force }
@@ -106,7 +127,7 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
             }
             $disks += @{ Dir = $dir; Label = $label; Writable = $rw }
         }
-        elseif ($dl -match '^\s*image\s+(\S+)(?:\s+(\d+))?(?:\s+(mbr|gpt))?(?:\s+fat(12|16|32))?(?:\s+(blank))?\s*$') {
+        elseif ($dl -match '^\s*image\s+(\S+)(?:\s+(\d+))?(?:\s+(mbr|gpt))?(?:\s+fat(12|16|32))?(?:\s+(blank))?(?:\s+(usb))?\s*$') {
             # "image <label> [MB]": a fresh, blank, writable FAT16 disk image.
             $img = Join-Path $outDir "$name-$($Matches[1]).img"
             $mb = if ($Matches[2]) { [int]$Matches[2] } else { 16 }
@@ -116,10 +137,11 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
             if ($Matches[4]) { $table += @('-Fat', $Matches[4]) }
             if ($Matches[5]) { $table = @('-Blank') }
             & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '..\tools\mkfat.ps1') -Path $img -Label $Matches[1] -SizeMB $mb @table | Out-Null
-            $disks += @{ Image = $img }
+            $disks += @{ Image = $img; Usb = [bool]$Matches[6] }
         }
     }
-    $qemuArgs = Get-SpQemuArgs -Headless -Serial "tcp:127.0.0.1:$port,server=on,wait=on" -Disks $disks -Boot $boot
+    $qmpPort = Get-FreePort
+    $qemuArgs = Get-SpQemuArgs -Headless -Serial "tcp:127.0.0.1:$port,server=on,wait=on" -Disks $disks -Boot $boot -QmpPort $qmpPort -BootImage $usb -SecureBoot:$secure
     $errLog = Join-Path $outDir "$name.qemu.txt"
     $proc = Start-Process -FilePath $qemu -ArgumentList (Join-SpArgs $qemuArgs) `
         -NoNewWindow -PassThru -RedirectStandardError $errLog
@@ -153,17 +175,54 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
         return ($script:raw -replace $escCodes, '')
     }
 
+    # QEMU's control port, opened the first time a test presses a PC key.
+    $script:qmp = $null
+    function Send-Qmp([string]$Json) {
+        if (-not $script:qmp) {
+            $c = New-Object System.Net.Sockets.TcpClient
+            $c.Connect('127.0.0.1', $qmpPort)
+            $s = $c.GetStream()
+            $s.ReadTimeout = 10000
+            $script:qmp = @{ Client = $c; Reader = New-Object System.IO.StreamReader($s); Writer = New-Object System.IO.StreamWriter($s) }
+            $script:qmp.Writer.AutoFlush = $true
+            [void]$script:qmp.Reader.ReadLine()                     # QEMU's greeting
+            $script:qmp.Writer.WriteLine('{"execute":"qmp_capabilities"}')
+            while ($true) {
+                $r = $script:qmp.Reader.ReadLine()
+                if ($null -eq $r) { throw 'QMP: QEMU closed its control port' }
+                if ($r -match '"return"') { break }
+            }
+        }
+        $script:qmp.Writer.WriteLine($Json)
+        while ($true) {                                             # skip events
+            $r = $script:qmp.Reader.ReadLine()
+            if ($null -eq $r) { throw 'QMP: QEMU closed its control port' }
+            if ($r -match '"return"') { return }
+            if ($r -match '"error"') { throw "QMP: $r" }
+        }
+    }
+    function Send-PcKeys([string[]]$Names, [bool]$Down) {
+        $ev = ($Names | ForEach-Object {
+            '{"type":"key","data":{"down":' + $Down.ToString().ToLower() + ',"key":{"type":"qcode","data":"' + $_ + '"}}}'
+        }) -join ','
+        Send-Qmp ('{"execute":"input-send-event","arguments":{"events":[' + $ev + ']}}')
+        Start-Sleep -Milliseconds 60
+    }
+
     $lineNo = 0
     foreach ($line in Get-Content $Case.FullName) {
         $lineNo++
         $t = $line.Trim()
         if ($t -eq '' -or $t.StartsWith('#')) { continue }
         $cmd, $arg = $t -split '\s+', 2
+        try {
         switch ($cmd) {
             'timeout'  { $timeout = [int]$arg }
             'disk'     { }                       # (handled before QEMU starts)
             'image'    { }
             'bootfiles' { }
+            'usbboot'  { }
+            'securefirmware' { }
             'expect'   {
                 $until = (Get-Date).AddSeconds($timeout)
                 $found = $false
@@ -209,6 +268,16 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
                     $result = @{ Pass = $false; Why = "line ${lineNo}: QEMU still running after $timeout s" }
                 }
             }
+            'pckey'    {
+                foreach ($combo in ($arg -split '\s+' | Where-Object { $_ })) {
+                    $names = $combo -split '\+'
+                    Send-PcKeys $names $true
+                    [array]::Reverse($names)
+                    Send-PcKeys $names $false
+                }
+            }
+            'pcdown'   { Send-PcKeys @($arg.Trim()) $true }
+            'pcup'     { Send-PcKeys @($arg.Trim()) $false }
             'sendhex'  {
                 # Raw bytes, written in hex: "sendhex 1B 5B 41" sends ESC [ A.
                 $b = [byte[]]($arg -split '\s+' | Where-Object { $_ } | ForEach-Object { [Convert]::ToByte($_, 16) })
@@ -216,6 +285,7 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
             }
             default    { $result = @{ Pass = $false; Why = "line ${lineNo}: unknown command '$cmd'" } }
         }
+        } catch { $result = @{ Pass = $false; Why = "line ${lineNo}: $_" } }
         if (-not $result.Pass) { break }
     }
 
@@ -223,6 +293,7 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
     $clean = Read-Serial
     Set-Content -Path (Join-Path $outDir "$name.log") -Value $clean -Encoding ASCII
     $client.Close()
+    if ($script:qmp) { $script:qmp.Client.Close() }
     if (-not $proc.HasExited) { $proc.Kill() }
     return $result
 }

@@ -13,6 +13,7 @@
 
 section '.text' code executable readable
 
+; @book-begin kernelinit
 ; ---------------------------------------------------------------------------
 ; kernel_init: RCX = image handle, RDX = system table (as the firmware
 ; gave them to boot.asm).
@@ -44,6 +45,7 @@ kernel_init:
 
         lea     rsp, [rsp + 40]         ; (keeps mem_init's carry flag)
         ret
+; @book-end
 
 ; ---------------------------------------------------------------------------
 ; dos_restart / dos_shutdown: ask the firmware to restart the computer, or

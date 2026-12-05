@@ -26,6 +26,7 @@ EFI_SUCCESS             = 0
 ; starts our program (in RDX). Everything else is reached from here.
 ; ---------------------------------------------------------------------------
 ; @book-begin systable
+SYSTEM_TABLE.Revision           = 8     ; UEFI version: major * 65536 + minor
 SYSTEM_TABLE.FirmwareVendor     = 24    ; pointer to a 16-bit text string
 SYSTEM_TABLE.FirmwareRevision   = 32    ; 32-bit number
 SYSTEM_TABLE.ConInHandle        = 40
@@ -109,6 +110,24 @@ SCAN_PAGE_DOWN      = 0x0A
 SCAN_F1             = 0x0B          ; F1 to F10 are 0x0B to 0x14
 SCAN_ESC            = 0x17
 
+; EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL: the keyboard again, with the state of
+; Shift, Ctrl and Alt (chapter 28).
+TEXT_INPUT_EX.ReadKeyStrokeEx   = 8     ; (This, KeyData) -> EFI_NOT_READY if none
+TEXT_INPUT_EX.WaitForKeyEx      = 16
+TEXT_INPUT_EX.SetState          = 24    ; (This, &ToggleState)
+
+; EFI_KEY_DATA: what ReadKeyStrokeEx fills in, 12 bytes.
+KEY_DATA.Key                    = 0     ; an EFI_INPUT_KEY, as above
+KEY_DATA.ShiftState             = 4     ; 32 bits: which of these are down
+KEY_DATA.ToggleState            = 8     ; 8 bits: NumLock, CapsLock...
+
+SHIFT_STATE_VALID   = 0x80000000        ; the other bits mean something
+RIGHT_ALT_PRESSED   = 0x00000010
+LEFT_ALT_PRESSED    = 0x00000020
+TOGGLE_STATE_VALID  = 0x80
+KEY_STATE_EXPOSED   = 0x40              ; report Shift/Ctrl/Alt on their own
+NUM_LOCK_ACTIVE     = 0x02
+
 ; ---------------------------------------------------------------------------
 ; EFI_BOOT_SERVICES: memory, events, protocols, loading programs. Only the
 ; entries SP-DOS uses so far are named; more are added as chapters need
@@ -117,7 +136,20 @@ SCAN_ESC            = 0x17
 BOOT_SERVICES.AllocatePages     = 40    ; (Type, MemoryType, Pages, &Memory)
 BOOT_SERVICES.FreePages         = 48    ; (Memory, Pages)
 BOOT_SERVICES.GetMemoryMap      = 56    ; (&Size, Map, &Key, &DescSize, &DescVersion)
+BOOT_SERVICES.RaiseTPL          = 24    ; (NewTpl) -> the old level
+BOOT_SERVICES.RestoreTPL        = 32    ; (OldTpl)
+BOOT_SERVICES.CreateEvent       = 80    ; (Type, NotifyTpl, Function, Context, &Event)
+BOOT_SERVICES.SetTimer          = 88    ; (Event, Type, TriggerTime in 100 ns)
 BOOT_SERVICES.WaitForEvent      = 96    ; (NumberOfEvents, Events, Index)
+BOOT_SERVICES.SignalEvent       = 104   ; (Event)
+BOOT_SERVICES.CloseEvent        = 112   ; (Event)
+
+; Events and task priority levels (chapter 28).
+EVT_TIMER               = 0x80000000
+EVT_NOTIFY_SIGNAL       = 0x00000200
+TIMER_PERIODIC          = 1
+TPL_APPLICATION         = 4
+TPL_CALLBACK            = 8
 BOOT_SERVICES.SetWatchdogTimer  = 256   ; (Timeout, Code, DataSize, Data)
 BOOT_SERVICES.ConnectController = 264  ; (Handle, Driver, RemainingPath, Recursive)
 BOOT_SERVICES.DisconnectController = 272 ; (Handle, Driver, Child)
@@ -145,6 +177,10 @@ BOOT_SERVICES.FreePool          = 72    ; (Buffer)
 BOOT_SERVICES.HandleProtocol    = 152   ; (Handle, &Guid, &Interface)
 BOOT_SERVICES.LocateHandleBuffer = 312  ; (SearchType, &Guid, Key, &Count, &Buffer)
 BY_PROTOCOL             = 2             ; LocateHandleBuffer: every handle with...
+BOOT_SERVICES.LocateProtocol    = 320   ; (&Guid, 0, &Interface): the first one
+
+; EFI_DEVICE_PATH_TO_TEXT_PROTOCOL (chapter 25).
+PATH_TO_TEXT.ConvertDevicePathToText = 8 ; (Path, DisplayOnly, AllowShortcuts)
 
 ; ---------------------------------------------------------------------------
 ; Files and volumes.
@@ -202,12 +238,17 @@ EFI_WRITE_PROTECTED     = 0x8000000000000008
 EFI_ACCESS_DENIED       = 0x800000000000000F
 EFI_VOLUME_FULL         = 0x800000000000000B
 EFI_WARN_DELETE_FAILURE = 2             ; a warning: no top bit
+; Not the firmware's: our FAT driver's way of saying "protected by GUARD"
+; through the firmware-style interface (chapter 25). Statuses with both
+; top bits set are free for a program's own use.
+EFI_SPDOS_GUARDED       = 0xC000000000000001
 
 ; ---------------------------------------------------------------------------
 ; EFI_RUNTIME_SERVICES: services that last as long as the computer is on.
 ; ---------------------------------------------------------------------------
 RUNTIME_SERVICES.GetTime        = 24    ; (&Time, &Capabilities or 0)
 RUNTIME_SERVICES.SetTime        = 32    ; (&Time)
+RUNTIME_SERVICES.GetVariable    = 72    ; (Name, &Guid, &Attributes, &Size, Data)
 RUNTIME_SERVICES.ResetSystem    = 104   ; (Type, Status, DataSize, Data)
 RESET_COLD              = 0             ; restart the computer
 RESET_SHUTDOWN          = 2             ; switch it off

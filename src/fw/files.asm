@@ -45,6 +45,10 @@ fw_status:
         mov     rcx, EFI_VOLUME_FULL
         cmp     rdx, rcx
         je      .err
+        mov     eax, ERR_GUARDED
+        mov     rcx, EFI_SPDOS_GUARDED
+        cmp     rdx, rcx
+        je      .err
         mov     eax, ERR_FIRMWARE
 .err:
         stc

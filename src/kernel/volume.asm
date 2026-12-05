@@ -88,6 +88,12 @@ vol_scan:
         mov     edx, VOL_BOOT
 .flags:
         mov     [rdi + VOL.Flags], rdx
+        mov     rcx, [rdi + VOL.Handle] ; one of the PC's own disks? (ch. 25)
+        call    disk_internal
+        test    rax, rax
+        jz      .named
+        or      qword [rdi + VOL.Flags], VOL_INTERNAL
+.named:
         mov     rcx, rdi
         call    vol_name                ; fill in VOL.Name
         inc     qword [VolCount]
@@ -332,6 +338,14 @@ vol_relabel:
         stc
         jmp     .out
 .unique:
+        mov     eax, ERR_GUARDED        ; not on the PC's own disks, with
+        cmp     qword [Guard], 0        ; GUARD on (chapter 25)
+        je      .label
+        test    qword [rbx + VOL.Flags], VOL_INTERNAL
+        jz      .label
+        stc
+        jmp     .out
+.label:
         ; Hand the firmware the new label, 16-bit.
         lea     rcx, [LabelBuf]
         lea     rdx, [NewVolName]
