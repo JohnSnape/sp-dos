@@ -1,0 +1,74 @@
+# Chapter 4: the key viewer shows character and scan codes, and the line
+# editor handles typing, Left/Right, Home/End, Backspace, Delete and Esc.
+timeout 90
+expect SP-DOS
+expect Chapter 4: the screen and the keyboard
+expect Press some keys
+
+# The key viewer: an ordinary key, then special keys.
+send a
+expect character 0061  scan code 0000  'a'
+key left
+expect character 0000  scan code 0004
+key home
+expect character 0000  scan code 0005
+key delete
+expect character 0000  scan code 0008
+key enter
+expect character 000D  scan code 0000
+expect Now type a line
+
+# Plain typing.
+sendline hello world
+expect You typed: \[hello world\]
+
+# Insert in the middle: abc, Left, Left, X -> aXbc
+send abc
+key left
+key left
+send X
+key enter
+expect You typed: \[aXbc\]
+
+# Backspace at the end: abcd, Backspace -> abc
+send abcd
+key backspace
+key enter
+expect You typed: \[abc\]
+
+# Delete at the start: abcd, Home, Delete -> bcd
+send abcd
+key home
+key delete
+key enter
+expect You typed: \[bcd\]
+
+# Home, then End: bc, Home, a, End, d -> abcd
+send bc
+key home
+send a
+key end
+send d
+key enter
+expect You typed: \[abcd\]
+
+# Esc clears the line: junk, Esc, ok -> ok
+send junk
+key esc
+wait 2500
+send ok
+key enter
+expect You typed: \[ok\]
+
+# Backspace in the middle: abcd, Left, Backspace -> abd
+send abcd
+key left
+key backspace
+key enter
+expect You typed: \[abd\]
+
+# An empty line ends the program; the firmware moves on.
+key enter
+expect Goodbye!
+expect BdsDxe: loading Boot0000 "UiApp"
+reject X64 Exception

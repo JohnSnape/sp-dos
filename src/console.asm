@@ -1,0 +1,468 @@
+; ===========================================================================
+; SP-DOS - console.asm
+;
+; Chapter 4: the screen and the keyboard.
+;
+; This is the first part of SP-DOS's *firmware layer*: the code that talks
+; to the UEFI firmware so that the rest of SP-DOS doesn't have to. Inside
+; SP-DOS, text is kept in ordinary 8-bit characters (one byte each, ending
+; in a 0 byte). The firmware wants 16-bit characters, so these routines
+; convert on the way out and on the way in.
+;
+;   con_init        find the screen and keyboard; note the screen's size
+;   con_out16       print a 16-bit string (the firmware's own form)
+;   con_puts        print an 8-bit string; "\n" (10) starts a new line
+;   con_putc        print one character
+;   con_hex         print a number in hex, with a chosen number of digits
+;   con_clear       clear the screen
+;   con_color       set the colors for what is printed next
+;   con_goto        move the cursor
+;   con_where       find out where the cursor is
+;   con_cursor_on   show the cursor
+;   con_getkey      wait for a key and return it
+;   con_readline    read a whole line, with editing
+;
+; Every routine follows the firmware's calling convention: arguments in
+; RCX, RDX, R8, R9; result in RAX; RBX, RSI, RDI, RBP and R12-R15 kept.
+; ===========================================================================
+
+section '.text' code executable readable
+
+; ---------------------------------------------------------------------------
+; con_init: remember where the screen and keyboard tables are, and how big
+; the screen is. Call once, before anything else here.
+; ---------------------------------------------------------------------------
+con_init:
+        sub     rsp, 40
+        mov     rax, [SystemTable]
+        mov     rdx, [rax + SYSTEM_TABLE.ConOut]
+        mov     [ConOut], rdx
+        mov     rdx, [rax + SYSTEM_TABLE.ConIn]
+        mov     [ConIn], rdx
+        mov     rdx, [rax + SYSTEM_TABLE.BootServices]
+        mov     [BootServices], rdx
+
+        ; Ask how many columns and rows the current text mode has.
+        ; QueryMode(This, ModeNumber, &Columns, &Rows)
+        mov     rax, [ConOut]
+        mov     rdx, [rax + TEXT_OUTPUT.Mode]
+        mov     edx, [rdx + OUTPUT_MODE.Mode]   ; the mode in use
+        uefi    [rax + TEXT_OUTPUT.QueryMode], rax, rdx, addr ScreenCols, addr ScreenRows
+        test    rax, rax
+        jns     .done
+        mov     qword [ScreenCols], 80          ; if it can't say, assume 80 x 25
+        mov     qword [ScreenRows], 25
+.done:
+        call    con_cursor_on           ; it may start out hidden
+        add     rsp, 40
+        ret
+
+; @book-begin cursor
+; ---------------------------------------------------------------------------
+; con_cursor_on: show the cursor. The firmware may start a program with the
+; cursor hidden, and QEMU's does.
+; ---------------------------------------------------------------------------
+con_cursor_on:
+        sub     rsp, 40
+        mov     rax, [ConOut]
+        uefi    [rax + TEXT_OUTPUT.EnableCursor], rax, 1
+        add     rsp, 40
+        ret
+; @book-end
+
+; ---------------------------------------------------------------------------
+; con_out16: print a 16-bit (UCS-2) string. RCX = its address.
+; ---------------------------------------------------------------------------
+con_out16:
+        sub     rsp, 40
+        mov     rdx, rcx
+        mov     rax, [ConOut]
+        uefi    [rax + TEXT_OUTPUT.OutputString], rax, rdx
+        add     rsp, 40
+        ret
+
+; @book-begin puts
+; ---------------------------------------------------------------------------
+; con_puts: print an 8-bit string. RCX = its address (ending in a 0 byte).
+;
+; The firmware only takes 16-bit text, so the characters are copied into
+; a 16-bit buffer on the stack, up to 64 at a time, and each full buffer is
+; handed to the firmware. A line feed (10) becomes carriage return + line
+; feed (13, 10), so "\n" in SP-DOS always starts a fresh line.
+; ---------------------------------------------------------------------------
+con_puts:
+        push    rsi
+        sub     rsp, 32 + 144           ; shadow space + a 72-character buffer
+        mov     rsi, rcx                ; RSI walks along the 8-bit string
+
+.chunk:
+        lea     rdx, [rsp + 32]         ; RDX = where the next 16-bit char goes
+        xor     ecx, ecx                ; ECX = characters in the buffer
+.next:
+        movzx   eax, byte [rsi]         ; one 8-bit character, widened
+        test    eax, eax
+        jz      .last                   ; the 0 at the end of the string
+        inc     rsi
+        cmp     eax, 10                 ; a line feed?
+        jne     .store
+        mov     word [rdx], 13          ; put a carriage return first
+        add     rdx, 2
+        inc     ecx
+.store:
+        mov     [rdx], ax               ; store it as 16 bits
+        add     rdx, 2
+        inc     ecx
+        cmp     ecx, 64                 ; buffer nearly full?
+        jb      .next
+        mov     word [rdx], 0           ; yes: end it, print it, carry on
+        lea     rcx, [rsp + 32]
+        call    con_out16
+        jmp     .chunk
+
+.last:
+        mov     word [rdx], 0           ; end the last piece and print it
+        lea     rcx, [rsp + 32]
+        call    con_out16
+        add     rsp, 32 + 144
+        pop     rsi
+        ret
+; @book-end
+
+; ---------------------------------------------------------------------------
+; con_putc: print one character. CL = the character.
+; ---------------------------------------------------------------------------
+con_putc:
+        sub     rsp, 40 + 16            ; shadow space + room for 2 bytes
+        mov     [rsp + 40], cl          ; make a one-character string...
+        mov     byte [rsp + 41], 0      ; ...ending in 0
+        lea     rcx, [rsp + 40]
+        call    con_puts
+        add     rsp, 40 + 16
+        ret
+
+; ---------------------------------------------------------------------------
+; con_hex: print a number in hexadecimal.
+;   RCX = the number
+;   RDX = how many digits to print, 1 to 16 (the lowest ones)
+; ---------------------------------------------------------------------------
+con_hex:
+        sub     rsp, 40 + 32            ; shadow space + a 17-byte buffer (+ lining up)
+        lea     r8, [rsp + 40]          ; R8 = the buffer
+        mov     byte [r8 + rdx], 0      ; the 0 that ends the string
+        lea     r9, [rdx - 1]           ; R9 = position of the last digit
+.digit:
+        mov     eax, ecx
+        and     eax, 0x0F
+        cmp     eax, 10
+        jb      .decimal
+        add     eax, 'A' - '0' - 10
+.decimal:
+        add     eax, '0'
+        mov     [r8 + r9], al
+        shr     rcx, 4
+        dec     r9
+        jns     .digit
+        mov     rcx, r8
+        call    con_puts
+        add     rsp, 40 + 32
+        ret
+
+; ---------------------------------------------------------------------------
+; con_clear: clear the screen and put the cursor at the top left.
+; ---------------------------------------------------------------------------
+con_clear:
+        sub     rsp, 40
+        mov     rax, [ConOut]
+        uefi    [rax + TEXT_OUTPUT.ClearScreen], rax
+        add     rsp, 40
+        ret
+
+; ---------------------------------------------------------------------------
+; con_color: set the colors for text printed from now on.
+;   RCX = foreground + background * 16 (see the COLOR_ names in uefi.inc)
+; ---------------------------------------------------------------------------
+con_color:
+        sub     rsp, 40
+        mov     rdx, rcx
+        mov     rax, [ConOut]
+        uefi    [rax + TEXT_OUTPUT.SetAttribute], rax, rdx
+        add     rsp, 40
+        ret
+
+; ---------------------------------------------------------------------------
+; con_goto: move the cursor. RCX = column, RDX = row (both from 0).
+; ---------------------------------------------------------------------------
+con_goto:
+        sub     rsp, 40
+        mov     r8, rdx
+        mov     rdx, rcx
+        mov     rax, [ConOut]
+        uefi    [rax + TEXT_OUTPUT.SetCursorPosition], rax, rdx, r8
+        add     rsp, 40
+        ret
+
+; ---------------------------------------------------------------------------
+; con_where: where is the cursor? Returns RAX = column, RDX = row.
+; No firmware call needed: the firmware keeps it in its Mode table.
+; ---------------------------------------------------------------------------
+con_where:
+        mov     rax, [ConOut]
+        mov     rcx, [rax + TEXT_OUTPUT.Mode]
+        mov     eax, [rcx + OUTPUT_MODE.CursorColumn]
+        mov     edx, [rcx + OUTPUT_MODE.CursorRow]
+        ret
+
+; @book-begin getkey
+; ---------------------------------------------------------------------------
+; con_getkey: wait for a key and return it.
+;   Returns EAX = the character in the low 16 bits (0 for a special key)
+;               + the scan code in the high 16 bits (0 for an ordinary key)
+;
+; ReadKeyStroke returns at once, with an error, if no key is waiting. So
+; when that happens we ask the firmware to wait for the keyboard's event,
+; WaitForKey, which fires as soon as a key is pressed, and try again.
+; ---------------------------------------------------------------------------
+con_getkey:
+        sub     rsp, 40 + 32            ; shadow space, the key, an index (+8 to line up)
+.try:
+        mov     rax, [ConIn]
+        uefi    [rax + TEXT_INPUT.ReadKeyStroke], rax, addr rsp + 40
+        test    rax, rax
+        jns     .got                    ; success: a key was waiting
+
+        ; No key yet. WaitForEvent(1, &ConIn->WaitForKey, &Index)
+        mov     rdx, [ConIn]
+        add     rdx, TEXT_INPUT.WaitForKey      ; the address of the event
+        mov     rax, [BootServices]
+        uefi    [rax + BOOT_SERVICES.WaitForEvent], 1, rdx, addr rsp + 48
+        jmp     .try
+
+.got:
+        movzx   eax, word [rsp + 40 + INPUT_KEY.ScanCode]
+        shl     eax, 16                 ; scan code to the top half
+        mov     ax, [rsp + 40 + INPUT_KEY.UnicodeChar]
+        add     rsp, 40 + 32
+        ret
+; @book-end
+
+; @book-begin readline
+; ---------------------------------------------------------------------------
+; con_readline: read a line typed by the user, with editing.
+;   RCX = address of a buffer
+;   RDX = the most characters to accept (the buffer needs one more, for
+;         the 0 at the end)
+;   Returns RAX = the number of characters typed. The text in the buffer
+;   ends with a 0 byte.
+;
+; Keys:  Enter          finish
+;        Backspace      delete the character left of the cursor
+;        Delete         delete the character under the cursor
+;        Left, Right    move along the line
+;        Home, End      jump to the start or end of the line
+;        Esc            clear the whole line
+;
+; The line is kept in the buffer, and the screen is redrawn from the point
+; of each change. Registers kept during the routine:
+;   RBX = buffer    R12 = most characters    R13 = length    R14 = cursor
+; ---------------------------------------------------------------------------
+con_readline:
+        push    rbx
+        push    r12
+        push    r13
+        push    r14
+        push    r15
+        sub     rsp, 32                 ; 5 pushes + 32 = 72: lined up again
+        mov     rbx, rcx
+        mov     r12, rdx
+        xor     r13d, r13d              ; nothing typed yet
+        xor     r14d, r14d              ; cursor at the start
+        mov     byte [rbx], 0
+
+        call    con_where               ; where the line starts on screen
+        mov     [LineCol], rax
+        mov     [LineRow], rdx
+
+.key:
+        call    con_getkey
+        mov     r15d, eax
+        shr     r15d, 16                ; R15 = scan code
+        movzx   eax, ax                 ; EAX = character
+
+        cmp     eax, 13                 ; Enter
+        je      .enter
+        cmp     eax, 8                  ; Backspace
+        je      .backspace
+        cmp     r15d, SCAN_LEFT
+        je      .left
+        cmp     r15d, SCAN_RIGHT
+        je      .right
+        cmp     r15d, SCAN_HOME
+        je      .home
+        cmp     r15d, SCAN_END
+        je      .end
+        cmp     r15d, SCAN_DELETE
+        je      .delete
+        cmp     r15d, SCAN_ESC
+        je      .escape
+        cmp     eax, ' '                ; anything else below a space, or
+        jb      .key                    ; above the 8-bit range, is ignored
+        cmp     eax, 0xFF
+        ja      .key
+
+        ; --- an ordinary character: insert it at the cursor ---------------
+        cmp     r13, r12
+        jae     .key                    ; the line is full
+        mov     rcx, r13                ; move the rest of the line right by 1
+.shift_right:
+        cmp     rcx, r14
+        jbe     .insert
+        mov     dl, [rbx + rcx - 1]
+        mov     [rbx + rcx], dl
+        dec     rcx
+        jmp     .shift_right
+.insert:
+        mov     [rbx + r14], al
+        inc     r13
+        mov     byte [rbx + r13], 0
+        mov     rcx, r14                ; redraw from the new character
+        xor     edx, edx
+        call    .redraw
+        inc     r14
+        call    .place
+        jmp     .key
+
+.backspace:
+        test    r14, r14
+        jz      .key                    ; nothing to the left
+        dec     r14                     ; step left, then delete there
+.delete:
+        cmp     r14, r13
+        jae     .key                    ; nothing under the cursor
+        mov     rcx, r14                ; move the rest of the line left by 1
+.shift_left:
+        mov     dl, [rbx + rcx + 1]
+        mov     [rbx + rcx], dl
+        inc     rcx
+        cmp     rcx, r13
+        jb      .shift_left
+        dec     r13
+        mov     rcx, r14
+        mov     edx, 1                  ; one blank to cover the old last char
+        call    .redraw
+        call    .place
+        jmp     .key
+
+.left:
+        test    r14, r14
+        jz      .key
+        dec     r14
+        call    .place
+        jmp     .key
+.right:
+        cmp     r14, r13
+        jae     .key
+        inc     r14
+        call    .place
+        jmp     .key
+.home:
+        xor     r14d, r14d
+        call    .place
+        jmp     .key
+.end:
+        mov     r14, r13
+        call    .place
+        jmp     .key
+
+.escape:
+        mov     rdx, r13                ; blank out everything that was there
+        xor     r13d, r13d
+        xor     r14d, r14d
+        mov     byte [rbx], 0
+        xor     ecx, ecx
+        call    .redraw
+        call    .place
+        jmp     .key
+
+.enter:
+        mov     r14, r13                ; cursor to the end, then a new line
+        call    .place
+        mov     cl, 10
+        call    con_putc
+        mov     rax, r13                ; the answer: the length
+        add     rsp, 32
+        pop     r15
+        pop     r14
+        pop     r13
+        pop     r12
+        pop     rbx
+        ret
+; @book-end
+
+; --- .redraw: show the line from position RCX to its end, then RDX blanks
+; (to cover characters left over from before a deletion).
+; If printing ran past the bottom of the screen, the screen scrolled up and
+; the line now starts higher than we noted, so the starting row is fixed.
+.redraw:
+        push    rsi
+        push    rdi
+        sub     rsp, 40
+        mov     rsi, rcx                ; RSI = where to start redrawing
+        mov     rdi, rdx                ; RDI = blanks still to print
+        mov     [rsp + 32], rdx         ; and keep the count for later
+        call    .place_at               ; cursor to position RCX
+        lea     rcx, [rbx + rsi]
+        call    con_puts                ; the rest of the line
+.blank:
+        test    rdi, rdi
+        jz      .scroll
+        mov     cl, ' '
+        call    con_putc
+        dec     rdi
+        jmp     .blank
+.scroll:
+        ; Which row should the cursor be on now? The text plus blanks end
+        ; (LineCol + length + blanks) characters from the start of the
+        ; line's first row.
+        mov     rax, [LineCol]
+        add     rax, r13
+        add     rax, [rsp + 32]
+        xor     edx, edx
+        div     qword [ScreenCols]      ; RAX = rows below the first row
+        add     rax, [LineRow]
+        mov     rsi, rax                ; RSI = the row it should be on
+        call    con_where               ; RDX = the row it is really on
+        cmp     rsi, rdx
+        jbe     .redraw_done
+        sub     rsi, rdx                ; the screen scrolled this many rows
+        sub     [LineRow], rsi
+.redraw_done:
+        add     rsp, 40
+        pop     rdi
+        pop     rsi
+        ret
+
+; --- .place: put the cursor on screen at the line's cursor position, R14.
+.place:
+        mov     rcx, r14
+; --- .place_at: put the cursor on screen at line position RCX.
+.place_at:
+        sub     rsp, 40
+        mov     rax, [LineCol]
+        add     rax, rcx                ; characters from the start of the row
+        xor     edx, edx
+        div     qword [ScreenCols]      ; RAX = rows down, RDX = column
+        add     rax, [LineRow]
+        mov     rcx, rdx
+        mov     rdx, rax
+        call    con_goto
+        add     rsp, 40
+        ret
+section '.data' data readable writeable
+
+ConOut          dq      0               ; the screen's table
+ConIn           dq      0               ; the keyboard's table
+BootServices    dq      0
+ScreenCols      dq      80              ; the screen's size
+ScreenRows      dq      25
+LineCol         dq      0               ; where con_readline's line starts
+LineRow         dq      0

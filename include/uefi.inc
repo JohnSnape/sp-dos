@@ -55,9 +55,64 @@ TEXT_OUTPUT.SetCursorPosition   = 56
 TEXT_OUTPUT.EnableCursor        = 64
 TEXT_OUTPUT.Mode                = 72
 
+; EFI_SIMPLE_TEXT_OUTPUT_MODE: the table TEXT_OUTPUT.Mode points to. It
+; describes the screen as it is right now. Each entry is a 32-bit number.
+OUTPUT_MODE.MaxMode             = 0     ; how many text modes there are
+OUTPUT_MODE.Mode                = 4     ; the mode in use
+OUTPUT_MODE.Attribute           = 8     ; the current colors
+OUTPUT_MODE.CursorColumn        = 12    ; where the cursor is
+OUTPUT_MODE.CursorRow           = 16
+OUTPUT_MODE.CursorVisible       = 20    ; one byte: 1 = shown
+
+; Colors for SetAttribute: foreground + background * 16. The background
+; can only be one of the first eight.
+COLOR_BLACK         = 0x00
+COLOR_BLUE          = 0x01
+COLOR_GREEN         = 0x02
+COLOR_CYAN          = 0x03
+COLOR_RED           = 0x04
+COLOR_MAGENTA       = 0x05
+COLOR_BROWN         = 0x06
+COLOR_LIGHTGRAY     = 0x07
+COLOR_DARKGRAY      = 0x08
+COLOR_LIGHTBLUE     = 0x09
+COLOR_LIGHTGREEN    = 0x0A
+COLOR_LIGHTCYAN     = 0x0B
+COLOR_LIGHTRED      = 0x0C
+COLOR_LIGHTMAGENTA  = 0x0D
+COLOR_YELLOW        = 0x0E
+COLOR_WHITE         = 0x0F
+
+; ---------------------------------------------------------------------------
+; EFI_SIMPLE_TEXT_INPUT_PROTOCOL: the keyboard.
+; ---------------------------------------------------------------------------
+TEXT_INPUT.Reset                = 0
+TEXT_INPUT.ReadKeyStroke        = 8     ; (This, Key) -> EFI_NOT_READY if none
+TEXT_INPUT.WaitForKey           = 16    ; an event that fires when a key is ready
+
+; EFI_INPUT_KEY: what ReadKeyStroke fills in, 4 bytes.
+INPUT_KEY.ScanCode              = 0     ; 16 bits: a special key, or 0
+INPUT_KEY.UnicodeChar           = 2     ; 16 bits: a character, or 0
+
+; Scan codes for the special keys (keys that aren't characters).
+SCAN_NULL           = 0x00
+SCAN_UP             = 0x01
+SCAN_DOWN           = 0x02
+SCAN_RIGHT          = 0x03
+SCAN_LEFT           = 0x04
+SCAN_HOME           = 0x05
+SCAN_END            = 0x06
+SCAN_INSERT         = 0x07
+SCAN_DELETE         = 0x08
+SCAN_PAGE_UP        = 0x09
+SCAN_PAGE_DOWN      = 0x0A
+SCAN_F1             = 0x0B          ; F1 to F10 are 0x0B to 0x14
+SCAN_ESC            = 0x17
+
 ; ---------------------------------------------------------------------------
 ; EFI_BOOT_SERVICES: memory, events, protocols, loading programs. Only the
 ; entries SP-DOS uses so far are named; more are added as chapters need
 ; them.
 ; ---------------------------------------------------------------------------
+BOOT_SERVICES.WaitForEvent      = 96    ; (NumberOfEvents, Events, Index)
 BOOT_SERVICES.SetWatchdogTimer  = 256   ; (Timeout, Code, DataSize, Data)

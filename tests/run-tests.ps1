@@ -14,6 +14,10 @@
 #   reject <regex>      fail if anything seen so far matches <regex>
 #   send <text>         type <text>
 #   sendline <text>     type <text> and press Enter
+#   key <name>          press a special key: enter, backspace, tab, esc, up,
+#                       down, left, right, home, end, insert, delete,
+#                       pageup, pagedown
+#   wait <ms>           pause for that many milliseconds
 #
 # Each expect searches only the output after the previous match, so a test
 # reads in order, like a conversation. Transcripts are saved in tests\out.
@@ -32,6 +36,17 @@ $qemu = Get-SpQemu
 # Terminal control codes the firmware sends (cursor moves, colors). They
 # are stripped so tests can match plain text.
 $escCodes = "\x1b\[[0-9;=?]*[A-Za-z]|\x1b[()][A-Za-z0-9]|\r"
+
+$esc = [char]27
+# QEMU's firmware reads its serial port as a "VT100+" terminal. Arrows are
+# the usual ESC [ A-D; the other special keys are ESC and one character
+# (found by trying them, chapter 4).
+$keys = @{
+    'enter' = "`r"; 'backspace' = [string][char]8; 'tab' = "`t"; 'esc' = [string]$esc
+    'up' = "$esc[A"; 'down' = "$esc[B"; 'right' = "$esc[C"; 'left' = "$esc[D"
+    'home' = "${esc}h"; 'end' = "${esc}k"; 'insert' = "$esc+"; 'delete' = "$esc-"
+    'pageup' = "${esc}?"; 'pagedown' = "$esc/"
+}
 
 function Get-FreePort {
     $l = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
@@ -109,6 +124,19 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
             }
             'send'     { $b = [System.Text.Encoding]::ASCII.GetBytes($arg); $stream.Write($b, 0, $b.Length) }
             'sendline' { $b = [System.Text.Encoding]::ASCII.GetBytes($arg + "`r"); $stream.Write($b, 0, $b.Length) }
+            'key'      {
+                # A special key, sent the way a terminal sends it (VT100
+                # escape sequences); the firmware turns these into scan codes.
+                $seq = $keys[$arg.Trim().ToLower()]
+                if (-not $seq) { $result = @{ Pass = $false; Why = "line ${lineNo}: unknown key '$arg'" } }
+                else { $b = [System.Text.Encoding]::ASCII.GetBytes($seq); $stream.Write($b, 0, $b.Length); Start-Sleep -Milliseconds 150 }
+            }
+            'wait'     { Start-Sleep -Milliseconds ([int]$arg) }
+            'sendhex'  {
+                # Raw bytes, written in hex: "sendhex 1B 5B 41" sends ESC [ A.
+                $b = [byte[]]($arg -split '\s+' | Where-Object { $_ } | ForEach-Object { [Convert]::ToByte($_, 16) })
+                $stream.Write($b, 0, $b.Length); Start-Sleep -Milliseconds 150
+            }
             default    { $result = @{ Pass = $false; Why = "line ${lineNo}: unknown command '$cmd'" } }
         }
         if (-not $result.Pass) { break }
