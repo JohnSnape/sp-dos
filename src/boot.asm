@@ -1,7 +1,7 @@
 ; ===========================================================================
 ; SP-DOS - boot.asm
 ;
-; Chapter 19: Batch Files.
+; Chapter 20: A Line Editor.
 ;
 ; This is the file FASM assembles into BOOTX64.EFI. It holds very little
 ; itself: the program's starting point, and the list of every other source

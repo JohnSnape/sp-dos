@@ -1,0 +1,100 @@
+# Chapter 20: LINED, the line editor. A new file; adding lines (Ctrl-Z
+# stops); listing; editing a line (and Enter alone keeping it); inserting;
+# searching; deleting; writing; quitting with and without changes; errors.
+image DATA
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline prefix /DATA
+expect /DATA/>
+sendline lined notes.txt
+expect New file: notes\.txt
+expect Type \? for the commands\.\r?\n\*
+sendline l
+expect The file is empty
+expect \*
+sendline a
+expect Type the lines
+expect     1:\*
+sendline first line
+expect     2:\*
+sendline second line
+expect     3:\*
+sendline third line
+expect     4:\*
+sendhex 1A
+expect \^Z\r?\n\*
+sendline l
+expect     1: first line\r?\n    2: second line\r?\n    3: third line\r?\n\*
+sendline 2
+expect     2:\*second line\r?\n    2:\*
+sendline SECOND LINE
+expect \*
+sendline 3
+expect     3:\*third line\r?\n    3:\*
+sendline
+expect \*
+sendline i 1
+expect     1:\*
+sendline zero line
+expect     2:\*
+sendhex 1A
+expect \*
+sendline l 1 $
+expect     1: zero line\r?\n    2:\*first line\r?\n    3: SECOND LINE\r?\n    4: third line\r?\n\*
+sendline s THIRD
+expect     4:\*third line
+expect \*
+sendline s nothing-like-this
+expect Not found\.
+sendline d 1
+expect \*
+sendline 9
+expect No such line\.
+sendline x
+expect Unknown command
+sendline ?
+expect L \[from \[to\]\]
+expect \*
+sendline w
+expect 3 lines written to notes\.txt\.
+sendline q
+expect /DATA/>
+sendline type notes.txt
+expect first line\r?\nSECOND LINE\r?\nthird line\r?\n/DATA/>
+
+# Changes, then Q: it asks first.
+sendline lined notes.txt
+expect notes\.txt: 3 lines
+expect \*
+sendline d $
+expect \*
+sendline q
+expect Leave without writing your changes\? \(Y/N\)
+send n
+expect \*
+sendline e
+expect 2 lines written to notes\.txt\.
+expect /DATA/>
+sendline find -c third notes.txt
+expect notes\.txt: 0
+expect /DATA/>
+
+# W with a new name.
+sendline lined notes.txt
+expect \*
+sendline w copy.txt
+expect 2 lines written to copy\.txt\.
+sendline q
+expect /DATA/>
+sendline type copy.txt
+expect first line\r?\nSECOND LINE\r?\n/DATA/>
+
+# Errors.
+sendline lined
+expect LINED file
+expect /DATA/>
+sendline create SUB
+sendline lined SUB
+expect Is a folder: SUB
+expect /DATA/>
