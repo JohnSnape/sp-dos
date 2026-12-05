@@ -1,0 +1,232 @@
+# FILES, the file manager with two panels (after the book): moving about,
+# the viewer, tagging, copying a folder with everything in it, replacing,
+# moving on a volume and to another one, deleting, making folders, renaming,
+# running programs, batch files and commands. And COMMAND -C.
+disk docs LETTERS
+disk batch BATCH
+image DATA
+image MORE
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
+
+# --- COMMAND -C --------------------------------------------------------------
+sendline command -c echo one line
+expect one line\r?\n/SYSTEM/>
+sendline command -c /batch/outer
+expect outer goes on[\s\S]*/SYSTEM/>
+
+# --- Starting ----------------------------------------------------------------
+sendline files -?
+expect FILES \[folder \[folder\]\][\s\S]*F1 shows the keys
+expect /SYSTEM/>
+sendline files /nosuch
+expect Path not found[\s\S]*/SYSTEM/>
+sendline files /letters/readme.txt
+expect /SYSTEM/>
+sendline files > x.txt
+expect /SYSTEM/>
+sendline files /letters /data
+expect /letters[\s\S]*LETTERS[\s\S]*NOTES[\s\S]*BIG\.TXT[\s\S]*README\.TXT
+expect 10 *Leave
+
+# --- The viewer --------------------------------------------------------------
+send r
+wait 500
+key f3
+expect Hex/text
+send h
+expect 00000000 +[0-9A-F]{2} [0-9A-F]{2}
+key esc
+expect 10 *Leave
+
+# --- Copy everything: tag the folders and the files -------------------------
+key home
+key down
+key insert
+wait 300
+pckey spc
+wait 300
+send *
+expect 4 tagged
+key f5
+expect Copy 4 items to: /DATA
+key enter
+expect items, 503 MB free
+wait 1500
+key f10
+expect /LETTERS/>
+sendline cat /data
+expect LETTERS[\s\S]*NOTES[\s\S]*BIG\.TXT[\s\S]*README\.TXT
+expect /LETTERS/>
+sendline cat /data/letters
+expect LETTER1\.TXT
+expect /LETTERS/>
+sendline type /data/notes/first.txt
+expect /LETTERS/>
+
+# --- Again: it asks before replacing -----------------------------------------
+sendline echo short > /data/readme.txt
+expect /LETTERS/>
+sendline files /letters /data
+expect 10 *Leave
+send r
+wait 500
+key f5
+expect Copy README\.TXT to: /DATA
+key enter
+expect README\.TXT exists\. Replace it\?
+send n
+wait 500
+key f2
+expect Command:
+slow type /data/readme.txt
+key enter
+expect short\r?\n\r?\nPress a key to go back to FILES
+send x
+expect 10 *Leave
+key f5
+expect Copy README
+key enter
+expect Replace it\?
+send y
+wait 800
+key f2
+expect Command:
+slow type /data/readme.txt
+key enter
+reject short\r?\n\r?\nPress a key to go back[\s\S]*short\r?\n\r?\nPress a key to go back
+expect Press a key to go back
+send x
+expect 10 *Leave
+
+# --- In /DATA: a new folder, move into it, rename, and into itself -----------
+key tab
+wait 300
+key f7
+expect new folder's name:
+slow BOX
+key enter
+expect BOX/
+send r
+wait 300
+key f6
+expect Move README\.TXT to:
+slow box
+key enter
+wait 800
+key f2
+expect Command:
+slow cat box
+key enter
+expect README\.TXT
+expect Press a key to go back
+send x
+expect 10 *Leave
+send b
+wait 300
+key f5
+expect Copy B
+key esc
+wait 500
+key home
+key down
+key f9
+expect New name for BOX:
+slow CRATE
+key enter
+expect CRATE/
+key f5
+expect Copy CRATE to:
+slow crate/inner
+key enter
+expect It can't go into itself
+send x
+wait 800
+
+# --- To another volume --------------------------------------------------------
+key f6
+expect Move CRATE to:
+slow /more
+key enter
+wait 1500
+key f10
+expect /DATA/>
+sendline cat /more/crate
+expect README\.TXT
+expect /DATA/>
+sendline cat crate
+expect not found
+expect /DATA/>
+
+# --- Deleting ------------------------------------------------------------------
+sendline lock /data/notes/first.txt
+expect /DATA/>
+sendline files /data /more
+expect 10 *Leave
+send n
+wait 300
+key f8
+expect Delete NOTES, with everything in the folders\? \(Y/N\)
+send n
+wait 500
+key f8
+expect Delete NOTES
+send y
+expect FIRST\.TXT: [\s\S]*Esc stops, another key goes on
+send x
+expect not empty[\s\S]*Esc stops, another key goes on
+send x
+expect 2 problems: not everything was done
+send l
+wait 300
+key f8
+expect Delete LETTERS
+send y
+wait 1000
+key f10
+expect /DATA/>
+sendline cat
+expect NOTES[\s\S]*BIG\.TXT
+expect /DATA/>
+sendline cat letters
+expect not found
+expect /DATA/>
+
+# --- Tagging by pattern, and running a batch file and a program --------------
+sendline files /batch /
+expect 10 *Leave
+send +
+expect Tag the files that fit: \*\.\*
+slow *.txt
+key enter
+expect tagged, 15 bytes
+send o
+wait 300
+key enter
+expect Press a key to go back to FILES
+send x
+expect 10 *Leave
+key f2
+expect Command:
+slow prefix /system/spdos
+key enter
+expect Press a key
+send x
+expect 10 *Leave
+key tab
+key end
+key enter
+wait 500
+key f1
+expect Backspace +the folder above
+send x
+wait 500
+key esc
+expect /SYSTEM/>
+sendline bye
+exited
+reject X64 Exception

@@ -1,0 +1,234 @@
+# What must never lose a file (found while checking the book, after it was
+# written): a new folder in a place where a file's text was, and is still in
+# the cache; a move into a folder that's full, on a volume that's full; and
+# CHECKDISK on a folder with more than 32 folders in it.
+image F12 1 fat12
+image DIRS 16
+disk text TEXT
+disk docs DOCS
+timeout 60
+expect SP-DOS version
+expect /SYSTEM/>
+sendline guard off
+expect /SYSTEM/>
+sendline copy /TEXT/LONG.TXT /F12/A.TXT
+expect /SYSTEM/>
+sendline create /F12/FULL
+expect /SYSTEM/>
+sendline echo x >/F12/FULL/N00
+expect /SYSTEM/>
+sendline echo x >/F12/FULL/N01
+expect /SYSTEM/>
+sendline echo x >/F12/FULL/N02
+expect /SYSTEM/>
+sendline echo x >/F12/FULL/N03
+expect /SYSTEM/>
+sendline echo x >/F12/FULL/N04
+expect /SYSTEM/>
+sendline echo x >/F12/FULL/N05
+expect /SYSTEM/>
+sendline echo x >/F12/FULL/N06
+expect /SYSTEM/>
+sendline echo x >/F12/FULL/N07
+expect /SYSTEM/>
+sendline echo x >/F12/FULL/N08
+expect /SYSTEM/>
+sendline echo x >/F12/FULL/N09
+expect /SYSTEM/>
+sendline echo x >/F12/FULL/N10
+expect /SYSTEM/>
+sendline echo x >/F12/FULL/N11
+expect /SYSTEM/>
+sendline echo x >/F12/FULL/N12
+expect /SYSTEM/>
+sendline echo x >/F12/FULL/N13
+expect /SYSTEM/>
+sendline echo keep me >/F12/KEEP.TXT
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C0
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C1
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C2
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C3
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C4
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C5
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C6
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C7
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C8
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C9
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C10
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C11
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C12
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C13
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C14
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C15
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C16
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C17
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C18
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C19
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C20
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C21
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C22
+expect /SYSTEM/>
+sendline copy */SPDOS/COMMAND.SPX /F12/C23
+expect /SYSTEM/>
+sendline copy /DOCS/BIG.TXT /F12/B0
+expect /SYSTEM/>
+sendline copy /DOCS/BIG.TXT /F12/B1
+expect /SYSTEM/>
+sendline copy /DOCS/BIG.TXT /F12/B2
+expect /SYSTEM/>
+sendline copy /DOCS/BIG.TXT /F12/B3
+expect /SYSTEM/>
+sendline copy /TEXT/LONG.TXT /F12/L0
+expect /SYSTEM/>
+sendline copy /TEXT/LONG.TXT /F12/L1
+expect /SYSTEM/>
+sendline copy /TEXT/LONG.TXT /F12/L2
+expect /SYSTEM/>
+sendline copy /TEXT/LONG.TXT /F12/L3
+expect /SYSTEM/>
+sendline copy /TEXT/NAMES.TXT /F12/S0
+expect /SYSTEM/>
+sendline copy /TEXT/NAMES.TXT /F12/S1
+expect /SYSTEM/>
+sendline copy /TEXT/NAMES.TXT /F12/S2
+expect /SYSTEM/>
+sendline copy /TEXT/NAMES.TXT /F12/S3
+expect /SYSTEM/>
+sendline online
+expect /F12/ +0 MB free
+expect /SYSTEM/>
+sendline move /F12/KEEP.TXT /F12/FULL
+expect [Ff]ull
+expect /SYSTEM/>
+sendline type /F12/KEEP.TXT
+expect keep me
+expect /SYSTEM/>
+sendline type /F12/A.TXT
+expect /SYSTEM/>
+sendline delete /F12/A.TXT
+expect /SYSTEM/>
+sendline create /F12/NEW
+expect /SYSTEM/>
+sendline cat /F12/NEW
+expect \(empty\)
+expect /SYSTEM/>
+sendline checkdisk /F12
+expect No problems found
+expect /SYSTEM/>
+sendline move /F12/KEEP.TXT /F12/FULL
+expect /SYSTEM/>
+sendline type /F12/FULL/KEEP.TXT
+expect keep me
+expect /SYSTEM/>
+sendline checkdisk /F12
+expect No problems found
+expect /SYSTEM/>
+sendline create /DIRS/MANY
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D00
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D01
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D02
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D03
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D04
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D05
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D06
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D07
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D08
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D09
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D10
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D11
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D12
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D13
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D14
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D15
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D16
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D17
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D18
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D19
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D20
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D21
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D22
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D23
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D24
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D25
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D26
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D27
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D28
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D29
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D30
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D31
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D32
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D33
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D34
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D35
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D36
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D37
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D38
+expect /SYSTEM/>
+sendline create /DIRS/MANY/D39
+expect /SYSTEM/>
+sendline checkdisk /DIRS
+expect 0 files in 42 folders
+expect No problems found
+expect /SYSTEM/>

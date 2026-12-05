@@ -1,0 +1,141 @@
+# SPP, the SP Procedure language (src/programs/spp): values, other procedures
+# and programs, files, mistakes, and forms.
+disk spp SPP
+image DATA
+timeout 60
+expect /SYSTEM/>
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
+sendline set TEMP=/DATA
+expect /SYSTEM/>
+sendline prefix /DATA
+expect /DATA/>
+
+# --- Variables, expressions, conditions -----------------------------------------
+sendline /spp/values > VALUES.OUT
+expect /DATA/>
+sendline if result 5 echo five
+expect \nfive\r?\n/DATA/>
+
+# --- Procedures and programs run by a procedure ----------------------------------
+sendline prefix /SPP
+expect /SPP/>
+sendline caller > /DATA/CALLER.OUT
+expect /SPP/>
+sendline if result 3 echo three
+expect \nthree\r?\n/SPP/>
+
+# --- Files -------------------------------------------------------------------------
+sendline prefix /DATA
+expect /DATA/>
+sendline /spp/ftest > FILES.OUT
+expect ftest\.SPP, line 43: File not found: /DATA/WORK/NOTHERE\.TXT
+expect SCRATCH NOTHERE
+expect /SPP/>
+sendline if result 2 echo two
+expect \ntwo\r?\n/SPP/>
+
+# --- Mistakes: found before anything is done, where that can be ----------------------
+sendline bad1
+expect bad1\.SPP, line 3: &X isn't declared\.\r?\n\s*ASSIGN &X = 1
+expect /SPP/>
+sendline bad2
+expect bad2\.SPP, line 3: THAN isn't a statement\.
+expect /SPP/>
+sendline bad3
+expect bad3\.SPP, line 3: There's no label NOWHERE\.
+expect /SPP/>
+sendline bad4
+expect bad4\.SPP, line 4: "abc" isn't a whole number\.
+expect /SPP/>
+sendline bad5
+expect bad5\.SPP, line 2: The quotation mark at the end is missing\.
+expect /SPP/>
+sendline bad6
+expect bad6\.SPP, line 1: A procedure starts with the word PROCEDURE\.
+expect /SPP/>
+sendline bad7
+expect bad7\.SPP, line 3: The label A is there twice\.
+expect /SPP/>
+sendline bad8
+expect CALLED\.SPP, line 2: The number of values is wrong: this procedure takes 4\.
+expect /SPP/>
+sendline nosuch
+expect Unknown command: nosuch
+expect /SPP/>
+
+# --- Options, and values typed after the name ---------------------------------------
+sendline spp -c values
+expect values\.SPP: no mistakes found\.
+expect /SPP/>
+sendline called x 5
+expect In: x 5  0
+expect /SPP/>
+sendline spp -t called.spp "two words" 5 c 7
+expect In: two words 5 c 7
+expect 8  *RETURN CODE = 9
+expect /SPP/>
+sendline called 1 2 3 4 5
+expect this procedure takes 4
+expect /SPP/>
+sendline called x five
+expect "five" isn't a whole number
+expect /SPP/>
+sendline loop
+wait 500
+key esc
+expect Stopped\.
+expect /SPP/>
+
+# --- MESSAGE and PROMPT ----------------------------------------------------------------
+sendline menu
+expect ONE MOMENT
+expect Looking for the files
+expect CUSTOMERS
+expect Password
+wait 300
+send Pat O'Neil
+key tab
+key end
+send cdefg
+key tab
+send 4-1
+key down
+send Some remarks
+key tab
+send sesame
+wait 300
+key f3
+expect That isn't a whole number
+key backspace
+key backspace
+key f3
+expect Key 3
+expect \[Pat O'Neil\] \[abCD\] \[4\] \[sesame\] 12
+expect The end
+expect of it
+expect /SPP/>
+sendline menu
+expect Password
+wait 300
+key esc
+expect Stopped\.
+expect /SPP/>
+
+# --- FILES runs a procedure, too --------------------------------------------------------
+sendline files /SPP/TEST
+wait 500
+key down
+key enter
+expect A procedure from FILES
+expect Press a key to go back
+key enter
+wait 300
+key f10
+expect /SPP/TEST/>
+sendline bye
+exited
+samefile DATA VALUES.OUT spp/VALUES.OUT
+samefile DATA CALLER.OUT spp/CALLER.OUT
+samefile DATA FILES.OUT spp/FILES.OUT

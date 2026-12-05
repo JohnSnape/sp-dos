@@ -1,0 +1,1192 @@
+.H1 SP Basic
+For SP-DOS version 0.30. Copyright © 2026 John Snape. This file comes with SP-DOS, and you may copy it along with SP-DOS. It may not be printed for sale or sold without permission.
+SP Basic is a programming language for SP-DOS. It's the language that QBasic and QuickBASIC had on MS-DOS, so programs written for those run in it, and the books about them still teach it. The editor, the language, the graphics and the sound are all in one program, BASIC.SPX.
+The first half of this manual teaches the language from the beginning. You don't need to have written a program before. The second half is a reference: every statement and every function, with what each one needs.
+To read this manual in SP-DOS, type `SPWRITE -V */DOCS/BASIC`. Page Down goes on, Ctrl-F finds a word, and Esc leaves.
+.H2 What's in SP Basic
+.BL The whole language: numbers, strings, arrays, your own types, SUBs and FUNCTIONs, error handling, and files of every kind
+.BL Text in 16 colors, and graphics in the SCREEN modes of CGA, EGA and VGA, up to 256 colors
+.BL Music and sounds on the PC's speaker
+.BL An editor with menus, like QBasic's. F5 runs the program, and if there's a mistake the editor goes to it
+.H2 If you know QBasic
+Type `BASIC` and start. The differences are small, and they're together in the last part of this manual, under "SP Basic and QBasic".
+.PB
+.H1 Your First Program
+.H2 Starting the editor
+At the prompt, type:
+.CODE
+BASIC
+.END
+The editor fills the screen. The bar at the top has the menus, the blue part is where your program goes, and the bar at the bottom shows the most useful keys and where the cursor is, as a line and a column.
+Type this line. You don't have to use capitals:
+.CODE
+print "Hello"
+.END
+Now press Enter. The word `print` becomes `PRINT`, because it's one of the language's own words. The editor does that each time you leave a line, so it's easy to see whether you spelled a word right. If it stays in small letters, it probably isn't one SP Basic knows.
+Press F5 to run the program. The screen goes black, and there's your text:
+.CODE
+Hello
+.END
+At the bottom it says `Press any key to continue`. Any key brings you back to the editor.
+.H2 A program that asks something
+Change the program so that it looks like this:
+.CODE
+INPUT "What's your name"; n$
+PRINT "Hello, "; n$
+PRINT "Two and two are"; 2 + 2
+.END
+Press F5. The program asks its question, waits until you've typed a name and pressed Enter, and goes on.
+There's already a lot in these three lines:
+.BL `INPUT` asks for something and puts the answer in a **variable**, here one with the name `n$`. A variable is a place with a name where a program keeps a value.
+.BL The `$` at the end of the name says that this one holds text. A piece of text is called a **string**. In a program, a string is written between quotation marks.
+.BL `PRINT` shows things on the screen. With a semicolon between two of them, the second comes right after the first.
+.BL `2 + 2` isn't in quotation marks, so it's worked out and the answer is shown.
+.H2 When something's wrong
+Take away the last 2, so that the third line ends with `2 +`. When you press F5, a box says `Expected: expression`, because there's nothing to add. After you press a key, the cursor is at that place.
+SP Basic looks at the whole program before it starts it. A mistake in the last line is found right away, even if the program wouldn't have got there for an hour.
+Other mistakes can only be found while the program runs, such as dividing by zero. Then the program stops, a box says what happened, and the cursor goes to the line.
+.H2 Saving it
+Press F2. The editor asks for a name. Type `FIRST` and press Enter, and the program is saved as FIRST.BAS in the folder you were in when you started BASIC.
+To leave the editor, press Ctrl-Q. If there are changes you haven't saved, it asks what to do with them.
+Back at the prompt, this runs the program without the editor:
+.CODE
+BASIC FIRST
+.END
+And this opens it in the editor again:
+.CODE
+BASIC -E FIRST
+.END
+.H2 The examples
+The folder EXAMPLES/BASIC on the SP-DOS disk has eleven programs, from easy to harder. Each one ends with something to try.
+.TABLE
+Program | What it shows
+01-HELLO | INPUT, PRINT, and taking a string apart
+02-TABLE | FOR, SELECT CASE, PRINT USING and colors
+03-GUESS | A game with numbers: RND, DO and IF
+04-PHONE | A phone list in a file: TYPE, SUB, GET and PUT
+05-CLOCK | The time in large digits: LOCATE, DATA and arrays
+06-SHAPES | A picture, with all the drawing statements
+07-TUNE | PLAY and SOUND
+08-LIFE | The game of Life, in graphics
+09-FRACTAL | The Mandelbrot set in 256 colors
+10-SNAKE | A game with the arrow keys
+11-MAZE | A game whose pictures are letters of its own
+.END
+To look at one, press Ctrl-O in the editor and type its path, such as `*/EXAMPLES/BASIC/10-SNAKE`.
+.PB
+.H1 The Editor
+.H2 The menus
+Esc or F10 opens the menus. The left and right arrows go from one menu to the next, up and down choose a line, and Enter does it. Esc closes them. The first letter of a line chooses it too, except for Save As, because S is Save.
+Nearly everything in the menus has a key of its own, which is shown there. The menus are for the times when you've forgotten it.
+.H2 Moving and typing
+.TABLE
+Key | What it does
+Arrow keys | Move the cursor
+Home | To the first word of the line, and then to the edge
+End | To the end of the line
+Page Up, Page Down | A screen up or down
+Ctrl-T, Ctrl-B | The top and the bottom of the program
+Ctrl-G | Goes to the line you type the number of
+Enter | A new line, which starts under the first word of the one before
+Tab | Spaces, to the next multiple of 4
+Backspace, Delete | Remove the character before or under the cursor. In the spaces at the start of a line, Backspace goes back to the last multiple of 4
+Ctrl-Y | Cuts the whole line. Several in a row are kept together
+Ctrl-U | Puts back what Ctrl-Y cut, where the cursor is
+Ctrl-Z | Undoes the last change, and then the one before it
+.END
+To move some lines, put the cursor on the first one, press Ctrl-Y once for each of them, go to the new place and press Ctrl-U. To copy them, press Ctrl-U before you go there as well.
+.H2 The program
+.TABLE
+Key | What it does
+F5 | Runs the program
+F7 | Only looks for mistakes
+F2 or Ctrl-S | Saves it
+Ctrl-O | Opens another one. The box lists the .BAS files in the folder
+Ctrl-N | Starts a new one
+Ctrl-F | Finds some text. Capitals and small letters are the same
+F3 | Finds it again
+F4 | Goes to the next SUB or FUNCTION
+F6 | Changes between 25 and 50 lines on the screen
+F1 | Shows the keys
+Ctrl-Q | Leaves
+.END
+While a program runs, Ctrl-C stops it. That's the way out of a program that would go on forever. The screen then says which line it was in. Press a key, and the editor is back with the cursor on that line.
+.H2 The colors
+Words of the language are white, strings light cyan, comments light green, and the rest is gray. A string that's light cyan up to the end of the line has lost its last quotation mark.
+.H2 Another editor
+A program is an ordinary text file. You can write it in EDIT, or on another computer, and run it with `BASIC` and its name.
+.PB
+.H1 Numbers and Strings
+.H2 Variables
+A value goes into a variable with an equals sign:
+.CODE
+price = 3.5
+count = 4
+total = price * count
+PRINT "That's"; total
+.END
+Read `total = price * count` as "let total be price times count". It's an instruction, and it happens at the moment the program gets there. If `price` changes afterwards, `total` stays what it is. That's also why this line makes sense, though it would be nonsense in mathematics:
+.CODE
+count = count + 1
+.END
+It takes what's in `count`, adds 1, and puts the result back.
+A name starts with a letter, and can have letters and digits after it. Capitals and small letters are the same: `Total` and `TOTAL` are one variable. A name can't be one of the language's own words. A number that was never given a value is 0, and a string is empty.
+.H2 The kinds of numbers
+The last character of a name can say what the variable holds:
+.TABLE
+At the end | Name | What fits
+`%` | INTEGER | Whole numbers from -32768 to 32767
+`&` | LONG | Whole numbers from -2147483648 to 2147483647
+`!` | SINGLE | Numbers with a point, about 7 digits exactly
+`#` | DOUBLE | Numbers with a point, about 15 digits exactly
+`$` | STRING | Text of any length
+.END
+Without one of these, a variable is a SINGLE. Those characters belong to the name: `n$` and `n` are two different variables.
+There are two other ways to say it. `DIM` names a variable and its kind, and after that it doesn't need the character:
+.CODE
+DIM inhabitants AS LONG, city AS STRING
+inhabitants = 1381000
+city = "San Diego"
+PRINT city; inhabitants
+.END
+And `DEFINT A-Z` at the top of a program makes every variable without a character an INTEGER. Whole numbers are faster, and many programs start with that line.
+When a number is too big for its variable, the program stops with the error `Overflow`. If you count things that can be more than 32767, use a LONG.
+.H2 Sums
+.TABLE
+Sign | What it does | Example
+`+` `-` `*` `/` | Adds, subtracts, multiplies, divides | `7 / 2` is 3.5
+`\` | Divides whole numbers, and forgets the rest | `7 \ 2` is 3
+`MOD` | The rest of that division | `7 MOD 2` is 1
+`^` | To the power of | `2 ^ 10` is 1024
+.END
+The order is the usual one: first `^`, then `*` and `/`, then `\`, then `MOD`, and then `+` and `-`. Parentheses change it: `(1 + 2) * 3` is 9.
+`MOD` is more useful than it looks. `n MOD 2 = 0` is true for even numbers, and `n MOD 10` is a number's last digit.
+Some functions that work on numbers:
+.CODE
+PRINT SQR(2)
+PRINT INT(3.7); INT(-3.7)
+PRINT ABS(-5)
+PRINT INT(RND * 6) + 1
+.END
+`SQR` is the square root. `INT` goes down to a whole number, which for -3.7 is -4. `ABS` leaves the minus sign off. `RND` is a random number, at least 0 and less than 1, so the last line is a throw of a die. Put `RANDOMIZE TIMER` at the start of a program, or you'll get the same throws each time you run it.
+.H2 Strings
+Two strings are put together with a plus sign:
+.CODE
+first$ = "Ada"
+last$ = "Lovelace"
+whole$ = first$ + " " + last$
+PRINT whole$; LEN(whole$)
+.END
+`LEN` is how many characters there are. To take a part of a string:
+.CODE
+a$ = "SP-DOS"
+PRINT LEFT$(a$, 2)
+PRINT RIGHT$(a$, 3)
+PRINT MID$(a$, 4, 1)
+PRINT INSTR(a$, "-")
+.END
+That prints `SP`, then `DOS`, then `D`, which is the one character from the fourth on, and then 3, because the hyphen is the third character.
+A string of digits isn't a number. `"12" + "3"` is `"123"`. `VAL` makes a number from a string, and `STR$` a string from a number:
+.CODE
+a$ = "12"
+PRINT VAL(a$) + 3
+b$ = "Room" + STR$(101)
+PRINT b$
+.END
+`STR$` leaves a space in front for the sign. `LTRIM$(STR$(101))` takes it away.
+.H2 Printing
+`PRINT` ends with a new line, unless there's a semicolon at its end. A semicolon between two values puts them next to each other. A comma goes on to the next column, and there's one every 14 characters.
+A number gets a space or a minus sign in front of it, and a space after it.
+For columns that line up, and for money, there's `PRINT USING`:
+.CODE
+PRINT USING "####.##"; 3.14159
+PRINT USING "$$#,###.##"; 1234.5
+PRINT USING "& has ### points"; "Ada"; 42
+.END
+The string says what it should look like. Each `#` is the place of a digit, `,` puts commas between thousands, `$$` puts a dollar sign in front, and `&` is the place of a string.
+.CODE
+   3.14
+ $1,234.50
+Ada has  42 points
+.END
+.H2 Comments
+Everything after an apostrophe is for people. SP Basic skips it. `REM` at the start of a statement does the same.
+.CODE
+' How long a trip takes
+distance = 120          ' in miles
+speed = 50
+PRINT distance / speed; "hours"
+.END
+.PB
+.H1 Choosing and Repeating
+.H2 IF
+.CODE
+INPUT "How old are you"; age
+IF age >= 18 THEN PRINT "You can vote."
+.END
+Between `IF` and `THEN` is a condition. What comes after `THEN` is only done if it's true. When there's more to do, use several lines and end with `END IF`:
+.CODE
+INPUT "How old are you"; age
+IF age < 13 THEN
+    PRINT "The ticket is $5."
+ELSEIF age >= 65 THEN
+    PRINT "The ticket is $7."
+ELSE
+    PRINT "The ticket is $10."
+END IF
+.END
+The conditions are tried from the top, and only the lines under the first true one are done. The lines under `ELSE` are for when none was.
+The spaces at the start of the lines aren't needed. They show what belongs together.
+.TABLE
+Sign | It's true if the first one is
+`=` | Equal to the second
+`<>` | Something else than the second
+`<` and `>` | Less, and more
+`<=` and `>=` | Less or equal, and more or equal
+.END
+Strings can be compared too. `"APPLE" < "BANANA"` is true, because it would come first in a dictionary. Capitals and small letters are different here, and all the capitals come before the small letters. `UCASE$(a$)` makes capitals of a string before you compare it.
+Conditions go together with `AND` (both are true), `OR` (at least one is) and `NOT` (it isn't true):
+.CODE
+INPUT "A number from 1 to 10"; n
+IF n < 1 OR n > 10 THEN PRINT "That isn't from 1 to 10."
+IF n >= 1 AND n <= 10 AND NOT n = INT(n) THEN PRINT "A whole one, please."
+.END
+.H2 SELECT CASE
+When one value decides between many things, this is easier to read than a row of ELSEIFs:
+.CODE
+INPUT "The month, 1 to 12"; m
+SELECT CASE m
+    CASE 2
+        PRINT "28 days, or 29"
+    CASE 4, 6, 9, 11
+        PRINT "30 days"
+    CASE 1 TO 12
+        PRINT "31 days"
+    CASE IS > 12
+        PRINT "A year has only 12."
+    CASE ELSE
+        PRINT "That isn't a month."
+END SELECT
+.END
+Only the first one that fits is done. So February never gets to `CASE 1 TO 12`.
+.H2 FOR
+To do something a number of times:
+.CODE
+FOR i = 1 TO 5
+    PRINT i; i * i
+NEXT i
+.END
+The variable `i` is 1 the first time, then 2, and so on up to 5. `STEP` makes it go by another amount, which can be less than zero:
+.CODE
+FOR t = 10 TO 0 STEP -1
+    PRINT t;
+NEXT t
+PRINT "Liftoff"
+.END
+A loop can be inside another. The one inside is done completely for each turn of the one around it:
+.CODE
+FOR row = 1 TO 9
+    FOR col = 1 TO 9
+        PRINT USING "####"; row * col;
+    NEXT col
+    PRINT
+NEXT row
+.END
+.H2 DO and LOOP
+When you don't know beforehand how often, use `DO`:
+.CODE
+money = 100
+years = 0
+DO WHILE money < 200
+    money = money * 1.05
+    years = years + 1
+LOOP
+PRINT "At 5 percent it doubles in"; years; "years."
+.END
+The condition can be after `DO` or after `LOOP`. After `LOOP`, the lines are done at least once. `WHILE` goes on as long as the condition is true, and `UNTIL` as long as it isn't:
+.CODE
+DO
+    INPUT "Yes or no"; a$
+    a$ = LCASE$(a$)
+LOOP UNTIL a$ = "yes" OR a$ = "no"
+.END
+`EXIT DO` and `EXIT FOR` leave a loop from the middle.
+.H2 Labels and GOTO
+A line can have a name with a colon after it, or a number in front. `GOTO` jumps to it:
+.CODE
+again:
+INPUT "A number (0 stops)"; n
+IF n = 0 THEN GOTO done
+PRINT "Its square root is"; SQR(n)
+GOTO again
+done:
+PRINT "Goodbye"
+.END
+Old programs are full of these. With `DO` and `IF` blocks you hardly need them, and a program without them is much easier to follow.
+.PB
+.H1 Arrays and DATA
+.H2 Arrays
+An array is a row of variables with one name. Each has a number, which goes in parentheses:
+.CODE
+DIM score(1 TO 5)
+FOR i = 1 TO 5
+    PRINT "Game"; i;
+    INPUT score(i)
+NEXT i
+total = 0
+FOR i = 1 TO 5
+    total = total + score(i)
+NEXT i
+PRINT "The average is"; total / 5
+.END
+`DIM` says how many there are. `DIM score(10)` goes from 0 to 10. If a program uses a number that isn't there, it stops with `Subscript out of range`.
+An array can have more than one number, like the rows and columns of a chessboard:
+.CODE
+DIM board$(1 TO 8, 1 TO 8)
+board$(1, 5) = "King"
+PRINT board$(1, 5)
+.END
+When the size is only known while the program runs, put it in a variable. `REDIM` makes the array anew with another size, and empty:
+.CODE
+INPUT "How many names"; n
+DIM names$(1 TO n)
+FOR i = 1 TO n
+    INPUT "Name"; names$(i)
+NEXT i
+PRINT "The last one was "; names$(UBOUND(names$))
+.END
+.H2 Sorting
+This puts an array in order. It compares each one with the next, and `SWAP` changes them around if they're the wrong way. After enough rounds, all of them are right:
+.CODE
+DIM n$(1 TO 6)
+FOR i = 1 TO 6: READ n$(i): NEXT i
+DO
+    changed = 0
+    FOR i = 1 TO 5
+        IF n$(i) > n$(i + 1) THEN
+            SWAP n$(i), n$(i + 1)
+            changed = 1
+        END IF
+    NEXT i
+LOOP WHILE changed
+FOR i = 1 TO 6: PRINT n$(i); " "; : NEXT i
+DATA Mia, Leo, Zoe, Ada, Tom, Eve
+.END
+A colon puts several statements on one line.
+.H2 DATA and READ
+The program above has its names in a `DATA` line. `READ` takes the next one each time. The `DATA` lines can be anywhere in the program, and all of them together are one long list. `RESTORE` goes back to its start, or to the first `DATA` after a label:
+.CODE
+FOR i = 1 TO 3
+    READ city$, people&
+    PRINT city$; people&
+NEXT i
+RESTORE
+READ city$, people&
+PRINT "The first was "; city$
+DATA Paris, 2103000, "Washington, DC", 689000, Rome, 2751000
+.END
+A string with a comma in it needs quotation marks.
+.H2 Your own types
+Things that belong together can be one variable. `TYPE` says what's in it:
+.CODE
+TYPE Book
+    Title AS STRING * 40
+    Author AS STRING * 25
+    Pages AS INTEGER
+END TYPE
+DIM b AS Book, shelf(1 TO 100) AS Book
+b.Title = "Emma"
+b.Author = "Jane Austen"
+b.Pages = 474
+shelf(1) = b
+PRINT RTRIM$(shelf(1).Title); " has"; shelf(1).Pages; "pages."
+.END
+A string in a type always has a fixed length, here 40 characters. It's filled up with spaces, and `RTRIM$` takes those off again.
+.PB
+.H1 SUB and FUNCTION
+.H2 A SUB
+A `SUB` is a piece of program with a name. Write it once, and use it wherever you need it:
+.CODE
+DECLARE SUB Center (text$)
+CLS
+Center "SP BASIC"
+Center "A small program"
+END
+
+SUB Center (text$)
+    PRINT SPACE$((80 - LEN(text$)) \ 2); text$
+END SUB
+.END
+The names in parentheses are its **parameters**. They're the values you give it. The `DECLARE` line at the top isn't needed in SP Basic, but QBasic writes them, and they show what's in the program.
+The variables inside a SUB are its own. An `i` in the SUB has nothing to do with the `i` in the rest of the program, and each time the SUB starts, its variables are empty. That's what makes SUBs safe to use.
+There are three ways around that:
+.BL `DIM SHARED` in the main program makes a variable that every SUB can use.
+.BL `SHARED name` inside a SUB lets just that one use the main program's variable.
+.BL `STATIC name` inside a SUB makes a variable that keeps its value until the next time.
+.H2 Changing what you give it
+A parameter that's a variable can be changed by the SUB, and then the variable itself changes:
+.CODE
+DECLARE SUB Twice (n)
+x = 21
+Twice x
+PRINT x
+Twice (x)
+PRINT x
+END
+
+SUB Twice (n)
+    n = n * 2
+END SUB
+.END
+This prints 42 twice. With parentheses around it, as in `Twice (x)`, the SUB gets the value and not the variable.
+.H2 A FUNCTION
+A `FUNCTION` gives back a value, so you can use it in a sum like the built-in ones. To say what it gives back, put it in the function's own name:
+.CODE
+DECLARE FUNCTION Larger (a, b)
+PRINT Larger(3, 8)
+PRINT Larger(Larger(5, 2), 4)
+END
+
+FUNCTION Larger (a, b)
+    IF a > b THEN Larger = a ELSE Larger = b
+END FUNCTION
+.END
+A function that gives back a string has a `$` at the end of its name.
+A SUB or FUNCTION can use itself. This one counts down to 1 and multiplies on the way back:
+.CODE
+DECLARE FUNCTION Factorial# (n%)
+FOR i% = 1 TO 10
+    PRINT i%; Factorial#(i%)
+NEXT i%
+END
+
+FUNCTION Factorial# (n%)
+    IF n% < 2 THEN Factorial# = 1 ELSE Factorial# = n% * Factorial#(n% - 1)
+END FUNCTION
+.END
+.H2 Where they go
+In SP Basic the SUBs are in the same text as the main program, usually after it. F4 goes from one to the next.
+The main program ends where the first SUB starts, or at an `END`.
+.PB
+.H1 The Screen and the Keyboard
+.H2 Text anywhere, in color
+The screen has 25 rows of 80 characters. `CLS` clears it, `LOCATE` goes to a row and a column, and `COLOR` changes the colors of what comes next:
+.CODE
+COLOR 15, 1
+CLS
+LOCATE 12, 30
+PRINT "In the middle"
+COLOR 14
+LOCATE 14, 30
+PRINT "And this in yellow"
+.END
+The first number of `COLOR` is the color of the text, and the second of what's behind it:
+.TABLE
+Number | Color | Number | Color
+0 | Black | 8 | Dark gray
+1 | Blue | 9 | Light blue
+2 | Green | 10 | Light green
+3 | Cyan | 11 | Light cyan
+4 | Red | 12 | Light red
+5 | Magenta | 13 | Light magenta
+6 | Brown | 14 | Yellow
+7 | Gray | 15 | White
+.END
+Behind the text only 0 to 7 can be used. With 16 added, the text's color is the same one. On old PCs it made the text blink, and SP Basic doesn't do that.
+A semicolon at the end of a `PRINT` in the last row keeps the screen from moving up.
+`WIDTH 40, 25` makes large characters, and `WIDTH 80, 50` small ones with 50 rows.
+.H2 Drawing with characters
+The PC has characters for lines and boxes. `CHR$` makes a character from its number, and `STRING$` a row of them:
+.CODE
+CLS
+PRINT CHR$(218); STRING$(20, 196); CHR$(191)
+FOR i = 1 TO 3
+    PRINT CHR$(179); SPACE$(20); CHR$(179)
+NEXT i
+PRINT CHR$(192); STRING$(20, 196); CHR$(217)
+.END
+.TABLE
+Numbers | What they are
+218, 191, 192, 217 | The corners of a box: top left, top right, bottom left, bottom right
+196, 179 | Its lines, across and down
+201, 187, 200, 188 | The corners of a box with double lines
+205, 186 | Those double lines
+219, 178, 177, 176 | Blocks: full, and three with fewer and fewer dots
+1, 2, 3, 4, 5, 6 | Two faces, a heart, a diamond, a club and a spade
+24, 25, 26, 27 | Arrows up, down, right and left
+248, 241, 246 | The degree sign, plus or minus, the division sign
+.END
+.H2 One key at a time
+`INPUT` waits for a whole line. `INKEY$` looks whether a key was pressed, and doesn't wait. If there was none, it gives an empty string. So a program can go on doing things until a key comes:
+.CODE
+PRINT "Press any key to stop"
+DO
+    n& = n& + 1
+    LOCATE 5, 1
+    PRINT n&
+LOOP WHILE INKEY$ = ""
+.END
+To wait for one key, `INPUT$(1)` is simpler. It gives the one character that was typed.
+The arrow keys and the function keys aren't characters. `INKEY$` gives two characters for those: `CHR$(0)` and then a letter or another sign.
+.TABLE
+Key | After CHR$(0) | Key | After CHR$(0)
+Up | `H` | Home | `G`
+Down | `P` | End | `O`
+Left | `K` | Page Up | `I`
+Right | `M` | Page Down | `Q`
+F1 to F10 | `;` to `D` | Insert, Delete | `R` and `S`
+.END
+Enter is `CHR$(13)`, Esc is `CHR$(27)`, Tab is `CHR$(9)` and Backspace is `CHR$(8)`.
+.CODE
+CLS
+x = 40: y = 12
+DO
+    LOCATE y, x: PRINT CHR$(2);
+    DO
+        k$ = INKEY$
+    LOOP WHILE k$ = ""
+    LOCATE y, x: PRINT " ";
+    SELECT CASE k$
+        CASE CHR$(0) + "H": IF y > 1 THEN y = y - 1
+        CASE CHR$(0) + "P": IF y < 24 THEN y = y + 1
+        CASE CHR$(0) + "K": IF x > 1 THEN x = x - 1
+        CASE CHR$(0) + "M": IF x < 80 THEN x = x + 1
+    END SELECT
+LOOP UNTIL k$ = CHR$(27)
+.END
+This moves a face around with the arrow keys, until you press Esc.
+.H2 Time
+`TIMER` is the number of seconds since midnight. `SLEEP 2` waits two seconds, or until a key. For a shorter wait:
+.CODE
+start = TIMER
+DO
+LOOP UNTIL TIMER - start > .25
+PRINT "A quarter of a second"
+PRINT DATE$, TIME$
+.END
+A game needs this, or it would be much too fast on a new PC.
+.PB
+.H1 Pictures
+.H2 The modes
+`SCREEN` changes to a mode where you can draw. These two are enough to begin with:
+.TABLE
+Statement | What you get
+`SCREEN 12` | 640 by 480 dots in 16 colors, for fine drawings
+`SCREEN 13` | 320 by 200 dots in 256 colors, for games and pictures
+.END
+A dot on the screen is called a **pixel**. Its place is written as `(x, y)`: first how far from the left, then how far from the top. The top left one is `(0, 0)`, and the bottom right one in SCREEN 12 is `(639, 479)`.
+SP Basic makes the picture as large as fits on your screen by making each pixel a block of 2 by 2, 3 by 3 and so on. `SCREEN 0` goes back to text.
+.H2 Points, lines and boxes
+.CODE
+SCREEN 12
+PSET (320, 240), 15
+LINE (0, 0)-(639, 479), 10
+LINE (100, 100)-(300, 200), 14, B
+LINE (350, 100)-(550, 200), 12, BF
+.END
+`PSET` sets one pixel to a color. `LINE` draws from one point to another. With a `B` it's a box with those two corners, and with `BF` a filled one.
+`LINE -(x, y)` goes on from the last point, so a whole shape can be drawn without lifting the pen:
+.CODE
+SCREEN 12
+PSET (0, 240)
+FOR x = 0 TO 639
+    LINE -(x, 240 - 100 * SIN(x / 50)), 11
+NEXT x
+.END
+.H2 Circles and filling
+.CODE
+SCREEN 12
+CIRCLE (200, 240), 100, 14
+PAINT (200, 240), 6, 14
+CIRCLE (450, 240), 100, 15, , , .5
+.END
+`CIRCLE` needs the middle and how far it is to the edge. `PAINT` fills the area around a point, up to a border. The first color is the one to fill with, and the second the color of the border. If there's a hole in the border, everything outside is filled too.
+The last number of a `CIRCLE` makes it an ellipse. With .5 it's half as high as it's wide. The two places before it are for drawing a part of a circle: the angles where it starts and ends, from 0 to 6.283, against the clock.
+.H2 Things that move
+`GET` copies a part of the screen into an array, and `PUT` puts it back somewhere else. If you `PUT` the same picture twice in the same place, the second time takes it away again, and what was there before comes back. So this ball moves over the lines without harming them:
+.CODE
+SCREEN 13
+CIRCLE (10, 10), 8, 14
+PAINT (10, 10), 14
+DIM ball(1 TO 400) AS INTEGER
+GET (0, 0)-(20, 20), ball
+CLS
+FOR y = 0 TO 199 STEP 10
+    LINE (0, y)-(319, y), 1
+NEXT y
+x = 0: dx = 3
+FOR i = 1 TO 300
+    PUT (x, 90), ball
+    t = TIMER: DO: LOOP UNTIL TIMER - t > .015
+    PUT (x, 90), ball
+    x = x + dx
+    IF x < 3 OR x > 290 THEN dx = -dx
+NEXT i
+.END
+How large does the array have to be? For SCREEN 13, take the width times the height, add 4, and divide by 2. That's how many INTEGERs it needs. For SCREEN 12, make the width a multiple of 8 first. Then half of that number, plus 1, is enough.
+`PUT (x, y), ball, PSET` puts the picture there as it is, and covers what was under it.
+.H2 Letters of your own
+The letters that `PRINT` uses are small pictures, and `FONT` changes them. A game can have a wall, a coin and a ghost as letters, and print its whole screen. That's quicker than drawing, and easier to write.
+With a number and a string, `FONT` changes one letter. The number is the one `CHR$` has for it. The string says which dots are on, with one character for each. A space or a period is off, and anything else is on. Letters in SCREEN 13 have 8 rows of 8 dots, so this is a smiling face as letter 128:
+.CODE
+SCREEN 13
+a$ = "..####.."
+a$ = a$ + ".######."
+a$ = a$ + "##.##.##"
+a$ = a$ + "########"
+a$ = a$ + "#.####.#"
+a$ = a$ + "##....##"
+a$ = a$ + ".######."
+a$ = a$ + "..####.."
+FONT 128, a$
+COLOR 14
+FOR i = 1 TO 10
+    LOCATE i, i * 3
+    PRINT CHR$(128);
+NEXT i
+.END
+The same can be written shorter, with two hexadecimal digits for each row. The first four dots of a row are one digit, and the last four the other: `....` is 0, `...#` is 1, `..#.` is 2, and so on to `####`, which is F.
+.CODE
+FONT 128, "3C7EDBFFBDC37E3C"
+.END
+It's even easier to draw them. `FONTEDIT` is a program of SP-DOS for that, with a manual of its own, `*/DOCS/FONTEDIT`. It saves all the letters in one file, and `FONT` with the name of the file uses them:
+.CODE
+SCREEN 13
+FONT "*/EXAMPLES/FONTS/GAME.PSF"
+FOR i = 128 TO 143
+    COLOR 9 + i MOD 7
+    PRINT CHR$(i); " ";
+NEXT i
+.END
+`FONT` alone brings the usual letters back. They're also back when the next program starts.
+What's already on the screen stays as it was in the modes with graphics, so a new picture has to be printed again. In SCREEN 0 the letters on the screen change too.
+The program 11-MAZE is a whole game made this way. The water in it moves because the program changes one letter at every turn, and prints it again.
+.H2 Other coordinates
+`WINDOW` gives the screen the coordinates you like, with y going up as in mathematics:
+.CODE
+SCREEN 12
+WINDOW (-7, -1.5)-(7, 1.5)
+LINE (-7, 0)-(7, 0), 8
+LINE (0, -1.5)-(0, 1.5), 8
+FOR x = -7 TO 7 STEP .01
+    PSET (x, COS(x)), 13
+NEXT x
+.END
+.H2 More than 16 colors
+In SCREEN 13, the colors 0 to 15 are the usual ones, 16 to 31 go from black to white, and the rest are shades of everything. `PALETTE` changes what a color looks like, also for what's already on the screen. The color is red, green and blue, each from 0 to 63:
+.CODE
+SCREEN 13
+FOR i = 0 TO 63
+    PALETTE 100 + i, i + 256 * (63 - i) + 65536 * 32
+    LINE (i * 5, 0)-(i * 5 + 4, 199), 100 + i, BF
+NEXT i
+.END
+.PB
+.H1 Sound
+SP Basic plays on the small speaker inside the PC, which makes one note at a time. Many new PCs don't have one. On those the program runs as it should and takes as long, but there's nothing to hear.
+`BEEP` is one beep. `SOUND` needs how high, in hertz, and how long, in ticks. There are 18.2 ticks in a second:
+.CODE
+SOUND 440, 18.2
+SOUND 880, 9.1
+.END
+`PLAY` plays a tune that's written as a string:
+.CODE
+PLAY "T120 O3 L4 C D E F G2 G2"
+PLAY "A8 A8 A8 A8 G1"
+.END
+.TABLE
+In the string | What it does
+`A` to `G` | A note. `#` or `+` after it is a half step up, `-` a half step down
+A number after a note | How long: `C4` is a quarter note, `C2` a half one, `C1` a whole one
+`.` after a note | Half as long again
+`L8` | The notes that come next are eighths, if they don't say something else
+`O3` | The octave, 0 to 6. It starts at 4
+`<` and `>` | An octave down, and up
+`P4` | A rest, as long as a quarter note
+`N34` | A note by its number, 1 to 84. `N0` is a rest
+`T120` | How fast: quarter notes in a minute, 32 to 255
+`MS`, `MN`, `ML` | The notes are short, normal, or joined together
+`MB`, `MF` | The music plays while the program goes on, or the program waits for it. It starts with MF
+.END
+`PLAY(0)` tells how many notes are still to be played after `MB`.
+.PB
+.H1 Files
+.H2 Writing and reading text
+A program opens a file, gives it a number, and uses that number from then on:
+.CODE
+OPEN "LIST.TXT" FOR OUTPUT AS #1
+PRINT #1, "Milk"
+PRINT #1, "Bread"
+CLOSE #1
+
+OPEN "LIST.TXT" FOR INPUT AS #1
+DO UNTIL EOF(1)
+    LINE INPUT #1, a$
+    PRINT a$
+LOOP
+CLOSE #1
+.END
+`FOR OUTPUT` makes a new file, and if there's one with that name, its contents are gone. `FOR APPEND` adds to the end. `FOR INPUT` reads. `EOF(1)` is true when everything in file 1 has been read.
+`LINE INPUT` reads a whole line. `INPUT #1, a$, b` reads values with commas between them, and `WRITE #1, a$, b` writes them that way, with strings in quotation marks:
+.CODE
+OPEN "SCORES.TXT" FOR OUTPUT AS #1
+WRITE #1, "Ada", 120
+WRITE #1, "Tom", 95
+CLOSE #1
+OPEN "SCORES.TXT" FOR INPUT AS #1
+DO UNTIL EOF(1)
+    INPUT #1, n$, score
+    PRINT n$; score
+LOOP
+CLOSE #1
+.END
+Names are SP-DOS pathnames. A backslash works as well as a slash, so old programs needn't be changed.
+.H2 Records
+With a file of records you can read and change any one of them, without the others. Every record has the same length, and a type is the easy way to say what's in it:
+.CODE
+TYPE Item
+    What AS STRING * 20
+    HowMany AS INTEGER
+END TYPE
+DIM thing AS Item
+OPEN "STOCK.DAT" FOR RANDOM AS #1 LEN = LEN(thing)
+thing.What = "Nails": thing.HowMany = 500
+PUT #1, 1, thing
+thing.What = "Screws": thing.HowMany = 200
+PUT #1, 2, thing
+GET #1, 1, thing
+thing.HowMany = thing.HowMany - 20
+PUT #1, 1, thing
+PRINT "There are"; LOF(1) \ LEN(thing); "records."
+CLOSE #1
+.END
+`LOF` is the length of the file in bytes.
+.H2 Any byte of any file
+`FOR BINARY` reads and writes whatever you ask for, at any place. The first byte is number 1:
+.CODE
+OPEN "ANY.DAT" FOR BINARY AS #1
+a$ = "SP-DOS"
+PUT #1, 1, a$
+b$ = SPACE$(3)
+GET #1, 4, b$
+PRINT b$
+CLOSE #1
+.END
+A string gets as many characters as it already has, which is why `b$` is made three spaces long first.
+.H2 Files as a whole
+.CODE
+MKDIR "OLD"
+OPEN "A.TXT" FOR OUTPUT AS #1: PRINT #1, "Hi": CLOSE
+NAME "A.TXT" AS "OLD/B.TXT"
+FILES "OLD"
+KILL "OLD/*.TXT"
+RMDIR "OLD"
+.END
+`SHELL` does anything you could type at the prompt: `SHELL "COPY LIST.TXT /BACKUP"`.
+.H2 When something goes wrong
+If a program opens a file that isn't there, it stops with `File not found`. `ON ERROR` lets the program decide what happens:
+.CODE
+ON ERROR GOTO problem
+INPUT "Which file"; f$
+OPEN f$ FOR INPUT AS #1
+PRINT "It has"; LOF(1); "bytes."
+CLOSE #1
+END
+
+problem:
+IF ERR = 53 THEN
+    PRINT "There's no file with that name."
+    INPUT "Another one"; f$
+    RESUME
+END IF
+PRINT "Error"; ERR
+END
+.END
+After an error, the program goes on at the label. `ERR` is the error's number. `RESUME` tries the same statement again, `RESUME NEXT` goes on with the one after it, and `RESUME` with a label goes there. The numbers are in the last part of this manual.
+.PB
+.H1 Reference: How Programs Are Written
+.H2 Lines
+A line can be as long as you like. A colon separates statements on one line. An underscore at the end of a line, with a space before it, goes on with the next line. A line can start with a number or with a label and a colon.
+`'$INCLUDE: 'NAME.BI'` puts another file's lines in that place.
+.H2 Constants
+.TABLE
+Written | What it is
+`100`, `-5` | An INTEGER, or a LONG if it's too big for that
+`3.5`, `1.2E6`, `.5!` | A SINGLE
+`3.14159265358979`, `1D10`, `2#` | A DOUBLE
+`&HFF`, `&O17` | A whole number in hexadecimal or octal
+`70000&` | A LONG
+`"text"` | A string. `CHR$(34)` is the way to put a quotation mark in one
+.END
+`CONST PI = 3.14159, TITLE$ = "Chess"` gives a name to a value that never changes.
+.H2 The order of the operators
+From first to last, with the ones in a row from left to right:
+.NL1 `^`
+.NL The minus sign in front of a number
+.NL `*` and `/`
+.NL `\`
+.NL `MOD`
+.NL `+` and `-`
+.NL `=`, `<>`, `<`, `>`, `<=` and `>=`
+.NL `NOT`
+.NL `AND`
+.NL `OR`
+.NL `XOR`
+.NL `EQV`
+.NL `IMP`
+A condition is a number: -1 if it's true and 0 if it isn't. `IF` takes any number but 0 as true. `AND`, `OR` and the others work on each bit of whole numbers, so `12 AND 10` is 8.
+.H2 The type of a result
+A sum is done in the larger type of its two sides. `/` gives a SINGLE, or a DOUBLE if one of its sides is a DOUBLE. `\` and `MOD` round their sides to whole numbers first. A number with a fraction that goes into an INTEGER or LONG is rounded, and a half goes to the even number: 2.5 becomes 2, and 3.5 becomes 4.
+.PB
+.H1 Reference: The Language
+In this part, what's between `[` and `]` can be left out, and `...` means there can be more of the same.
+.H2 Variables and arrays
+.TABLE
+Statement | What it does
+`DIM [SHARED] name[(bounds)] [AS type], ...` | Makes variables and arrays. The bounds are `10`, for 0 to 10, or `1 TO 10`, with commas for more dimensions
+`REDIM [SHARED] name(bounds) [AS type], ...` | Makes an array again, with other bounds, and empty
+`ERASE name, ...` | Makes the values of an array 0. An array with bounds that can change goes away, and needs a REDIM
+`OPTION BASE 1` | Arrays start at 1 if nothing else is said
+`CONST name = value, ...` | Names for values
+`TYPE name ... END TYPE` | A type of your own, with a line `name AS type` for each part
+`DEFINT A-C, X` | Names that start with these letters are INTEGERs. `DEFLNG`, `DEFSNG`, `DEFDBL` and `DEFSTR` are for the other types
+`LET name = value` | Gives it a value. `LET` is never needed
+`SWAP a, b` | Exchanges two variables of the same type
+`COMMON [SHARED] name, ...` | The same as DIM here, because a program is a single file
+`CLEAR` | Makes all the variables 0 or empty, and closes the files
+`DATA value, ...` | Values for READ
+`READ name, ...` | Takes the next ones
+`RESTORE [label]` | Goes back to the first DATA, or the first one after the label
+.END
+The types after `AS` are `INTEGER`, `LONG`, `SINGLE`, `DOUBLE`, `STRING`, `STRING * n` and the names of your own.
+.H2 Going through the program
+.TABLE
+Statement | What it does
+`IF condition THEN statements [ELSE statements]` | All on one line. A line number after THEN jumps there. For a label, write `THEN GOTO label`
+`IF ... THEN`, `ELSEIF ... THEN`, `ELSE`, `END IF` | On several lines
+`SELECT CASE value`, `CASE ...`, `CASE ELSE`, `END SELECT` | After CASE: values, `a TO b` and `IS > a`, with commas between them
+`FOR name = a TO b [STEP c]`, `NEXT [name]` | Counts. If it would have to pass the end right at the start, nothing is done
+`DO [WHILE or UNTIL condition]`, `LOOP [WHILE or UNTIL condition]` | Repeats. The condition is in one of the two places
+`WHILE condition`, `WEND` | An older way to write DO WHILE and LOOP
+`EXIT FOR`, `EXIT DO`, `EXIT SUB`, `EXIT FUNCTION`, `EXIT DEF` | Leaves the innermost one
+`GOTO label` | Goes on there
+`GOSUB label`, `RETURN [label]` | Goes there, and RETURN comes back
+`ON number GOTO label, ...` | Goes to the first one if it's 1, the second if it's 2. `ON number GOSUB` comes back
+`SLEEP [seconds]` | Waits, or until a key is pressed
+`END`, `STOP`, `SYSTEM` | End the program. SYSTEM doesn't wait for a key first
+`RUN` | Starts the program again from the beginning
+.END
+.H2 Procedures
+.TABLE
+Statement | What it does
+`SUB name [(parameters)] [STATIC]`, `END SUB` | A SUB. With STATIC, all its variables keep their values
+`FUNCTION name [(parameters)] [STATIC]`, `END FUNCTION` | A FUNCTION. Its value is what's put in its name
+`name arguments`, `CALL name(arguments)` | Two ways to use a SUB
+`DECLARE SUB name (parameters)` | Is checked by QBasic, and skipped by SP Basic
+`SHARED name, ...` | The main program's variables, in this procedure
+`STATIC name, ...` | Variables that keep their values
+`DEF FNname(parameters) = value` | A short function in the main program. With `END DEF` it can have more lines
+.END
+A parameter is `n%`, `n AS LONG`, `a()` for a whole array, or `p AS Person` for a type of your own.
+.H2 Errors and events
+.TABLE
+Statement | What it does
+`ON ERROR GOTO label` | From now on, errors go there. `ON ERROR GOTO 0` turns it off
+`RESUME`, `RESUME NEXT`, `RESUME label` | Ends the handling of an error: again, on with the next statement, or on at the label
+`ERROR number` | Makes that error happen
+`ON TIMER(seconds) GOSUB label` | Goes there each time so many seconds have passed
+`TIMER ON`, `TIMER OFF`, `TIMER STOP` | Starts that, ends it, or puts it off until the next ON
+`ON KEY(n) GOSUB label` | Goes there when a key is pressed. 1 to 10 are F1 to F10, and 11 to 14 are up, left, right and down
+`KEY(n) ON`, `KEY(n) OFF`, `KEY(n) STOP` | The same for keys
+`KEY n, text$` | With n from 15 to 25, gives a key a number for `ON KEY`. `KEY 15, CHR$(0) + CHR$(71)` makes Home key number 15: the last number is the code of the sign in INKEY$'s table. For F1 to F10 it's allowed, and does nothing
+.END
+TIMER and KEY events are looked at between the statements of the main program. While a SUB is running, they wait.
+.PB
+.H1 Reference: Screen, Keyboard and Files
+.H2 Printing and asking
+.TABLE
+Statement | What it does
+`PRINT [values]` | With `;` between them nothing comes in between, and with `,` the next column of 14. At the end they keep the line open
+`PRINT TAB(n); ...`, `PRINT SPC(n); ...` | Goes to column n, or leaves n spaces
+`PRINT USING format$; values` | See the table below
+`LPRINT` | Does the same as PRINT, because SP-DOS doesn't have printers
+`WRITE [values]` | With commas between them, and strings in quotation marks
+`INPUT [;] ["text" ; or ,] names` | Asks for values. After `;` the text gets a question mark, and after `,` it doesn't. A `;` right after INPUT keeps the cursor on the line
+`LINE INPUT ["text";] name$` | Asks for a whole line, with commas and all
+`CLS` | Clears the screen. `CLS 1` does the VIEW area, and `CLS 2` the VIEW PRINT rows
+`LOCATE [row] [, column] [, cursor]` | Goes there. With 0 the cursor is hidden, and with 1 it's there
+`COLOR [text] [, background]` | In SCREEN 0. In the modes 7 to 9 the second one is the color behind text from then on, and of the whole screen after a CLS, and in SCREEN 1 the two are the background and the set of colors
+`WIDTH columns [, rows]` | 40 or 80 columns, and 25, 43 or 50 rows. In the modes 11 and 12, 30 or 60 rows
+`VIEW PRINT [top TO bottom]` | Text stays in these rows, and only they move up
+`BEEP` | One beep
+.END
+In a `PRINT USING` format:
+.TABLE
+Characters | What they stand for
+`#` | A digit. `.` is where the point goes
+`,` left of the point | Commas between the thousands
+`+` | A plus or a minus sign, at the start or the end
+`-` at the end | A minus sign after the number, if it's less than zero
+`**`, `$$`, `**$` | Stars or a dollar sign in front of the number
+`^^^^` | As a power of ten, such as `1.5E+03`
+`&` | A whole string
+`!` | Its first character
+`\  \` | As many characters as there are from one backslash to the other
+`_` | The next character, as it is
+.END
+A number that doesn't fit gets a `%` in front.
+.H2 Pictures
+.TABLE
+Statement | What it does
+`SCREEN mode [, , active page, visible page]` | Changes the mode, or only the page that's drawn on and the one that's seen
+`PSET [STEP] (x, y) [, color]` | One pixel. PRESET uses the background color if none is given
+`LINE [[STEP] (x, y)]-[STEP] (x, y) [, color] [, B or BF] [, pattern]` | A line, a box or a filled box. The pattern's 16 bits say which pixels are drawn
+`CIRCLE [STEP] (x, y), radius [, color, start, end, shape]` | A circle or a part of one. A start or end below zero also draws the line to the middle
+`PAINT [STEP] (x, y) [, color or pattern$] [, border]` | Fills an area
+`DRAW text$` | See the table below
+`GET [STEP] (x, y)-[STEP] (x, y), array` | Copies a part of the screen into an array
+`PUT [STEP] (x, y), array [, how]` | Puts it on the screen. How is XOR, PSET, PRESET, AND or OR, and XOR if it's not there
+`PALETTE [color, value]` | What a color looks like. Alone, it puts all of them back
+`PALETTE USING array(n)` | All of them at once
+`VIEW [[SCREEN] (x, y)-(x, y) [, color] [, border]]` | Drawing stays inside this area. Without SCREEN, coordinates start at its corner
+`WINDOW [[SCREEN] (x, y)-(x, y)]` | Your own coordinates. With SCREEN, y goes down
+`PCOPY from, to` | Copies a page
+`FONT file$` | Text has the letters in a typeface file from then on. See below
+`FONT number, shape$` | Changes one letter, from 0 to 255
+`FONT` | Text has the usual letters again
+.END
+`STEP` means that the coordinates are counted from the last point.
+.TABLE
+Mode | Pixels | Text | Colors | Pages
+0 | None | 80 or 40 by 25, 43 or 50 | 16 | 4, or 8 with 40 columns
+1 | 320 by 200 | 40 by 25 | 4 | 1
+2 | 640 by 200 | 80 by 25 | 2 | 1
+7 | 320 by 200 | 40 by 25 | 16 | 8
+8 | 640 by 200 | 80 by 25 | 16 | 4
+9 | 640 by 350 | 80 by 25 | 16 | 2
+10 | 640 by 350 | 80 by 25 | 4 | 2
+11 | 640 by 480 | 80 by 30 | 2 | 1
+12 | 640 by 480 | 80 by 30 | 16 | 1
+13 | 320 by 200 | 40 by 25 | 256 | 1
+.END
+`FONT` changes the letters of some modes, depending on how high they are:
+.TABLE
+Rows in a letter | Modes | Digits in shape$ | Or dots
+8 | 1, 2, 7, 8 and 13 | 16 | 64
+14 | 9 and 10 | 28 | 112
+16 | 0, 11 and 12 | 32 | 128
+.END
+Letters of 14 and 16 rows are the same ones: the modes 9 and 10 leave out the first and the last row of 16. SCREEN 0 always uses letters of 16 rows, also with 43 or 50 rows of text. The letters in a file have to be 8 dots wide, and 8, 14 or 16 high. If the file has a table of its characters, each one goes where SP Basic has that character. Without a table, the first letter in the file is `CHR$(0)`, the next `CHR$(1)`, and so on.
+In a `DRAW` string, the pen starts at the last point:
+.TABLE
+In the string | What it does
+`U10`, `D10`, `L10`, `R10` | Up, down, left, right, with a line
+`E10`, `F10`, `G10`, `H10` | At an angle: up right, down right, down left, up left
+`M100,50` | To that place. `M+10,-5` is counted from here
+`B` in front | Moves without a line
+`N` in front | Comes back afterwards
+`C14` | The color
+`P2,14` | Fills with 2, up to the border 14
+`S8` | The scale: 4 is normal, and 8 is twice as large
+`A1`, `TA45` | Turns what comes next, by quarters of a circle or by degrees
+.END
+.H2 Sound
+.TABLE
+Statement | What it does
+`SOUND hertz, ticks` | One sound
+`PLAY text$` | A tune. The letters are under "Sound" in the first half
+.END
+.H2 Files
+.TABLE
+Statement | What it does
+`OPEN name$ FOR mode AS #n [LEN = length]` | The modes are INPUT, OUTPUT, APPEND, RANDOM and BINARY. n is from 1 to 255
+`OPEN mode$, #n, name$ [, length]` | The old way, with "I", "O", "A", "R" or "B"
+`CLOSE [#n, ...]`, `RESET` | Closes those, or all of them
+`PRINT #n, ...`, `WRITE #n, ...` | Write text
+`INPUT #n, ...`, `LINE INPUT #n, name$` | Read text
+`GET #n [, record] [, variable]` | Reads a record, or from a byte in a BINARY file. Without a number it's the next one
+`PUT #n [, record] [, variable]` | Writes it
+`SEEK #n, place` | Goes to that record or byte
+`FIELD #n, width AS name$, ...` | Gives the parts of a RANDOM record names, as old programs do. `LSET` and `RSET` fill them
+`KILL name$` | Deletes a file. `*` and `?` in the last part delete every file that fits
+`NAME old$ AS new$` | Renames or moves a file
+`FILES [path$]` | Lists a folder, or the files that fit a pattern
+`MKDIR`, `RMDIR`, `CHDIR` | Make a folder, remove an empty one, go to one
+`SHELL [command$]` | Does a command. Without one it starts a prompt, and EXIT comes back
+.END
+.H2 Inside the PC
+Old programs sometimes went around the language and wrote straight into the PC's memory. SP Basic imitates the parts they used most. Nothing they do there touches the real memory.
+.TABLE
+Statement | What it does
+`DEF SEG [= segment]` | Chooses a part of the memory
+`POKE address, value`, `PEEK(address)` | Write or read a byte. `&HB800` is the screen in SCREEN 0, and `&HA000` in SCREEN 13
+`BSAVE name$, address, length`, `BLOAD name$ [, address]` | Save a part of the memory, and load it again
+`OUT port, value`, `INP(port)`, `WAIT port, bits` | Only the ports for colors (`&H3C7` to `&H3C9`) and for the moment when the picture has been drawn (`&H3DA`) do something
+.END
+.PB
+.H1 Reference: Functions
+.H2 Numbers
+.TABLE
+Function | What it gives
+`ABS(n)` | n without its minus sign
+`SGN(n)` | -1, 0 or 1
+`INT(n)`, `FIX(n)` | A whole number: INT goes down, and FIX cuts off the fraction
+`CINT(n)`, `CLNG(n)` | n rounded, as an INTEGER or a LONG
+`CSNG(n)`, `CDBL(n)` | n as a SINGLE or a DOUBLE
+`SQR(n)` | The square root
+`SIN(n)`, `COS(n)`, `TAN(n)`, `ATN(n)` | Angles are in radians: a whole circle is 6.283185
+`EXP(n)`, `LOG(n)` | e to the power n, and the natural logarithm
+`RND` | A random number from 0 up to 1. `RND(0)` is the last one again
+`TIMER` | Seconds since midnight
+`LBOUND(a [, n])`, `UBOUND(a [, n])` | The lowest and the highest number of an array, or of its nth dimension
+`ERR`, `ERL` | The last error, and the last line number before it
+`FRE(n)` | How much memory is free, in bytes, and never more than 2147483647
+.END
+`RANDOMIZE n` makes RND start in another place. `RANDOMIZE TIMER` makes it different each time.
+.H2 Strings
+.TABLE
+Function | What it gives
+`LEN(a$)` | Its length. For another variable: how many bytes it has
+`LEFT$(a$, n)`, `RIGHT$(a$, n)` | The first or the last n characters
+`MID$(a$, from [, n])` | n characters from there on, or all of them
+`INSTR([from,] a$, b$)` | Where b$ is in a$, or 0
+`UCASE$(a$)`, `LCASE$(a$)` | In capitals, or in small letters
+`LTRIM$(a$)`, `RTRIM$(a$)` | Without the spaces in front, or at the end
+`SPACE$(n)`, `STRING$(n, a$)` | n spaces, or n times the first character of a$. A character's number can be there too
+`CHR$(n)`, `ASC(a$)` | The character with that number, and the number of the first character
+`STR$(n)`, `VAL(a$)` | A number as a string, and a string as a number
+`HEX$(n)`, `OCT$(n)` | In hexadecimal, or in octal
+`DATE$`, `TIME$` | `12-03-2026` and `14:05:30`
+`COMMAND$` | What came after the program's name when it was started
+`ENVIRON$(name$)` | One of the variables of SP-DOS's SET command
+`MKI$`, `MKL$`, `MKS$`, `MKD$` | The bytes of a number as a string, for FIELD
+`CVI`, `CVL`, `CVS`, `CVD` | Those strings as numbers again
+.END
+`MID$(a$, from, n) = b$` is a statement. It changes part of a string, and its length stays the same.
+.H2 The screen and the keyboard
+.TABLE
+Function | What it gives
+`INKEY$` | The next key, or an empty string
+`INPUT$(n [, #file])` | n characters from the keyboard or from a file. It waits for them
+`CSRLIN`, `POS(0)` | The row and the column of the cursor
+`SCREEN(row, column [, 1])` | The number of the character there, or with 1 its colors
+`POINT(x, y)` | The color of a pixel, or -1 outside the screen
+`POINT(n)` | The last point: 0 and 1 are its x and y as pixels, and 2 and 3 in your WINDOW
+`PMAP(n, how)` | From your WINDOW to pixels (0 for x, 1 for y), or back (2 and 3)
+`PLAY(0)` | How many notes are waiting
+.END
+.H2 Files
+.TABLE
+Function | What it gives
+`EOF(n)` | -1 at the end of the file, and 0 before it
+`LOF(n)` | Its length in bytes
+`LOC(n)` | Where the program last was: the record, or the byte in a BINARY file
+`SEEK(n)` | Where it will be next
+`FREEFILE` | A number that isn't in use yet, for OPEN
+.END
+`VARSEG` and `VARPTR` are for arrays only, as BLOAD and BSAVE use them.
+.PB
+.H1 Errors
+.H2 While a program runs
+.TABLE
+Number | What it means
+2 | Syntax error. READ found a string in quotation marks where it needed a number
+3 | RETURN without GOSUB
+4 | Out of DATA. READ had nothing left
+5 | Illegal function call. Something was given a value it can't have, such as `SQR(-1)`, or a file that isn't a typeface to FONT
+6 | Overflow. A number is too big for its type
+7 | Out of memory
+9 | Subscript out of range. An array has no such element
+11 | Division by zero
+13 | Type mismatch
+20 | RESUME without error
+28 | Out of stack space. Usually a SUB or FUNCTION that uses itself and never stops
+50 | FIELD overflow. The parts are longer than the record
+52 | Bad file name or number. The file isn't open
+53 | File not found
+54 | Bad file mode. For instance PRINT # to a file that's open FOR INPUT
+55 | File already open. That number is in use
+57 | Device I/O error
+58 | File already exists
+59 | Bad record length
+61 | Disk full
+62 | Input past end of file
+63 | Bad record number
+64 | Bad file name
+67 | Too many files
+70 | Permission denied. The file is locked, or the disk is protected (see GUARD in the SP-DOS User's Guide)
+73 | Advanced feature unavailable
+75 | Path/File access error
+76 | Path not found
+.END
+.H2 Before it runs
+These are mistakes in the text of the program. Most say what was expected and wasn't there. Some that are less clear:
+.TABLE
+Message | What to look for
+`Expected: end of statement` | Something is left over. Often a missing colon, or a word that's misspelled
+`Block IF without END IF` | One of the IFs isn't closed. A line with something after THEN doesn't need one, and a line that ends with THEN does
+`NEXT without FOR`, `LOOP without DO` | Two blocks cross each other. Often it's an END IF that's missing inside the loop
+`Expected: =` | A line starts with a name that isn't a statement or a SUB. Often it's misspelled
+`Array not defined` | The name after ERASE, LBOUND or UBOUND, or a name with `()` given to a SUB, isn't an array
+`Subprogram not defined` | The name after CALL isn't a SUB
+`Type mismatch` | A string where a number belongs, or the other way around. Is there a `$` missing?
+`Duplicate definition` | Two things have the same name
+.END
+.PB
+.H1 The BASIC Command
+.TABLE
+Command | What it does
+`BASIC` | Starts the editor
+`BASIC -E name` | Starts the editor with that program
+`BASIC name` | Runs the program. The .BAS can be left out
+`BASIC name words` | Runs it, and `COMMAND$` is the words
+`BASIC -C name` | Only looks for mistakes
+`BASIC -N name` | Doesn't wait for a key at the end
+`BASIC -T name` | Shows the program's screen as plain SP-DOS text, without graphics. Also for the editor
+`BASIC -S picture name` | Runs it, and saves its last screen as a BMP file
+.END
+A program that only prints and asks things uses SP-DOS's own screen, like any other command. So its output can go to a file or to another command:
+.CODE
+BASIC REPORT > REPORT.TXT
+BASIC REPORT | MORE
+.END
+The program gets the whole screen as soon as it uses CLS, COLOR, LOCATE, SCREEN, WIDTH or one of the drawing statements. When it ends, `Press any key to continue` is there so that you can see the last screen. Afterwards you're back at the prompt.
+When the output goes to a file, COLOR, LOCATE and WIDTH do nothing, and CLS puts a form feed (`CHR$(12)`) in the file. A program that draws can't run that way: SCREEN stops it with error 73.
+In a batch file, `IF RESULT 1` is true if the program had a mistake or stopped with an error.
+.PB
+.H1 SP Basic and QBasic
+.H2 What isn't there
+.BL `CHAIN`, and `RUN` with a file name
+.BL `ON PLAY`, `ON COM`, `ON PEN` and `ON STRIG`, and the light pen and joystick functions
+.BL `CALL ABSOLUTE` and `CALL INTERRUPT`, so there's no mouse
+.BL `LOCK` and `UNLOCK`, and `VARPTR` of something that isn't an array
+.BL Programs of several modules, as QuickBASIC had them. A program is one .BAS file and its `$INCLUDE` files
+.BL In the editor: the Immediate window and the debugger
+.BL Setting the clock with `DATE$ =` and `TIME$ =`, which does nothing
+.BL `ENVIRON` as a statement, `TRON`, `TROFF`, `FILEATTR`, `ERDEV`, `IOCTL`, `SADD` and `VARPTR$`
+.BL `WIDTH` for files, names of devices such as `"LPT1:"` in OPEN, and the modes 3 and 4 of SCREEN
+SP Basic finds most of these when it checks a program, and stops at that line. It doesn't notice `ON COM`, which never happens, or the clock.
+.H2 What's different
+.BL SUBs are in the same text as the main program, not in windows of their own.
+.BL The editor changes words to capitals, and leaves the spaces as you typed them.
+.BL `LPRINT` prints on the screen.
+.BL Text never blinks.
+.BL `KEY ON`, `KEY OFF`, `KEY LIST`, `LPOS`, `SETMEM`, and `ACCESS`, `SHARED` and `LOCK` in OPEN are accepted so that old programs run, but they do nothing useful.
+.BL Arrays can be as large as the memory allows. A file on the disk can be, too.
+.BL A dimension's numbers can be anything that fits in a LONG.
+.BL Programs run much faster than they did. A loop that only counts, to make a program wait, is over at once. Use `SLEEP` or `TIMER` there.
+.BL `FONT` is new. QBasic doesn't have it, so a program that uses it only runs in SP-DOS. Old programs can still have a variable called FONT.
+.H2 Old programs
+Programs from QBasic have to be plain text. QuickBASIC could also save them in a form of its own, and those have to be loaded in QuickBASIC and saved as text first.
+Characters above 127, such as the ones for boxes, stay what they were on a PC with MS-DOS.
+.PB
+.H1 About SP Basic
+SP Basic is part of SP-DOS, and is written in assembly language like the rest of it. The source is in the folder SRC/SRC/PROGRAMS of the SP-DOS disk: BASIC.ASM and the files in the folder BASIC.
+Its answers are checked against two other programs for the same language, SP Basic for Windows and QB64 Phoenix Edition. The same test programs have to print the same text in each, and draw the same pictures, pixel for pixel.
+Some parts follow QB64 Phoenix Edition's library, libqb: how numbers are printed, PRINT USING, RND, the fonts, the colors, the table of modes, how the drawing statements choose their pixels, and how a PLAY string is read. This is its license:
+Copyright 2007-2022 Galleon & The QB64 Team
+Copyright 2022-2023 QB64 Phoenix Edition Team
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+QBasic and QuickBASIC are names of programs by Microsoft. SP Basic contains nothing from them.

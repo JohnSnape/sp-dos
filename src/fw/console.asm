@@ -24,6 +24,9 @@
 ; Since chapter 28 the keyboard has a file of its own, fw\keyboard.asm:
 ; con_getkey and con_peekkey are there, with SP-DOS's key buffer.
 ;
+; In a resolution chosen with MODE -G the firmware's text can't be used, and
+; these routines go to fw\pixtext.asm instead (PxOn = 1).
+;
 ; Every routine follows the firmware's calling convention: arguments in
 ; RCX, RDX, R8, R9; result in RAX; RBX, RSI, RDI, RBP and R12-R15 kept.
 ; ===========================================================================
@@ -74,7 +77,8 @@ con_cursor_on:
 ; @book-begin modes
 ; ---------------------------------------------------------------------------
 ; con_mode_info: RCX = a text mode's number, or -1 (chapter 25).
-;   -1: returns RAX = the mode in use, RDX = how many modes there are.
+;   -1: returns RAX = the mode in use, RDX = how many modes there are. RAX is
+;     -1 if it's none of them: a resolution chosen with MODE -G.
 ;   A mode: returns RAX = its columns, RDX = its rows; carry set
 ;   (ERR_BAD_NUMBER) if there's no such mode or the screen can't use it.
 ;
@@ -90,6 +94,9 @@ con_mode_info:
         cmp     rcx, -1
         jne     .one
         mov     eax, [r8 + OUTPUT_MODE.Mode]
+        cmp     byte [PxOn], 0
+        je      .ok
+        or      rax, -1
         jmp     .ok
 .one:
         cmp     rcx, rdx
@@ -121,6 +128,7 @@ con_set_mode:
         mov     rbx, rcx
         call    con_mode_info           ; can the screen use it?
         jc      .out
+        call    px_stop                 ; back from MODE -G
         mov     rax, [ConOut]
         uefi    [rax + TEXT_OUTPUT.SetMode], rax, rbx
         test    rax, rax
@@ -143,13 +151,21 @@ con_set_mode:
 
 
 ; ---------------------------------------------------------------------------
-; con_out16: print a 16-bit (UCS-2) string. RCX = its address.
+; con_out16: print a 16-bit (UCS-2) string. RCX = its address. With PxOn it
+; goes only to the screens that aren't pixels: con_puts has done the rest.
 ; ---------------------------------------------------------------------------
 con_out16:
         sub     rsp, 40
         mov     rdx, rcx
+        cmp     byte [PxOn], 0
+        jne     .others
         mov     rax, [ConOut]
         uefi    [rax + TEXT_OUTPUT.OutputString], rax, rdx
+        add     rsp, 40
+        ret
+.others:
+        mov     ecx, TEXT_OUTPUT.OutputString
+        call    px_others
         add     rsp, 40
         ret
 
@@ -166,6 +182,18 @@ con_puts:
         push    rsi
         sub     rsp, 32 + 144           ; shadow space + a 72-character buffer
         mov     rsi, rcx                ; RSI walks along the 8-bit string
+        cmp     byte [PxOn], 0          ; does SP-DOS draw the letters?
+        je      .chunk
+        xor     edx, edx
+.length:
+        cmp     byte [rcx + rdx], 0
+        je      .draw
+        inc     rdx
+        jmp     .length
+.draw:
+        call    px_write
+        cmp     qword [PxOtherN], 0     ; is there another screen?
+        je      .finished
 
 .chunk:
         lea     rdx, [rsp + 32]         ; RDX = where the next 16-bit char goes
@@ -202,6 +230,7 @@ con_puts:
         mov     word [rdx], 0           ; end the last piece and print it
         lea     rcx, [rsp + 32]
         call    con_out16
+.finished:
         add     rsp, 32 + 144
         pop     rsi
         ret
@@ -216,23 +245,32 @@ con_puts:
 con_write:
         push    rsi
         push    rdi
-        sub     rsp, 40
+        sub     rsp, 32 + 264           ; shadow space + a 256-character buffer
         mov     rsi, rcx
         mov     rdi, rdx
+.chunk:
+        xor     ecx, ecx                ; RCX = characters in the buffer
 .next:
         test    rdi, rdi
-        jz      .done
-        mov     cl, [rsi]
+        jz      .print
+        mov     al, [rsi]
         inc     rsi
         dec     rdi
-        cmp     cl, 13
+        cmp     al, 13
         je      .next
-        test    cl, cl
+        test    al, al
         jz      .next
-        call    con_putc
-        jmp     .next
-.done:
-        add     rsp, 40
+        mov     [rsp + 32 + rcx], al
+        inc     ecx
+        cmp     ecx, 256
+        jb      .next
+.print:
+        mov     byte [rsp + 32 + rcx], 0
+        lea     rcx, [rsp + 32]
+        call    con_puts
+        test    rdi, rdi
+        jnz     .chunk
+        add     rsp, 32 + 264
         pop     rdi
         pop     rsi
         ret
@@ -281,8 +319,16 @@ con_hex:
 ; ---------------------------------------------------------------------------
 con_clear:
         sub     rsp, 40
+        cmp     byte [PxOn], 0
+        jne     .pixels
         mov     rax, [ConOut]
         uefi    [rax + TEXT_OUTPUT.ClearScreen], rax
+        add     rsp, 40
+        ret
+.pixels:
+        call    px_clear
+        mov     ecx, TEXT_OUTPUT.ClearScreen
+        call    px_others
         add     rsp, 40
         ret
 
@@ -293,8 +339,17 @@ con_clear:
 con_color:
         sub     rsp, 40
         mov     rdx, rcx
+        cmp     byte [PxOn], 0
+        jne     .pixels
         mov     rax, [ConOut]
         uefi    [rax + TEXT_OUTPUT.SetAttribute], rax, rdx
+        add     rsp, 40
+        ret
+.pixels:
+        and     edx, 0x7F               ; (as the firmware has them)
+        mov     [PxColor], rdx
+        mov     ecx, TEXT_OUTPUT.SetAttribute
+        call    px_others
         add     rsp, 40
         ret
 
@@ -302,12 +357,24 @@ con_color:
 ; con_goto: move the cursor. RCX = column, RDX = row (both from 0).
 ; ---------------------------------------------------------------------------
 con_goto:
-        sub     rsp, 40
+        sub     rsp, 56
+        cmp     byte [PxOn], 0
+        jne     .pixels
         mov     r8, rdx
         mov     rdx, rcx
         mov     rax, [ConOut]
         uefi    [rax + TEXT_OUTPUT.SetCursorPosition], rax, rdx, r8
-        add     rsp, 40
+        add     rsp, 56
+        ret
+.pixels:
+        mov     [rsp + 32], rcx
+        mov     [rsp + 40], rdx
+        call    px_goto
+        mov     rdx, [rsp + 32]
+        mov     r8, [rsp + 40]
+        mov     ecx, TEXT_OUTPUT.SetCursorPosition
+        call    px_others
+        add     rsp, 56
         ret
 
 ; ---------------------------------------------------------------------------
@@ -315,10 +382,16 @@ con_goto:
 ; No firmware call needed: the firmware keeps it in its Mode table.
 ; ---------------------------------------------------------------------------
 con_where:
+        cmp     byte [PxOn], 0
+        jne     .pixels
         mov     rax, [ConOut]
         mov     rcx, [rax + TEXT_OUTPUT.Mode]
         mov     eax, [rcx + OUTPUT_MODE.CursorColumn]
         mov     edx, [rcx + OUTPUT_MODE.CursorRow]
+        ret
+.pixels:
+        mov     rax, [PxCol]
+        mov     rdx, [PxRow]
         ret
 
 ; @book-begin readline

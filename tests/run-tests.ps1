@@ -28,6 +28,8 @@
 #                       (tools\mkfat.ps1) with that volume label
 #                       (with the files of build/<folder> on it, if the line
 #                       ends in: from <folder>)
+#   windisk <name> [MB] attach a pretend Windows drive (windisk.ps1) as one of
+#                       this PC's own disks: 1,024 MB unless given
 #   usbboot [MB]        boot from a USB stick image made by tools\mkusb.ps1
 #                       from build\esp (64 MB unless given), instead of
 #                       from the build\esp folder (chapter 25)
@@ -41,7 +43,7 @@
 #   sendline <text>     type <text> and press Enter
 #   key <name>          press a special key: enter, backspace, tab, esc, up,
 #                       down, left, right, home, end, insert, delete,
-#                       pageup, pagedown
+#                       pageup, pagedown, f1 to f10
 #   wait <ms>           pause for that many milliseconds
 #   pckey <k> [<k>...]  press keys on the emulated PC keyboard, not the
 #                       serial line (the serial line can't send Alt).
@@ -54,11 +56,16 @@
 #   samefile <image> <path> <file>
 #                       (after exited) the file <path> on the disk image
 #                       labelled <image> must be byte for byte the same as
-#                       build/<file>. In a .EFI file, the date and checksum
+#                       build/<file> (or tests/expect/<file>, if that isn't
+#                       there). In a .EFI file, the date and checksum
 #                       FASM puts in the header don't count
+#   samehash <image> <path> <SHA-256>
+#                       (after exited) the same, for files too big to keep here
 #   samefolder <image> <path> <folder>
 #                       the same for a folder: the same files, with the same
 #                       bytes, in it and every folder inside it
+#   samewin <name> <N>  (after exited) the windisk's partition tables are right,
+#                       N partitions are new, and nothing outside them changed
 #
 # Each expect searches only the output after the previous match, so a test
 # reads in order, like a conversation. Transcripts are saved in tests\out.
@@ -66,6 +73,7 @@
 param([string]$Filter = '*')
 
 . "$PSScriptRoot\..\tools\common.ps1"
+. "$PSScriptRoot\windisk.ps1"
 
 $casesDir = Join-Path $PSScriptRoot 'cases'
 $outDir   = Join-Path $PSScriptRoot 'out'
@@ -87,7 +95,9 @@ $keys = @{
     'up' = "$esc[A"; 'down' = "$esc[B"; 'right' = "$esc[C"; 'left' = "$esc[D"
     'home' = "${esc}h"; 'end' = "${esc}k"; 'insert' = "$esc+"; 'delete' = "$esc-"
     'pageup' = "${esc}?"; 'pagedown' = "$esc/"
-    'f1' = "${esc}1"; 'f2' = "${esc}2"
+    'f1' = "${esc}1"; 'f2' = "${esc}2"; 'f3' = "${esc}3"; 'f4' = "${esc}4"
+    'f5' = "${esc}5"; 'f6' = "${esc}6"; 'f7' = "${esc}7"; 'f8' = "${esc}8"
+    'f9' = "${esc}9"; 'f10' = "${esc}0"
 }
 
 function Get-FreePort {
@@ -170,6 +180,13 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
             $usb = Join-Path $outDir "$name-usb.img"
             $mb = if ($Matches[1]) { [int]$Matches[1] } else { 64 }
             & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '..\tools\mkusb.ps1') -Image $usb -SizeMB $mb -NoBuild | Out-Null
+            continue
+        }
+        if ($dl -match '^\s*windisk\s+(\S+)(?:\s+(\d+))?\s*$') {
+            $img = Join-Path $outDir "$name-$($Matches[1]).img"
+            $mb = if ($Matches[2]) { [int]$Matches[2] } else { 1024 }
+            New-SpWinDisk $img $mb
+            $disks += @{ Image = $img; Usb = $false }
             continue
         }
         if ($dl -match '^\s*securefirmware\s*$') { $secure = $true; continue }
@@ -293,6 +310,7 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
             'image'    { }
             'bootfiles' { }
             'usbboot'  { }
+            'windisk'  { }
             'securefirmware' { }
             'expect'   {
                 $until = (Get-Date).AddSeconds($timeout)
@@ -344,6 +362,7 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
                 $there = Get-SpImageFiles (Join-Path $outDir "$name-$image.img")
                 $want = @{}
                 $from = Join-Path $SpBuild $built
+                if (-not (Test-Path $from)) { $from = Join-Path $PSScriptRoot "expect\$built" }
                 if ($cmd -eq 'samefile') { $want[$path] = $from }
                 else {
                     $top = (Resolve-Path $from).Path
@@ -356,6 +375,21 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
                 if ($cmd -eq 'samefolder') { $bad += @($there.Keys | Where-Object { $_ -like "$path/*" -and -not $want.ContainsKey($_) }) }
                 if (-not $want.Count) { $bad = @('(nothing to compare)') }
                 if ($bad.Count) { $result = @{ Pass = $false; Why = "line ${lineNo}: missing, extra or different: $($bad -join ', ')" } }
+            }
+            'samewin'  {
+                $image, $n = $arg -split '\s+'
+                $img = Join-Path $outDir "$name-$image.img"
+                $why = Test-SpWinDisk $img $n
+                if ($why) { $result = @{ Pass = $false; Why = "line ${lineNo}: ${image}: $why" } }
+                else { Remove-Item "$img.orig" }
+            }
+            'samehash' {
+                $image, $path, $want = $arg -split '\s+'
+                $there = Get-SpImageFiles (Join-Path $outDir "$name-$image.img")
+                $got = if ($there.ContainsKey($path)) {
+                    ([Security.Cryptography.SHA256]::Create().ComputeHash([byte[]]$there[$path]) | ForEach-Object { $_.ToString('x2') }) -join ''
+                } else { 'no such file' }
+                if ($got -ne $want) { $result = @{ Pass = $false; Why = "line ${lineNo}: ${path}: $got" } }
             }
             'pckey'    {
                 foreach ($combo in ($arg -split '\s+' | Where-Object { $_ })) {

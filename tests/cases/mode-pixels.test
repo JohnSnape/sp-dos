@@ -1,0 +1,81 @@
+# MODE -G: the screen's resolutions in pixels. In one of them SP-DOS draws its
+# own letters. STARTUP.BAT chooses one; the serial line still gets the text.
+bootfiles modeg
+disk testprogs PROGS
+image DATA
+timeout 60
+expect Resolution 2: 800 x 480 pixels, 100 x 30 letters of size 1
+expect Screen +100 x 30
+expect /SYSTEM/>
+sendline mode -g
+expect  No  Pixels\r?\n   0  1280 x 800\r?\n   1  640 x 480\r?\n   2  800 x 480 \(in use\)\r?\n
+expect /SYSTEM/>
+sendline sysinfo
+expect Screen:       100 x 30 letters, 800 x 480 pixels \(see MODE -G\)
+expect /SYSTEM/>
+
+# None of the firmware's text modes is in use.
+sendline mode
+expect Mode  Size\r?\n   0  80 x 25\r?\n
+expect /SYSTEM/>
+
+# The letters, the euro sign, scrolling, and a program's own pixels.
+sendline /progs/pixels
+expect \.{16}\r?\n\.{16}\r?\n######\.\.\.\.\.\.\.\.\.\.\r?\n\.##\.\.##\.\.\.####\.\.\r?\n
+expect The square moved along\.
+expect /SYSTEM/>
+
+# A full-screen program, and a line longer than the screen.
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
+sendline edit /data/hello
+expect New file
+slow Hello there
+key f2
+expect Saved
+key esc
+expect /SYSTEM/>
+sendline type /data/hello
+expect Hello there
+expect /SYSTEM/>
+slow echo 1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890end
+key enter
+expect 890end
+expect /SYSTEM/>
+
+# Larger resolutions get larger letters, unless a size is given.
+sendline mode -g 29
+expect Resolution 29: 2560 x 1600 pixels, 106 x 33 letters of size 3
+expect /SYSTEM/>
+sendline mode -g 29 1
+expect Resolution 29: 2560 x 1600 pixels, 320 x 100 letters of size 1
+expect /SYSTEM/>
+sendline files
+expect 10Leave
+key esc
+expect /SYSTEM/>
+sendline mode -g 2 2
+expect That would leave no room for 80 x 25 letters
+expect /SYSTEM/>
+sendline mode -g 99
+expect This screen has no resolution 99\. Type MODE -G for the list\.
+expect /SYSTEM/>
+sendline mode -g 2 big
+expect Not a valid number: big
+expect /SYSTEM/>
+
+# Back to the firmware's text.
+sendline mode 2
+expect Text mode 2: 100 x 31
+expect /SYSTEM/>
+sendline mode -g
+expect   0  1280 x 800 \(in use\)
+expect /SYSTEM/>
+sendline sysinfo
+expect Screen:       100 x 31 letters, 1280 x 800 pixels, text mode 2 of \d+ \(see MODE\)
+expect /SYSTEM/>
+sendline bye
+exited
+reject X64 Exception
+reject The square is gone

@@ -1,0 +1,41 @@
+PROCEDURE  05-REPORT: reads a file line by line, and adds up
+* ==========================================================================
+* Shows the orders 04-ORDERS kept, with a total. With a customer's name (or a
+* part of it), only that one's:
+*     05-REPORT
+*     05-REPORT smith
+* ==========================================================================
+USING &WHOSE AS STRING (30)
+
+DECLARE &N, &LAST, &COUNT, &TOTAL AS INTEGER
+DECLARE &LINE AS STRING (69), &NUMBER AS STRING (8)
+
+EXTRACT &LAST = RECORDS USED BY ORDERS.TXT
+IF &LAST GE 1 GOTO START
+WRITE "There's no ORDERS.TXT here. 04-ORDERS makes it."
+RETURN CODE = 1
+
+START:
+WRITE "Date       Customer                       Number   What"
+WRITE "---------- ------------------------------ -------- --------------------"
+
+LOOP:
+ASSIGN &N = &N + 1
+IF &N GT &LAST GOTO FINISHED
+EXTRACT &LINE = RECORD &N OF ORDERS.TXT
+IF &WHOSE NE "" AND INDEX(&LINE(12,30), &WHOSE) EQ 0 GOTO LOOP
+
+ASSIGN &COUNT = &LINE(43,6)
+ASSIGN &TOTAL = &TOTAL + &COUNT
+ASSIGN &NUMBER = &COUNT
+RUN RIGHT USING &NUMBER, 8
+WRITE &LINE(1,42) !! &NUMBER !! " " !! &LINE(50,20)
+GOTO LOOP
+
+FINISHED:
+ASSIGN &NUMBER = &TOTAL
+RUN RIGHT USING &NUMBER, 8
+WRITE "                                          --------"
+WRITE "Total                                     " !! &NUMBER
+
+* Try this: also count how many orders there are, and show the average.

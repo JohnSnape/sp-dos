@@ -7,16 +7,19 @@
 #
 #     Builds SP-DOS and makes a disk image: a GPT with one EFI system
 #     partition, FAT32, named SYSTEM, holding EFI\BOOT\BOOTX64.EFI and the
-#     SPDOS folder. Write the image to a stick with a disk-image writer
-#     (Rufus, balenaEtcher, or dd on Linux). This replaces everything on
-#     the stick.
+#     folders SPDOS, DOCS (the manuals), EXAMPLES (small programs) and SRC
+#     (SP-DOS's source, with the files that programs include). Write the image to a stick with a
+#     disk-image writer (Rufus, balenaEtcher, or dd on Linux). This replaces
+#     everything on the stick.
 #
 #   powershell -ExecutionPolicy Bypass -File tools\mkusb.ps1 -Drive E:
 #
 #     Copies SP-DOS onto a stick that's already formatted FAT32, keeping
-#     whatever else is on it. Only the EFI\BOOT and SPDOS folders are
-#     written. It refuses anything that isn't a FAT USB drive, and a stick
-#     that already starts another system (unless -Force).
+#     whatever else is on it. Only the folders EFI\BOOT, SPDOS, DOCS,
+#     EXAMPLES and SRC are written. Keep your own work out of those: files
+#     with the same names are replaced, except in EXAMPLES, where a file you
+#     have changed is kept. It refuses anything that isn't a FAT USB drive, and
+#     a stick that already starts another system (unless -Force).
 #
 # -SizeMB sets the image's size (64 MB unless you say; FAT32 needs 34 at
 # least). -Label sets its volume name (SYSTEM unless you say); SP-DOS shows
@@ -39,9 +42,17 @@ if (-not $NoBuild) { Invoke-SpBuild | Out-Null }
 $efi = Join-Path $SpEsp 'EFI\BOOT\BOOTX64.EFI'
 if (-not (Test-Path $efi)) { throw "There's no $efi yet; build SP-DOS first." }
 
+$srcDisk = Join-Path $SpBuild 'srcdisk'
+if (-not (Test-Path $srcDisk)) { throw "There's no $srcDisk yet; build SP-DOS first." }
+
 # --- An image file -----------------------------------------------------------
 if ($Image) {
-    & (Join-Path $PSScriptRoot 'mkfat.ps1') -Path $Image -Label $Label -SizeMB $SizeMB -Fat 32 -Esp -From $SpEsp
+    # The boot disk's folders and the source, side by side in one folder.
+    $stick = Join-Path $SpBuild 'stick'
+    if (Test-Path $stick) { Remove-Item $stick -Recurse -Force }
+    Copy-Item $SpEsp $stick -Recurse
+    Copy-Item $srcDisk (Join-Path $stick 'SRC') -Recurse
+    & (Join-Path $PSScriptRoot 'mkfat.ps1') -Path $Image -Label $Label -SizeMB $SizeMB -Fat 32 -Esp -From $stick
     Write-Host ''
     Write-Host "Write $Image to a USB stick with a disk-image writer (Rufus in DD mode,"
     Write-Host 'balenaEtcher, or dd on Linux). Everything on the stick is replaced.'
@@ -81,13 +92,24 @@ if ((Test-Path $theirs) -and -not $Force) {
 }
 
 # Room enough?
-$need = (Get-ChildItem $SpEsp -Recurse -File | Measure-Object Length -Sum).Sum
+$need = (Get-ChildItem $SpEsp, $srcDisk -Recurse -File | Measure-Object Length -Sum).Sum
 if ($vol.SizeRemaining -lt $need + 1MB) { throw "$($letter): has $([math]::Round($vol.SizeRemaining / 1KB)) KB free; SP-DOS needs about $([math]::Ceiling($need / 1KB)) KB." }
 
-foreach ($f in @('EFI\BOOT', 'SPDOS')) {
+foreach ($f in @('EFI\BOOT', 'SPDOS', 'DOCS')) {
     New-Item -ItemType Directory -Force "$($letter):\$f" | Out-Null
     Copy-Item (Join-Path $SpEsp "$f\*") "$($letter):\$f" -Recurse -Force
 }
+# The examples are there to be changed, so one that's different is kept.
+New-Item -ItemType Directory -Force "$($letter):\EXAMPLES" | Out-Null
+foreach ($f in Get-ChildItem (Join-Path $SpEsp 'EXAMPLES') -File -Recurse) {
+    $there = "$($letter):" + $f.FullName.Substring($SpEsp.Length)
+    New-Item -ItemType Directory -Force (Split-Path $there) | Out-Null
+    if ((Test-Path $there) -and (Get-FileHash $there).Hash -ne (Get-FileHash $f.FullName).Hash) {
+        Write-Host "Kept the $($f.Name) that was on the stick. Delete it there to get the new one."
+    } else { Copy-Item $f.FullName $there -Force }
+}
+New-Item -ItemType Directory -Force "$($letter):\SRC" | Out-Null
+Copy-Item "$srcDisk\*" "$($letter):\SRC" -Recurse -Force
 Write-Host "SP-DOS is on $($letter): ($([math]::Ceiling($need / 1KB)) KB)."
 $name = $vol.FileSystemLabel
 if (-not $name) {

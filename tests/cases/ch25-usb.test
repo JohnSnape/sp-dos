@@ -12,7 +12,7 @@ sendline sysinfo
 expect Started from: PciRoot\(0x0\)/Pci\(0x\w+,0x0\)/USB\(0x0,0x0\)/HD\(1,GPT,
 expect /SYSTEM/>
 sendline catalog -tree
-expect /SYSTEM/\r?\n\|  EFI/\r?\n\|  \|  BOOT/\r?\n\|  \|  \|  BOOTX64\.EFI\r?\n\|  SPDOS/\r?\n\|  \|  CHECKDISK\.SPX\r?\n\|  \|  COMMAND\.SPX
+expect /SYSTEM/\r?\n\|  DOCS/[\s\S]*GUIDE\.SPW\r?\n\|  \|  INSTALL\.SPW\r?\n\|  \|  SPP\.SPW\r?\n[\s\S]*\|  EFI/\r?\n\|  \|  BOOT/\r?\n\|  \|  \|  BOOTX64\.EFI\r?\n\|  EXAMPLES/[\s\S]*\|  SPDOS/[\s\S]*CHECKDISK\.SPX\r?\n\|  \|  COMMAND\.SPX
 expect /SYSTEM/>
 sendline checkdisk /system
 expect Checked /system: FAT32

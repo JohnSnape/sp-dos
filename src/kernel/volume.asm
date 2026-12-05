@@ -15,7 +15,7 @@
 ;   vol_space       a volume's size and free space  (DOS_VOLSPACE)
 ; ===========================================================================
 
-VOL_MAX         = 8                     ; the most volumes SP-DOS tracks
+VOL_MAX         = 32                    ; the most volumes SP-DOS tracks
 VOL.Name        = 0                     ; up to 39 characters and a 0
 VOL.Root        = 40                    ; its top folder, open
 VOL.Handle      = 48                    ; the firmware's handle for it
@@ -93,6 +93,9 @@ vol_scan:
         test    rax, rax
         jz      .named
         or      qword [rdi + VOL.Flags], VOL_INTERNAL
+        cmp     eax, OWN_SYSTEM
+        jne     .named
+        or      qword [rdi + VOL.Flags], VOL_SYSTEM
 .named:
         mov     rcx, rdi
         call    vol_name                ; fill in VOL.Name
@@ -244,6 +247,27 @@ vol_entry:
         ret
 
 ; ---------------------------------------------------------------------------
+; vol_guarded: RDX = a volume's flags. Carry set (ERR_GUARDED) if GUARD
+; protects it now. Changes only RAX.
+; ---------------------------------------------------------------------------
+vol_guarded:
+        test    edx, VOL_INTERNAL
+        jz      .no
+        mov     rax, [Guard]
+        test    edx, VOL_SYSTEM
+        jz      .which
+        mov     rax, [GuardSystem]
+.which:
+        test    rax, rax
+        jz      .no
+        mov     eax, ERR_GUARDED
+        stc
+        ret
+.no:
+        clc
+        ret
+
+; ---------------------------------------------------------------------------
 ; vol_space: RCX = 0, 1, 2... Returns RAX = the volume's size in bytes,
 ; RDX = its free space. Carry set on failure.
 ; ---------------------------------------------------------------------------
@@ -338,13 +362,9 @@ vol_relabel:
         stc
         jmp     .out
 .unique:
-        mov     eax, ERR_GUARDED        ; not on the PC's own disks, with
-        cmp     qword [Guard], 0        ; GUARD on (chapter 25)
-        je      .label
-        test    qword [rbx + VOL.Flags], VOL_INTERNAL
-        jz      .label
-        stc
-        jmp     .out
+        mov     rdx, [rbx + VOL.Flags]  ; not if GUARD protects it (ch. 25)
+        call    vol_guarded
+        jc      .out
 .label:
         ; Hand the firmware the new label, 16-bit.
         lea     rcx, [LabelBuf]

@@ -1,0 +1,19 @@
+PROCEDURE  tests MESSAGE and PROMPT
+DECLARE &KEY, &AGE AS INTEGER, &CODE AS STRING (4) INITIAL "ab",
+        &NAME AS STRING (30), &LONG AS STRING (200), &SECRET AS STRING (8)
+MESSAGE CENTER BRIGHT "ONE MOMENT";; CENTER "Looking for the files"
+WAIT 1
+AGAIN:
+PROMPT PFKEY = &KEY,
+   CENTER BRIGHT "CUSTOMERS";;
+   CENTER "Fill in the form, then press", BRIGHT "Enter";;
+   "Name    ", UPLOW &NAME;
+   "Code    ", UPPER &CODE, DIM "four letters";
+   "Age     ", NUMERIC &AGE;
+   "Remarks ", UPLOW &LONG;
+   "Password", BLANK UPLOW &SECRET;;
+   CENTER BRIGHT "F3", "Leave", BRIGHT "F12", "Again"
+IF &KEY EQ 12 GOTO AGAIN
+WRITE "Key " !! &KEY
+WRITE "[" !! &NAME !! "] [" !! &CODE !! "] [" !! &AGE !! "] [" !! &SECRET !! "] " !! LENGTH(&LONG)
+MESSAGE "The end";;CENTER"of it"

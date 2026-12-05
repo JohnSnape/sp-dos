@@ -1,0 +1,8 @@
+PROCEDURE
+USING &T AS STRING (20), &N AS INTEGER,
+      &C AS STRING (12), &M AS INTEGER
+WRITE "In: " !! &T !! " " !! &N !! " " !! &C !! " " !! &M
+ASSIGN &T = "after"
+ASSIGN &N = &N + 1
+ASSIGN &C = "changed"
+RETURN CODE = 9

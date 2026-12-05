@@ -1,0 +1,228 @@
+# BASIC, the SP Basic interpreter (src/programs/basic). The programs are those
+# that test SP Basic for Windows, and must print what they print there
+# (tests/expect/basic). Then mistakes, the keyboard and the screen.
+disk basic BAS
+disk basgfx PICS
+image DATA
+timeout 60
+expect /SYSTEM/>
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
+sendline prefix /DATA
+expect /DATA/>
+
+# --- The same as on Windows -----------------------------------------------------
+sendline basic /BAS/CONTROL > CONTROL.OUT
+expect /DATA/>
+sendline basic /BAS/DIMELSE > DIMELSE.OUT
+expect /DATA/>
+sendline basic /BAS/DIVZERO > DIVZERO.OUT
+expect /DATA/>
+sendline basic /BAS/ERRORS > ERRORS.OUT
+expect /DATA/>
+sendline basic /BAS/EVENTS > EVENTS.OUT
+expect /DATA/>
+sendline basic /BAS/FILES2 > FILES2.OUT
+expect /DATA/>
+sendline basic /BAS/HANDLERS > HANDLERS.OUT
+expect /DATA/>
+sendline basic /BAS/LOCALERR > LOCALERR.OUT
+expect /DATA/>
+sendline basic /BAS/NUMFMT > NUMFMT.OUT
+expect /DATA/>
+sendline basic /BAS/STATICS > STATICS.OUT
+expect /DATA/>
+sendline basic /BAS/TESTQB > TESTQB.OUT
+expect /DATA/>
+sendline basic /BAS/UNHANDLED > UNHANDLED.OUT
+expect /DATA/>
+sendline basic /BAS/NUMBERS > NUMBERS.OUT
+expect /DATA/>
+sendline basic /BAS/STRINGS > STRINGS.OUT
+expect /DATA/>
+# (Files and folders: SP-DOS only)
+sendline basic /BAS/DIRS > DIRS.OUT
+expect /DATA/>
+
+# --- The command line and mistakes -----------------------------------------------
+sendline basic -?
+expect Usage: BASIC
+expect /DATA/>
+sendline basic -x
+expect Unknown option: -x
+expect /DATA/>
+sendline basic nosuch
+expect File not found: nosuch
+expect /DATA/>
+sendline basic -c /BAS/MISTAKE
+expect MISTAKE\.BAS, line 3: 
+expect /DATA/>
+sendline basic -c /BAS/CONTROL
+expect No mistakes
+expect /DATA/>
+
+# --- The keyboard ------------------------------------------------------------------
+sendline basic /BAS/ASK one two
+expect Your name\? 
+sendline John
+expect Two numbers: 
+sendline 6
+expect Redo from start
+expect Two numbers: 
+sendline 6,7
+expect John 42
+expect A line: 
+sendline a, b
+expect \[a, b\]
+expect Press a key
+slow k
+expect It was k 1
+key left
+expect An arrow: 2  75
+expect Words: one two
+expect From SHELL
+expect [+]=[+]
+key f1
+expect F1 was pressed
+expect Now forever
+sendhex 03
+expect Break in line 18 of ASK\.BAS
+expect /DATA/>
+
+# INPUT ; stays on the line, and SYSTEM doesn't wait for a key
+sendline basic -t /BAS/STAY
+expect Num
+sendline 5
+expect /same 5
+expect Text: 
+sendline abc
+expect /also abc
+expect Two\? 
+sendline 5
+expect Redo from start
+expect Two\? 
+sendline 3,4
+expect /ok 7
+slow x
+expect /DATA/>
+
+# --- The screen ----------------------------------------------------------------------
+sendline basic -t /BAS/SCREENS
+expect Yellow on blue
+expect Row 5
+slow x
+expect The last line
+expect Press any key to continue
+slow x
+expect /DATA/>
+# --- Pictures ------------------------------------------------------------------------
+# Their last screens, pixel for pixel as QB64 and SP Basic for Windows draw them.
+sendline basic -s BLOADSPR.BMP /PICS/BLOADSPR
+expect /DATA/>
+sendline basic -s GETPUT.BMP /PICS/GETPUT
+expect /DATA/>
+sendline basic -s GFX12.BMP /PICS/GFX12
+expect /DATA/>
+sendline basic -s GFX13.BMP /PICS/GFX13
+expect /DATA/>
+sendline basic -s PAGES7.BMP /PICS/PAGES7
+expect /DATA/>
+sendline basic -s TEXT80.BMP /PICS/TEXT80
+expect /DATA/>
+sendline basic -s LINES.BMP /PICS/LINES
+expect /DATA/>
+sendline basic -s CIRCLES.BMP /PICS/CIRCLES
+expect /DATA/>
+sendline basic -s DRAWS.BMP /PICS/DRAWS
+expect /DATA/>
+sendline basic -s CGA.BMP /PICS/CGA
+expect /DATA/>
+sendline basic -s MONO.BMP /PICS/MONO
+expect /DATA/>
+# --- The editor ------------------------------------------------------------------------
+sendline basic -t -e
+expect Untitled[\s\S]*F5 Run
+send print "one":for i=1 to 3
+key enter
+expect PRINT[\s\S]*FOR[\s\S]*TO
+send x = x +
+key enter
+key f7
+expect Expected: expression
+slow x
+sendhex 19
+sendhex 1a
+key up
+sendhex 19
+send x=x+i:next:print "sum";x
+key enter
+key f5
+expect sum 6[\s\S]*Press any key
+slow x
+expect 00003:001
+send print 1/0
+key f5
+expect Press any key
+slow x
+expect Division by zero[\s\S]*Press any key[\s\S]*00003:001
+slow x
+sendhex 19
+key f2
+expect Save As
+send ED1
+key enter
+expect ED1\.BAS
+sendhex 0e
+expect Untitled
+sendhex 0f
+expect Open[\s\S]*ED1
+send ED1.BAS
+key enter
+expect sum
+sendhex 06
+send SUM
+key enter
+expect 2:019
+key esc
+wait 1500
+key right
+expect Undo
+key esc
+wait 1500
+key f6
+wait 300
+sendhex 11
+expect /DATA/>
+sendline type ED1.BAS
+expect PRINT "one":FOR i=1 TO 3\r?\nx=x\+i:NEXT:PRINT "sum";x\r?\n
+expect /DATA/>
+sendline bye
+exited
+
+samefile DATA CONTROL.OUT basic/CONTROL.OUT
+samefile DATA DIMELSE.OUT basic/DIMELSE.OUT
+samefile DATA DIVZERO.OUT basic/DIVZERO.OUT
+samefile DATA ERRORS.OUT basic/ERRORS.OUT
+samefile DATA EVENTS.OUT basic/EVENTS.OUT
+samefile DATA FILES2.OUT basic/FILES2.OUT
+samefile DATA HANDLERS.OUT basic/HANDLERS.OUT
+samefile DATA LOCALERR.OUT basic/LOCALERR.OUT
+samefile DATA NUMFMT.OUT basic/NUMFMT.OUT
+samefile DATA STATICS.OUT basic/STATICS.OUT
+samefile DATA TESTQB.OUT basic/TESTQB.OUT
+samefile DATA UNHANDLED.OUT basic/UNHANDLED.OUT
+samefile DATA NUMBERS.OUT basic/NUMBERS.OUT
+samefile DATA STRINGS.OUT basic/STRINGS.OUT
+samefile DATA DIRS.OUT basic/DIRS.OUT
+samehash DATA BLOADSPR.BMP 3bb28c7ab7c54e68e27c13540f1010d080b135c5fec7a9864a14faf2721c32d6
+samehash DATA GETPUT.BMP 91ad41b898807e33753363b24c0cca4f61e29781357e7829fdbc8d1f4087d33e
+samehash DATA GFX12.BMP cfcf999a4b62051e9b4eb8848c3b2225654e54ac6ea4c442cd22ca0af3f1c6a7
+samehash DATA GFX13.BMP ed76060933daeae342eb62633112c6b086c661c7103225cd2121d9ca5b6863a0
+samehash DATA PAGES7.BMP 9f16cfe6e71f0502e56ce46402baf1d167b0f2966d0a7835f2850fbff7da8ab4
+samehash DATA TEXT80.BMP 6c6172c02bd34d0f14270d74496a10a91a38e7ccef70e1c1eb1ae5f1539d848e
+samehash DATA LINES.BMP d5432ee74d8831663b5905a2438b84245fcce5a07b4cee81efe324924e655b9b
+samehash DATA CIRCLES.BMP e7824f3efac7ab2cc92dbab068717cc7e6e0d99ae1d1ce1d1e3e67e4e7e7ea38
+samehash DATA DRAWS.BMP b2af4cbc3d646ccc3a0613780a0ca115b05e4b6642b84a0eeeb6606b1acd48a5
+samehash DATA CGA.BMP c337b3c21ebe73819e3a5e1be4a2e4a2f5f6098cf9d60b6687daf12bac483329
+samehash DATA MONO.BMP e58b5d6db3c3228e7108db7df35dcc69cce68a8ac6b65781d7381d80c745d327

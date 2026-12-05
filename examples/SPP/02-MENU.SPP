@@ -1,0 +1,34 @@
+PROCEDURE  02-MENU: a menu that runs programs
+* ==========================================================================
+* Every time round, PROMPT shows the menu and puts the number of the function
+* key in &KEY. Each line after it looks whether that was its key.
+* ==========================================================================
+
+DECLARE &KEY AS INTEGER
+DECLARE &DATE, &TIME AS STRING (10)
+
+MENU:
+EXTRACT &DATE = DATE, &TIME = TIME
+PROMPT PFKEY = &KEY,
+   CENTER BRIGHT "MY MENU";
+   CENTER &DATE !! "  " !! &TIME(1,5);;
+   CENTER BRIGHT "F1", "Look at files       ";
+   CENTER BRIGHT "F2", "Write in BASIC      ";
+   CENTER BRIGHT "F3", "About this computer ";
+   CENTER BRIGHT "F4", "Read the User's Guide";;
+   CENTER BRIGHT "F10", "Leave"
+
+IF &KEY EQ 1  RUN FILES
+IF &KEY EQ 2  RUN BASIC
+IF &KEY EQ 3  GOTO ABOUT
+IF &KEY EQ 4  RUN SPWRITE USING "-V", "*/DOCS/GUIDE"
+IF &KEY EQ 10 RETURN
+GOTO MENU
+
+ABOUT:
+RUN SYSINFO
+COMMAND "PAUSE"
+GOTO MENU
+
+* Try this: put a program of your own under F5. Then type MENU-like lines in
+* */STARTUP.BAT to have the menu on the screen as soon as SP-DOS starts.

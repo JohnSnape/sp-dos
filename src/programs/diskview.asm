@@ -162,6 +162,7 @@ find_device:
 list_devices:
         push    rbx
         sub     rsp, 32
+        dos     DOS_CONNECT
         dos     DOS_PUTS, addr t_heading
         xor     ebx, ebx
 .next:

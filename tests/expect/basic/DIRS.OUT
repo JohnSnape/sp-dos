@@ -1,0 +1,16 @@
+file 1 
+F1.TXT              F2.TXT              F3.TXT              F4.TXT
+G5.DAT              INNER/              
+--
+F1.TXT              F2.TXT              F3.TXT              F4.TXT
+--
+F1.TXT              F2.TXT              F3.TXT              F4.TXT
+G5.DAT              INNER/              
+--
+F1.TXT              F2.TXT              F3.TXT              F4.TXT
+G5.DAT              INNER/              
+--
+G5.DAT              
+Error 53 
+Error 53 
+Error 53 

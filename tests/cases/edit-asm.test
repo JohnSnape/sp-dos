@@ -1,0 +1,133 @@
+# EDIT's F5 and F6 on a program's source (after the book): assemble it, go to
+# the line with the mistake, run it; and every program in EXAMPLES.
+usbboot
+timeout 60
+expect /SYSTEM/>
+sendline prefix EXAMPLES
+expect /SYSTEM/EXAMPLES/>
+sendline edit 01-HELLO.ASM
+expect F5 Assemble  F6 Run
+key f6
+expect Hello from my first program!\r?\n[\s\S]*It ended with exit code 0\. Press a key to go back
+send x
+expect Assembled: \d passes, \d+ bytes\.
+# A mistake on line 2: the cursor goes there.
+key down
+slow nonsense
+key f5
+expect Line 2, Col 1 +error: illegal instruction\.
+key f6
+expect error: illegal instruction\.
+key esc
+expect /SYSTEM/EXAMPLES/>
+# A mistake inside a file it includes.
+sendline echo include 'bad.inc' > t.asm
+expect /SYSTEM/EXAMPLES/>
+sendline echo nosuch1 2 3 > bad.inc
+expect /SYSTEM/EXAMPLES/>
+sendline edit t.asm
+expect F5 Assemble
+key f5
+expect error: illegal instruction\. in bad\.inc \[1\]
+key esc
+expect /SYSTEM/EXAMPLES/>
+sendline edit readme.txt
+expect Esc Leave
+key f5
+expect F5 and F6 are for \.ASM files
+key esc
+expect /SYSTEM/EXAMPLES/>
+sendline cat *.tmp
+expect /SYSTEM/EXAMPLES/>
+reject EDIT-ERR
+
+# The others.
+sendline fasm 02-input.asm
+expect passes, .*bytes
+expect /SYSTEM/EXAMPLES/>
+sendline 02-input
+expect What's your name\?
+sendline Ada
+expect Hello, Ada!\r?\n
+sendline
+expect Goodbye!
+expect /SYSTEM/EXAMPLES/>
+sendline fasm 03-numbers.asm
+expect passes, .*bytes
+expect /SYSTEM/EXAMPLES/>
+sendline 03-numbers
+expect first number
+sendline abc
+expect That isn't a number
+sendline 1000
+expect second number
+sendline 7
+expect Added:      1,007\r?\nMultiplied: 7,000\r?\nDivided:    142\r?\nLeft over:  6\r?\n
+expect /SYSTEM/EXAMPLES/>
+sendline 03-numbers
+expect first number
+sendline 5
+expect second number
+sendline 0
+expect Nothing can be divided by 0
+expect /SYSTEM/EXAMPLES/>
+sendline fasm 04-colors.asm
+expect passes, .*bytes
+expect /SYSTEM/EXAMPLES/>
+sendline 04-colors
+expect Color 15[\s\S]*Press a key\.
+send x
+expect /SYSTEM/EXAMPLES/>
+sendline fasm 05-keys.asm
+expect passes, .*bytes
+expect /SYSTEM/EXAMPLES/>
+sendline 05-keys
+expect Esc ends it
+key left
+key up
+key right
+key down
+key esc
+expect /SYSTEM/EXAMPLES/>
+sendline fasm 06-files.asm
+expect passes, .*bytes
+expect /SYSTEM/EXAMPLES/>
+sendline 06-files
+expect Beans, May to August\r?\nLeeks[\s\S]*3 lines in GARDEN\.TXT
+expect /SYSTEM/EXAMPLES/>
+sendline lock garden.txt
+expect /SYSTEM/EXAMPLES/>
+sendline 06-files
+expect Access denied
+expect /SYSTEM/EXAMPLES/>
+sendline fasm 07-cpu.asm
+expect passes, .*bytes
+expect /SYSTEM/EXAMPLES/>
+sendline 07-cpu
+expect Maker: \w+\r?\nName:  \S[\s\S]*yes  SSE2
+expect /SYSTEM/EXAMPLES/>
+sendline fasm 08-primes.asm
+expect passes, .*bytes
+expect /SYSTEM/EXAMPLES/>
+sendline 08-primes 30
+expect 2 3 5 7 11 13 17 19 23 29 \r?\n10 primes up to 30\r?\n
+expect /SYSTEM/EXAMPLES/>
+sendline 08-primes 5000000 -c
+expect 348,513 primes up to 5,000,000
+expect /SYSTEM/EXAMPLES/>
+sendline fasm 09-guess.asm
+expect passes, .*bytes
+expect /SYSTEM/EXAMPLES/>
+sendline 09-guess
+expect from 1 to 100
+sendline 0
+expect Too low
+sendline 101
+expect Too high
+sendline
+expect It was \d+
+send n
+expect /SYSTEM/EXAMPLES/>
+sendline bye
+exited
+reject X64 Exception

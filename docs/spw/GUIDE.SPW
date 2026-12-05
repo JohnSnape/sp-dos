@@ -1,0 +1,849 @@
+.H1 SP-DOS User's Guide
+For SP-DOS version 0.30. Copyright © 2026 John Snape. This file comes with SP-DOS, and you may copy it along with SP-DOS. It may not be printed for sale or sold without permission.
+SP-DOS is a small operating system for 64-bit PCs. It starts from a USB stick, shows a prompt, and does what you type. It has an editor, a manuscript editor, an assembler, a BASIC, batch files, and commands for files and disks. It has no windows, no mouse, and no network.
+To read this guide in SP-DOS, type `SPWRITE -V */DOCS/GUIDE`. Page Down goes on, Ctrl-F finds a word, and Esc leaves.
+.PB
+.H1 Starting SP-DOS
+.H2 What you need
+.BL A 64-bit PC with UEFI firmware. Nearly every PC made since about 2012 has it.
+.BL A USB stick with SP-DOS on it. *Getting Started with SP-DOS*, a PDF at https://github.com/JohnSnape/sp-dos, tells how to make one, step by step.
+.BL A keyboard that works in the PC's own setup screens. SP-DOS reads it the same way.
+Secure Boot has to be off, because SP-DOS isn't signed by Microsoft. The setting is in the PC's firmware setup, usually on a page called Security or Boot. Turn it back on when you go back to Windows, if you use Windows on the same PC. If Windows encrypts its disk with BitLocker, have the recovery key at hand before you change the setting, because Windows may ask for it.
+.H2 The boot menu
+Plug in the stick, switch the PC on, and press the key for its boot menu right away, several times. The key depends on who made the PC: F12 is common, and F8, F9, F11 and Esc are used too. Choose the USB stick from the list.
+If the stick isn't there, look in the firmware setup for a setting called CSM or Legacy, and set the PC to UEFI. If choosing the stick does nothing, or shows a security message, Secure Boot is still on.
+.H2 The first screen
+SP-DOS shows its version and what it found: the processor, the memory, who made the firmware, the size of the screen in characters, the volumes, and the date and time. Below that is the prompt:
+.CODE
+/SYSTEM/>
+.END
+It shows where you are: the top folder of the volume called SYSTEM. Type `HELP` and press Enter for a list of the commands, and `HELP COPY` for one of them.
+.H2 If the letters are tiny, or huge
+The firmware chose a text mode that doesn't suit the screen. `MODE` lists the ones it has, and `MODE` with a number changes to that one:
+.CODE
+MODE
+MODE 2
+.END
+If none of them suits you, choose a resolution in pixels. `MODE -G` lists the ones the screen has, and `MODE -G` with a number changes to that one. SP-DOS then draws the letters itself, in a size that suits it. Another number is the size you want, and 1 is the smallest:
+.CODE
+MODE -G
+MODE -G 22
+MODE -G 22 1
+.END
+`MODE 0` goes back to the firmware's letters. If the screen stays black after a change, type that without seeing it, or restart the PC.
+You can choose the typeface too. Four come with SP-DOS, in EXAMPLES/FONTS, and this one has smooth letters for large screens:
+.CODE
+MODE -F */EXAMPLES/FONTS/LARGE.PSF
+.END
+On a screen of 1920 x 1080, those letters are as big as the ones `MODE -G` gave you. Only their edges are different: curves and slopes are smooth, where the usual ones have steps. TERMINAL.PSF, in the same folder, is a change you'll see at once.
+LARGE gets bigger in a resolution with fewer pixels, such as 1280 x 800 if your screen has it. `MODE -G` keeps the typeface when it changes the resolution.
+To have it every time, put the command in a file called STARTUP.BAT at the top of the stick. SP-DOS runs that file when it starts.
+.CODE
+EDIT */STARTUP.BAT
+.END
+Type `MODE 2` in it (or the number that suited you), press F2 to save, and Esc to leave.
+.H2 SP-DOS and the firmware
+Windows brings its own drivers for everything in the PC. SP-DOS has none. It asks the PC's firmware, called UEFI, to read keys, show text, and read and write disks, the way MS-DOS asked the BIOS. That has good sides:
+.BL It runs on nearly every PC made since about 2012, with nothing to set up.
+.BL It's small, and it starts in seconds.
+.BL USB sticks and hard drives work without anything extra.
+.BL On its stick, it leaves Windows and the hard drive alone.
+And it has its limits:
+.BL SP-DOS can only use what the firmware can. Sound chips, printers and Wi-Fi usually aren't part of that.
+.BL One program runs at a time, and it uses one of the processor's cores.
+.BL The text modes and resolutions are the ones the firmware has, and how fast the screen is depends on who made the PC.
+.BL Many PCs only wake up the disk they start from. `ONLINE` wakes up the others.
+.BL Secure Boot has to be off.
+.H2 Stopping
+`BYE` switches the computer off, and `RESTART` starts it again. If you want to take out a USB stick without switching off, type `FLUSH` first, so that everything is on the stick.
+.PB
+.H1 Files, Folders and Volumes
+.H2 Volumes have names
+There are no drive letters. Every disk that SP-DOS can read has a name, the one Windows shows for it, and a full pathname starts with that name:
+.CODE
+/SYSTEM/LETTERS/BANK.TXT
+.END
+SYSTEM is the volume, LETTERS is a folder on it, and BANK.TXT is a file in the folder. Upper and lower case don't matter. `ONLINE` lists the volumes, with the room left on each. A disk that has no name is called UNNAMED.1, and you can give it one:
+.CODE
+RENAME /UNNAMED.1 /DATADISK
+.END
+SP-DOS reads FAT disks: USB sticks, memory cards, and the small volume a PC starts from. It can't read the NTFS disks Windows keeps your documents on.
+.H2 Where you are
+The folder on the prompt is the *working prefix*. A name that doesn't start with `/` is looked up from there. `PREFIX` moves it:
+.TABLE
+You type | What it does
+`PREFIX LETTERS` | Goes into the folder LETTERS
+`PREFIX ..` | Goes up to the folder above
+`PREFIX /DATADISK` | Goes to another volume
+`PREFIX */` | Goes to the volume SP-DOS started from
+`PREFIX /` | Goes to the top, where the volumes are
+.END
+If you know MS-DOS, `CD` does the same.
+.H2 Short names for long paths
+You can give nine folders a number. After this, `1/` stands for the folder, in any command:
+.CODE
+PREFIX 1/ /DATADISK/LETTERS/2026
+COPY BANK.TXT 1/
+TYPE 1/BANK.TXT
+.END
+`PREFIX 1/ /` forgets it. `ONLINE` shows the ones that are set.
+.H2 Looking around
+`CAT` lists the names in a folder. `CATALOG` gives each one's type, size and dates. `CATALOG -TREE` draws a folder with everything inside it. All three take a folder's name, or work on the folder you're in. `TYPE` shows a text file, and `MORE` shows it one screen at a time.
+.CODE
+CATALOG */SPDOS
+MORE */SPDOS/FASM-LICENSE.TXT
+.END
+.H2 Making, copying and deleting
+.CODE
+CREATE LETTERS
+COPY BANK.TXT LETTERS
+COPY *.TXT /DATADISK/BACKUP
+MOVE *.TXT LETTERS
+RENAME BANK.TXT BANK-OLD.TXT
+DELETE BANK-OLD.TXT
+.END
+`*` stands for any characters, so `*.TXT` is every name that ends in .TXT. `?` stands for exactly one. DELETE asks before it deletes more than one file, and there's no way to get a deleted file back. COPY replaces a file that's already there without asking. MOVE, RENAME and CREATE never replace anything.
+A name with a space in it goes in quotes: `TYPE "My Letter.txt"`.
+`LOCK` protects a file from being changed or deleted, and `UNLOCK` undoes it. CATALOG shows a `*` before a locked file's name.
+.H2 Two folders side by side
+`FILES` shows two folders next to each other, and copies, moves, deletes and opens what you point at with the arrow keys. F1 shows its keys, and Esc leaves. It has its own manual:
+.CODE
+SPWRITE -V */DOCS/FILES
+.END
+.H2 The PC's own disks are protected
+SP-DOS can see the volume a PC starts Windows from, and it won't write to it, or to any disk inside the PC, unless you type `GUARD OFF`. That lasts until SP-DOS restarts. Leave it on unless you know exactly why you need it off.
+If you use INSTALL to put SP-DOS on the hard drive, it gets a partition of its own there. That one is protected by itself, with `GUARD SYSTEM ON` and `GUARD SYSTEM OFF`, and your files go on the partitions INSTALL makes for them.
+.PB
+.H1 Writing
+.H2 EDIT
+`EDIT` is the plain text editor, for batch files, notes and program source:
+.CODE
+EDIT NOTES.TXT
+.END
+The arrows, Home, End, Page Up and Page Down move. F2 saves and Esc leaves. F1 shows the keys.
+When the file is a program's source, with a name that ends in .ASM, F5 saves it and assembles it, and F6 runs it too. If there's a mistake in it, EDIT goes to the line and says what's wrong.
+.H2 SPWRITE
+`SPWRITE` is for longer writing: letters, manuals and books. Its lines wrap at the edge of the screen, and short commands say what's a heading, a list or a table. It shows the result formatted, and exports it for Adobe InDesign or as plain text. It has its own manual:
+.CODE
+SPWRITE -V */DOCS/SPWRITE
+.END
+.H2 BASIC
+`BASIC` is a programming language that's easy to begin with. It's the one QBasic had on MS-DOS, with graphics and sound, and an editor of its own. F5 in it runs the program. The folder EXAMPLES/BASIC has eleven programs, and this one is a game:
+.CODE
+BASIC */EXAMPLES/BASIC/10-SNAKE
+.END
+Its manual starts from the beginning, for people who've never written a program:
+.CODE
+SPWRITE -V */DOCS/BASIC
+.END
+.H2 Procedures
+A procedure is a text file that runs programs, and can ask questions, show menus and forms, and look at how each step went. Its name ends in .SPP, and typing the name runs it, like a batch file. The folder EXAMPLES/SPP has five, and this one is a menu:
+.CODE
+*/EXAMPLES/SPP/02-MENU
+.END
+The language is called SP Procedure, and it has its own manual:
+.CODE
+SPWRITE -V */DOCS/SPP
+.END
+.H2 Drawing letters
+`FONTEDIT` is for drawing your own letters, dot by dot. They can be letters for SP-DOS's screen, or the pictures of a game in BASIC. This opens the ones of a game, and F1 shows the keys:
+.CODE
+FONTEDIT */EXAMPLES/FONTS/GAME.PSF
+BASIC */EXAMPLES/BASIC/11-MAZE
+.END
+Its manual starts with your first letter:
+.CODE
+SPWRITE -V */DOCS/FONTEDIT
+.END
+.H2 Accented letters
+Type the letter, then hold Alt and press the accent: e, then Alt and `'`, gives é. Or hold Alt and type a character's number with a 0 in front: Alt+0233 is é too. The tables at the end of this guide have them all. Both ways need firmware that tells SP-DOS when Alt is down. Not every PC's does.
+.H2 Programs
+The folder EXAMPLES has nine small programs in assembly language, from one that prints a line to a game. Open the first one and press F6:
+.CODE
+PREFIX */EXAMPLES
+EDIT 01-HELLO.ASM
+.END
+Each one explains itself, and ends with something to try. `README.TXT` there lists them. All the calls a program can make are listed in `*/SRC/include/dos.inc`. The SP-DOS Programmer's Reference, a printed book, explains them.
+.PB
+.H1 Putting Commands Together
+.H2 Into a file, and out of one
+`>` sends what a command shows to a file, and `>>` adds it to the end of one:
+.CODE
+CATALOG > LIST.TXT
+CATALOG /DATADISK >> LIST.TXT
+.END
+`<` takes a command's input from a file instead of the keyboard.
+.H2 From one command to the next
+`|` gives the first command's output to the second as its input:
+.CODE
+CATALOG | FIND TXT
+CATALOG -TREE / | MORE
+TYPE NAMES.TXT | SORT | MORE
+.END
+While it works, `|` keeps the text in a temporary file. If you're in a folder that can't be written to, set TEMP to one that can: `SET TEMP=/DATADISK`.
+.H2 Variables
+A variable is a name that stands for some text. `SET` makes one, and `%` on both sides uses it:
+.CODE
+SET BACKUP=/DATADISK/BACKUP
+COPY *.TXT %BACKUP%
+.END
+`SET` alone lists them. They're gone when the computer is switched off, so put the ones you always want in STARTUP.BAT.
+.PB
+.H1 Batch Files
+A batch file is a text file of commands. Its name ends in .BAT, and typing the name runs them, one line after another. This one, SAVE.BAT, copies the text files in a folder to the stick called DATADISK:
+.CODE
+@REM SAVE folder: copy its text files to DATADISK
+IF "%1"=="" GOTO HELP
+IF NOT EXIST /DATADISK/%1 CREATE /DATADISK/%1
+COPY %1/*.TXT /DATADISK/%1
+FLUSH
+ECHO Saved %1.
+EXIT
+:HELP
+ECHO SAVE needs a folder's name.
+.END
+`SAVE LETTERS` runs it, and `%1` is then LETTERS, the first word after the name. `IF` does something only when it's true. `GOTO` goes on from another line, the one with the same name after a colon. `EXIT` ends the batch file.
+Programs end with a number, and `IF RESULT` checks it. FIND ends with 1 when it finds nothing:
+.CODE
+FIND -I %1 ADDRESSES.TXT
+IF RESULT 1 ECHO %1 isn't in the address book.
+.END
+Esc stops a batch file between two lines.
+.PB
+.H1 Looking After Disks
+`DISKVIEW` lists every disk and partition, each with a number. With a number, or a volume's name, it shows what's in its blocks, and it never changes anything.
+`CHECKDISK` compares a volume's list of used space with its folders, and reports anything that doesn't agree. Run it when a stick was taken out too early, or when a file looks wrong. `CHECKDISK -ALL` checks every volume.
+.CODE
+CHECKDISK /DATADISK
+CHECKDISK -ALL
+.END
+On a big disk, CHECKDISK and FORMAT take a while. After a second you see a map of little boxes, each one a part of the disk. White is still to be done, green is done and all right, and red is where something was wrong. Esc stops CHECKDISK.
+`FORMAT` makes a disk empty, with a new name. Everything on it is lost. It asks you to type the disk's present name first, so that a wrong number can't do any harm.
+.CODE
+DISKVIEW
+FORMAT 2 BACKUP
+.END
+The numbers can change after a FORMAT, or when a stick is plugged in. Run DISKVIEW again before the next one.
+.H2 SP-DOS on the hard drive
+You don't need to put SP-DOS on the hard drive: it runs from its stick, and the hard drive stays as it is. If you want a computer that starts SP-DOS by itself, or lets you choose between Windows and SP-DOS, there's a program called INSTALL. It has a manual of its own. Read that first, and make a backup:
+.CODE
+SPWRITE -V */DOCS/INSTALL
+.END
+.PB
+.H1 Command Reference
+This chapter lists everything you can type at the SP-DOS prompt: the commands built into COMMAND, the batch-file commands, and the programs on the boot disk. The same information is always at hand in SP-DOS itself: `HELP` lists the commands, and a name followed by `-?` explains that command or program (all but HELLO and COMMAND).
+In the first line of each entry, words in capitals are typed as they are (upper or lower case doesn't matter). Words in small letters stand for something of yours, square brackets mark parts you can leave out, and `|` means "one or the other".
+.H2 The command line
+.TABLE
+You type | What it does
+`name words` | Runs a command, a program or a batch file. Words are separated by spaces
+`"two words"` | Quotes make one word out of several: `TYPE "My Letter.txt"`
+`-X` | An option. Options start with `-`, because `/` starts a pathname
+`%NAME%` | Is replaced by the variable's value. `%%` gives a single `%`
+`command > file` | The output goes into the file, which is made new
+`command >> file` | The output is added to the end of the file
+`command < file` | The input comes from the file
+`one `\|` two` | The first command's output becomes the second's input. There can be several
+`-name` | Runs the file as a program or a batch file, even if a built-in command has the same name
+.END
+A line can hold 250 characters and 32 words. Error messages appear on the screen even when the output goes to a file.
+**What a name runs.** COMMAND looks for a built-in command first. If there isn't one, it looks for `NAME.SPX`, then `NAME.BAT` and then `NAME.SPP` in the working prefix, and then in each folder that PATH lists. A name with a `/` in it is a pathname, and only that place is tried.
+.H3 Keys at the prompt
+.TABLE
+Key | What it does
+Left, Right, Home, End | Move along the line
+Backspace, Delete | Delete the character before the cursor, or at it
+Esc | Clear the line
+Up, Down | Bring back earlier lines (the last 16)
+Alt and 4 digits | A character by its number (see "Typing them" in the last chapter)
+Alt and an accent key | Put an accent on the last letter (see "Typing them" in the last chapter)
+Ctrl-Z | On an empty line, while a program is reading what you type: no more input
+.END
+.H3 Pathnames
+.TABLE
+Pathname | What it means
+`/SYSTEM/DATA/TABLE.TXT` | A full pathname: a volume, then folders, then a name
+`TABLE.TXT` or `DATA/TABLE.TXT` | A partial pathname, looked up from the working prefix
+`..` and `.` | The folder above, and this folder
+`/` | The top, where the volumes are
+`*/` | The volume SP-DOS started from
+`0/` | The folder of the program that's running
+`1/` to `9/` | Folders you choose with PREFIX
+`./1/` | A folder that is really named 1
+.END
+In the last name of a path, some commands allow *wildcards*: `*` matches any run of characters, dots included, and `?` matches exactly one. `*` alone means every file. COPY, DELETE, LOCK and UNLOCK take up to 4,096 files at once. If more match, they say so and do nothing, and so does MOVE.
+.H2 Built-in commands
+.H3 BYE
+Switches the computer off. Also called `SHUTDOWN`.
+.H3 CAT [path]
+Lists the names in a folder, in columns. Folders end in `/`. Without a path, it lists the working prefix. `CAT /` lists the volumes. Also called `DIR -W`.
+.CODE
+CAT */SPDOS
+.END
+.H3 CATALOG [-TREE] [path]
+Lists a folder in full: each name with its type, its size, and the dates it was changed and made. A `*` before a name means the file is locked. A name longer than 23 characters is cut short and ends in `...`; `CAT` and `CATALOG -TREE` show it in full. At the end come the number of files and folders, the bytes they hold, and the space left on the volume. Also called `DIR`.
+`-TREE` draws the folder and everything inside it instead, one name per line, with each level indented. `CATALOG -TREE /` draws every volume.
+.CODE
+CATALOG /DATADISK/LETTERS
+CATALOG -TREE /SYSTEM | MORE
+.END
+.H3 COPY from to
+Copies a file. With `*` or `?` in the first name, it copies every file that matches, and the second name must then be a folder. If the second name is a folder, the copies keep their names. A file that's already there is replaced.
+.CODE
+COPY LETTER.TXT LETTER.BAK
+COPY *.TXT /DATADISK/BACKUP
+.END
+.H3 CREATE folder
+Makes a folder. Also called `MD` and `MKDIR`.
+.CODE
+CREATE LETTERS
+.END
+.H3 DATE [date]
+Shows today's date. With a date, written year-month-day, it sets it.
+.CODE
+DATE 2026-11-27
+.END
+.H3 DELETE name
+Deletes a file, every file matching `*` and `?`, or an empty folder. It asks first if more than one file matches. A locked file isn't deleted, and neither is the top of a volume. Also called `DEL`, `ERASE`, `RD` and `RMDIR`.
+.CODE
+DELETE *.BAK
+.END
+.H3 DIR [-W] [path]
+Another name for CATALOG. `DIR -W` is another name for CAT.
+.H3 ECHO [text]
+Prints the text, exactly as typed. `ECHO ON` and `ECHO OFF` are different: see "Batch files".
+.CODE
+ECHO Hello there!
+.END
+.H3 EXEC file [parameters]
+Runs a batch file. Typing the batch file's name does the same, but EXEC takes a file with any name.
+.CODE
+EXEC BACKUP.BAT /DATA
+.END
+.H3 EXIT [number]
+In a batch file, stops it, and the number becomes the RESULT (see "Batch files"). At the prompt, it leaves COMMAND. If a program started this COMMAND, you go back to that program; otherwise SP-DOS starts COMMAND again.
+.H3 FLUSH
+Makes sure everything waiting in memory has been written to the disks. Do this before you take out a USB stick.
+.H3 FRE
+Shows the computer's memory and SP-DOS's own memory. Also called `MEM`.
+.H3 HELP [command]
+Lists the commands. With a command's name, explains that one. Also called `?`.
+.CODE
+HELP DATE
+.END
+.H3 HOME
+Clears the screen. Also called `CLS`.
+.H3 LOCK name
+Locks a file, or every file matching `*` and `?`. A locked file can't be changed, renamed or deleted until it's unlocked.
+.CODE
+LOCK *.TXT
+.END
+.H3 ONLINE
+Looks for volumes, then lists every volume with its free space, and every prefix that's set. Many PCs only wake up the disk they start from, and ONLINE wakes up the others. If a volume on the hard drive or on another stick isn't there, type `ONLINE`.
+.H3 PATH [folders]
+Shows or sets the folders COMMAND looks in for programs, separated by `;`. `PATH ;` clears it. When SP-DOS starts, it's `*/SPDOS`.
+.CODE
+PATH */SPDOS;/DATADISK/TOOLS
+.END
+.H3 PREFIX [path] and PREFIX n/ path
+One word after PREFIX moves the working prefix; two words store a numbered prefix. Also called `CD` and `CHDIR`.
+.TABLE
+You type | What it does
+`PREFIX` | Shows the working prefix
+`PREFIX /SYSTEM/DATA`, `PREFIX DATA`, `PREFIX ..` | Moves the working prefix
+`PREFIX /` | Moves to the top
+`PREFIX 2/`, `PREFIX */` | Moves to a stored prefix, or to the boot volume
+`PREFIX 1/ /SYSTEM/DATA` | Stores a folder as prefix 1
+`PREFIX 1/ /` | Clears prefix 1
+.END
+.H3 PROMPT [text]
+Changes the prompt. PROMPT alone goes back to the usual one, `$P>`. These codes have a meaning in the text:
+.TABLE
+Code | Shows | Code | Shows
+`$P` | The working prefix | `$G` | `>`
+`$D` | The date | `$L` | `<`
+`$T` | The time | `$B` | \|
+`$V` | The version | `$Q` | `=`
+`$_` | A new line | `$$` | `$`
+.END
+.CODE
+PROMPT $T $P$G
+.END
+.H3 RENAME old new
+Renames a file or folder. The new name stays in the same folder. To rename a volume, put a `/` before both names; the new name can be up to 11 letters, digits, spaces, `-` and `_`. Also called `REN`.
+.CODE
+RENAME DRAFT.TXT FINAL.TXT
+RENAME /UNNAMED.1 /DATADISK
+.END
+.H3 RESTART
+Restarts the computer. Also called `REBOOT`.
+.H3 SET [name[=value]]
+SET alone lists every variable. `SET name` shows one, `SET name=value` sets one, and `SET name=` removes it. SP-DOS uses four variables itself:
+.TABLE
+Variable | What it's for
+`PATH` | The folders to look in for programs
+`PROMPT` | The prompt's text
+`TEMP` | The folder for the temporary files \| makes (the working prefix, if it isn't set)
+`INCLUDE` | The folders where FASM looks for include files. If it isn't set, they're the ones in `*/SRC`
+.END
+.CODE
+SET GREETING=Hello
+ECHO %GREETING% there
+.END
+.H3 TIME [time]
+Shows the time. With a time, sets it. Seconds are optional.
+.CODE
+TIME 14:30
+.END
+.H3 TYPE file
+Shows a text file.
+.CODE
+TYPE */STARTUP.BAT
+.END
+.H3 UNLOCK name
+Unlocks a file, or every file matching `*` and `?`.
+.H3 VERIFY name
+Checks that a file or folder exists. It says nothing if it does, and `File not found` if it doesn't.
+.H3 VERSION
+Shows which version of SP-DOS this is. Also called `VER`.
+.H2 Batch files
+A batch file is a text file of commands, one on each line, with a name ending in `.BAT`. SP-DOS runs `*/STARTUP.BAT` by itself when it starts, if there is one. Esc stops a batch file between two lines. Up to eight can run inside each other, and each can be up to 1 MB long.
+.TABLE
+In a batch file | What it means
+`%1` to `%9` | The parameters: the words typed after the batch file's name
+`%0` | The batch file's own name
+`:name` | A label, for GOTO
+`@command` | Doesn't show this line, even when ECHO is on
+.END
+Running another batch file by typing its name ends the first one. Use CALL to come back.
+.H3 CALL name [parameters]
+Runs another batch file, then goes on with the next line of this one.
+.H3 ECHO ON | OFF
+`ECHO ON` shows each line before it runs. `ECHO OFF` doesn't, and that's how SP-DOS starts.
+.H3 GOTO label
+Goes on from the line `:label`, which can be anywhere in the file. If there's no such line, the batch file stops.
+.H3 IF [NOT] condition command
+Runs the command only if the condition is true, or, with NOT, only if it's false.
+.TABLE
+Condition | True when
+`EXIST name` | The file or folder exists
+`RESULT number` | The last program's exit code was exactly that number
+`text1==text2` | The two texts are the same, with upper and lower case counting as different
+.END
+.CODE
+IF "%1"=="" GOTO HELP
+IF NOT EXIST /DATA/BACKUP CREATE /DATA/BACKUP
+IF RESULT 1 ECHO Nothing was found.
+.END
+Neither text can have a space in it, even in quotes.
+.H3 PAUSE
+Waits for a key. Esc stops the batch file.
+.H3 REM [text]
+A remark, for whoever reads the batch file. It does nothing.
+.H3 SHIFT
+Moves the parameters down: `%2` becomes `%1`, and so on. A batch file can work through more than nine of them this way.
+.H3 An example
+This batch file shows every file you name, one after another:
+.CODE
+@REM SHOW.BAT: SHOW file file file ...
+IF "%1"=="" GOTO HELP
+:NEXT
+ECHO --- %1 ---
+TYPE %1
+SHIFT
+IF NOT "%1"=="" GOTO NEXT
+EXIT
+:HELP
+ECHO SHOW file file file ...
+.END
+.H2 Programs
+These are `.SPX` files in the boot volume's SPDOS folder. The *exit code* is the number that `IF RESULT` checks. For the programs that don't say otherwise, it's 0 when all went well and 2 when something was wrong.
+.H3 BASIC [-option] [program [words]]
+SP Basic, a language like QBasic. Its own manual is `*/DOCS/BASIC.SPW`. A name without an ending gets .BAS.
+.TABLE
+What you type | What it does
+`BASIC` | Starts its editor
+`BASIC -E program` | Opens that program in the editor
+`BASIC program words` | Runs it. The words are its `COMMAND$`
+`BASIC -C program` | Only looks for mistakes
+`BASIC -N program` | Doesn't wait for a key at the end
+`BASIC -T program` | Shows its screen as plain text
+`BASIC -S picture program` | Saves its last screen as a BMP file
+.END
+*Exit codes:* 0 all went well, 1 the program wasn't found, had a mistake in it or stopped with an error, 2 the command line wasn't right.
+.H3 CHECKDISK [-Q] [/VOLUME] and CHECKDISK [-Q] -ALL
+Checks a FAT volume, or the one you're in if you don't name one. With `-ALL`, it checks every volume, one after the other. It compares the FAT with the folders, and the copies of the FAT with each other. It only reports, and never changes anything. It can check volumes of up to 2 TB, if their blocks have 512 bytes.
+If it takes more than a second, a map shows how far it is, and Esc stops it. `-Q` leaves out the map.
+*Exit codes:* 0 no problems, 1 problems found, 2 it couldn't check.
+.H3 COMMAND [-C command]
+`COMMAND -C` and a command runs that one command, or a batch file, and ends with its exit code. Programs use it to run a command. `COMMAND` alone starts a second COMMAND inside the first one, and `EXIT` goes back.
+.H3 DISKVIEW [d [block [count]]] and DISKVIEW d -P
+Alone, it lists every disk and partition, and wakes up the disks the PC didn't start from. With a device, it shows up to 16 blocks in hexadecimal and as text, starting at block 0 if you don't give one. With `-P`, it explains the partition table. The device d is a number from the list, or a volume's name such as `/DATA`. DISKVIEW only reads.
+.CODE
+DISKVIEW 1 0 2
+DISKVIEW /DATA -P
+.END
+.H3 EDIT file
+A full-screen text editor. If the file doesn't exist, it's made when you save.
+.TABLE
+Key | What it does
+Arrows, Home, End | Move the cursor
+Page Up, Page Down | Move a screenful up or down
+Backspace, Delete | Delete before the cursor, or at it
+Enter, Tab | A new line; spaces to the next tab stop
+Ctrl-S or F2 | Save the file
+F5 | In an .ASM file: save it and assemble it. If there's a mistake, go to it
+F6 | The same, and then run the program
+F1 | Show the keys
+Esc | Leave. It asks first if there are changes
+.END
+.H3 FASM source [output] [options]
+The flat assembler, by Tomasz Grysztar. It has its own license, in the file FASM-LICENSE.TXT beside it. If you don't name the output, it gets the source's name with another extension. The SP-DOS Programmer's Reference, a printed book, is about the language it assembles.
+.TABLE
+Option | What it does
+`-m number` | How many KB of memory to use (32 MB if you don't say)
+`-p number` | The most passes to make (100 if you don't say)
+`-d NAME=value` | Defines a symbol, as if the source did
+`-s file` | Writes information about the symbols to a file
+.END
+FASM looks for include files in `*/SRC` on the stick. `SET INCLUDE=folder` makes it look somewhere else. Several folders are separated by `;`.
+.CODE
+FASM GREET.ASM
+FASM */SRC/src/programs/hello.asm /DATA/HELLO.SPX
+.END
+*Exit codes:* 0 assembled, 1 the command line wasn't right, 2 a mistake in the source, 255 anything else that stopped it, such as a missing file.
+.H3 FILES [folder [folder]]
+Shows two folders side by side, to look at, copy, move, rename, delete and run what's in them. Without a folder, it starts with the working prefix and the list of volumes. Its own manual is `*/DOCS/FILES.SPW`.
+.CODE
+FILES */EXAMPLES /DATADISK
+.END
+When it ends, the working prefix is the folder you were in.
+.H3 FIND [-V] [-C] [-N] [-I] text [file ...]
+Shows the lines of the files, or of standard input, that contain the text. Put the text in quotes if it has spaces in it.
+.TABLE
+Option | What it does
+`-V` | Shows the lines that don't contain it
+`-C` | Only counts the lines
+`-N` | Shows line numbers
+`-I` | Upper and lower case don't matter
+.END
+.CODE
+FIND -N "my letter" NOTES.TXT
+CATALOG | FIND DIR
+.END
+*Exit codes:* 0 a line was found, 1 none was, 2 something was wrong.
+.H3 FONTEDIT [file]
+Draws letters, and saves them in a file for `MODE -F` or for FONT in BASIC. Without a file, or with a name that isn't there yet, it starts new ones. Its own manual is `*/DOCS/FONTEDIT.SPW`.
+.CODE
+FONTEDIT MINE.PSF
+.END
+*Exit codes:* 0 done, 2 it couldn't start.
+.H3 FORMAT d [name] [-F 12|16|32] [-Q]
+Makes a fresh, empty FAT volume on a device. Everything on it is lost, so FORMAT asks you to type the volume's name first (or the word FORMAT, if it has none). The device d is a number from DISKVIEW, or a volume's name such as `/DATA`. The new volume's name is up to 11 letters, digits, spaces, `-` and `_`. Without `-F`, FORMAT chooses the type of FAT by the size. The biggest volume it can make is 2 TB. If it takes more than a second, a map shows how far it is, and `-Q` leaves that out.
+It won't touch the volume SP-DOS started from, a read-only device, the volume you're in, or a whole disk with partitions. For one of the PC's own disks, GUARD has to be off. The device numbers can change after a FORMAT, so run DISKVIEW again before the next one.
+.CODE
+FORMAT 2 BACKUP
+.END
+*Exit codes:* 0 formatted, 1 you stopped it, 2 something was wrong.
+.H3 GUARD [ON | OFF] and GUARD SYSTEM ON | OFF
+Alone, it says whether the PC's own disks are protected from being written to, and names the volumes on them. `GUARD OFF` allows writing until SP-DOS restarts. `GUARD ON` protects them again. USB disks, removable disks and the data partitions made by INSTALL are never protected, and neither is a stick SP-DOS started from.
+`GUARD SYSTEM OFF` and `GUARD SYSTEM ON` do the same for the partition INSTALL made for SP-DOS itself. `GUARD OFF` doesn't change that one.
+.H3 HELLO [words]
+A sample program. It shows its command line, its own pathname and prefix `0/`. A number as its first word becomes its exit code.
+.H3 HEXDUMP [file]
+Shows a file, or standard input, as hexadecimal and text, 16 bytes to a line.
+.CODE
+HEXDUMP */SPDOS/HELLO.SPX | MORE
+.END
+.H3 INSTALL and INSTALL -UNDO file
+Puts SP-DOS on the computer's hard drive, in a partition of its own, with other partitions for your files if you want them. It explains, shows the drives, and asks twice before it changes anything. `-UNDO` puts back the partition table INSTALL saved in a file. Read its manual before you use it: `SPWRITE -V */DOCS/INSTALL`.
+*Exit codes:* 0 done, 1 you stopped it, 2 something was wrong.
+.H3 LINED file
+A line editor, which works one line at a time. In its commands, n can be a number, `.` for the current line, or `$` for the last.
+.TABLE
+Command | What it does
+`L [from [to]]` | Lists lines
+`n` | Edits line n
+`I [n]` | Inserts lines before line n. Ctrl-Z on an empty line stops
+`A` | Adds lines at the end, and stops the same way
+`D [from [to]]` | Deletes lines
+`S text` | Goes to the next line that contains the text
+`W [file]` | Writes the file, or writes the lines to another file
+`E` | Writes the file and leaves
+`Q` | Leaves without writing. It asks first if there are changes
+`?` | Shows this list
+.END
+.H3 MODE [n], MODE -G [n [size]] and MODE -F [file [size]]
+Alone, it lists the screen's text modes. With a number, it switches to that mode until SP-DOS restarts. To use a mode every time, put the command in STARTUP.BAT.
+`MODE -G` lists the screen's resolutions, in pixels. With a number, it switches to that one, and SP-DOS draws the letters itself instead of the firmware. A letter of size 1 is 8 pixels wide and 16 high, one of size 2 is twice as wide and high, and so on. Without a size, MODE takes one that suits the resolution. There has to be room for 80 x 25 letters. `MODE n` goes back to one of the firmware's text modes.
+.CODE
+MODE -G 22 2
+.END
+A new resolution clears the screen. A screen should look its best in its own resolution, which is usually the highest one it can show.
+`MODE -F` and a file's name uses the typeface in that file, in the resolution there is now. The size works as with `-G`. `MODE -F` alone goes back to SP-DOS's own typeface. A typeface stays until SP-DOS restarts, also after another `MODE -G`. The firmware's text (`MODE n`) doesn't use it.
+.TABLE
+In EXAMPLES/FONTS | What it is
+PLAIN.PSF | SP-DOS's own letters, 8 x 16 pixels, to change into your own
+LARGE.PSF | The same at 16 x 32 pixels, with smooth edges. As big as the usual ones are at size 2
+BOLD.PSF | LARGE with thicker lines
+TERMINAL.PSF | 16 x 32, with dark lines through it, like an old screen
+GAME.PSF | Letters and pictures for games in BASIC. FONTEDIT shows them
+MYFONT.ASM | Makes a typeface with letters you draw. How to use it is in its first lines
+.END
+`FONTEDIT` changes a typeface, or makes a new one.
+Typefaces from elsewhere work if they're PSF files, the kind Linux uses for its text screens. Letters can have from 4 to 32 pixels across, and from 6 to 64 from top to bottom. (Linux often packs the files, with `.gz` after the name. Unpack them on the other computer first.) Typefaces made for MS-DOS work too, if they have 8 pixels across and nothing but the letters in the file.
+To use a font from Windows, make a file of it on a PC with Windows, with the script `mkfont.ps1` from the folder `tools` of SP-DOS's source:
+.CODE
+powershell -ExecutionPolicy Bypass -File tools\mkfont.ps1 -Font Consolas -Out CONSOLAS.PSF
+.END
+Choose a font whose letters are all equally wide, and copy the file to SP-DOS's stick. Most fonts belong to someone, so look at the license before you give the file to others.
+*Exit codes:* 0 done, 2 it couldn't.
+.H3 MORE [file]
+Shows a text file, or standard input, one screenful at a time. At `-- More --`, press Space for the next screenful, Enter for one more line, or Q or Esc to stop.
+.CODE
+TYPE NOTES.TXT | MORE
+.END
+.H3 MOVE from to
+Moves files to another folder or volume. The first name can have wildcards, and then the second must be a folder. Within a volume, MOVE can also move a whole folder, but not into itself or a folder inside it. It never replaces a file that's already there.
+.CODE
+MOVE *.TXT /DATADISK/LETTERS
+.END
+*Exit codes:* 0 everything moved, 1 no file matched the wildcards, 2 something was wrong.
+.H3 SORT [-R] [file]
+Sorts the lines of a file, or of standard input, into alphabetical order. `-R` reverses the order. Upper and lower case count as the same letter.
+.CODE
+SORT < NAMES.TXT > SORTED.TXT
+.END
+.H3 SPP [-C] [-T] name [values]
+Runs a procedure, a file ending in .SPP. Typing the procedure's name does the same. Its own manual is `*/DOCS/SPP.SPW`.
+.TABLE
+What you type | What it does
+`SPP name values` | Runs it. The values are for the variables in its USING
+`SPP -C name` | Only looks for mistakes
+`SPP -T name values` | Shows each statement's line before it's carried out
+.END
+*Exit codes:* the procedure's own (`RETURN CODE = n`), or 2 if there was a mistake in it, or if Esc stopped it.
+.H3 SPWRITE [-option] file [output]
+The manuscript editor, for letters, manuals and books. Its own manual is `*/DOCS/SPWRITE.SPW`. A name without an ending gets .SPW.
+.TABLE
+You type | What it does
+`SPWRITE file` | Opens the manuscript to change it. If it doesn't exist, it's made when you save
+`SPWRITE -V file` | Shows it formatted
+`SPWRITE -C file` | Lists the problems in it
+`SPWRITE -E file [output]` | Exports it for Adobe InDesign (.ICML)
+`SPWRITE -S file [output]` | Exports the words alone, as plain text (.TXT)
+`SPWRITE -T file` | Sends it formatted to standard output
+.END
+.CODE
+SPWRITE -V */DOCS/GUIDE
+.END
+*Exit codes of -C, -E and -S:* 0 no problems, 1 some, 2 something was wrong.
+.H3 SYSINFO
+Shows what SP-DOS knows about this computer: its firmware, Secure Boot, processor, memory and screen, and the device SP-DOS started from.
+.H2 MS-DOS names
+If you know MS-DOS, this table gives SP-DOS's own name for a command. The names marked "yes" work as they are.
+.TABLE
+MS-DOS | SP-DOS | Can you type the MS-DOS name?
+`CD`, `CHDIR` | `PREFIX` | Yes
+`CHKDSK` | `CHECKDISK` | No
+`CLS` | `HOME` | Yes
+`COPY` | `COPY` | Yes
+`DATE`, `TIME` | `DATE`, `TIME` | Yes
+`DEL`, `ERASE` | `DELETE` | Yes
+`DIR` | `CATALOG` | Yes
+`DIR /W` | `CAT` | As `DIR -W`
+`EDLIN` | `LINED` | No
+`IF ERRORLEVEL n` | `IF RESULT n` | No. RESULT means exactly n; ERRORLEVEL meant n or more
+`MD`, `MKDIR` | `CREATE` | Yes
+`MEM` | `FRE` | Yes
+`RD`, `RMDIR` | `DELETE` | Yes
+`REN` | `RENAME` | Yes
+`TREE` | `CATALOG -TREE` | No
+`VER` | `VERSION` | Yes
+`AUTOEXEC.BAT` | `STARTUP.BAT` |
+`A:`, `C:` | `PREFIX /VOLUME` | No. Volumes have names, not letters
+.END
+.PB
+.H1 Messages
+Commands say what went wrong in words, followed by the name it's about: `File not found: REPORT.TXT`.
+.H2 What the messages mean, and what to do
+**Access denied.** The call isn't allowed. Usually the file is locked and something tried to write to it: `UNLOCK` it first. `DELETE` says it for the top of an empty volume, which can't be deleted; to make a volume fresh, use `FORMAT`. `MOVE` says it for a folder that would go into itself or a folder inside it. FORMAT and other programs that write blocks get this for the disk SP-DOS started from, and nothing can be done about that one, on purpose.
+**Already exists.** Something with the new name is there. `CREATE` and `RENAME` never replace anything, and neither does `MOVE`. Delete the old one, or choose another name. (`COPY` does replace an existing file, without asking.)
+**Can't move to another volume.** A program asked the kernel to rename a file onto a different volume. The MOVE program handles this itself by copying, so you'd see this message only from a program of your own. (`RENAME` keeps a file in its folder. If its new name has a folder in it, it says `Not a valid name`.)
+**End of file.** There's nothing more to read. Programs check for this themselves, so it's rarely shown.
+**File is locked.** The file is read-only, and can't be deleted, renamed or moved. `CATALOG` shows a `*` before its name. `UNLOCK` it first.
+**File is not open.** A program used a handle that isn't open. This is a mistake in the program.
+**File not found.** No file has that name. Check the working prefix on the prompt, since a partial name is looked up from there, and try `CAT` to see what's in the folder. You also get this if a folder in the middle of the pathname doesn't exist.
+**Folder is not empty.** `DELETE` only deletes a folder with nothing in it.
+**Is a folder.** A file was needed and the name is a folder's. The top, `/`, counts as a folder too.
+**No such disk.** No device has that number. `DISKVIEW` lists them.
+**No such volume.** No volume has that name. `ONLINE` looks for volumes again and lists them.
+**Not a folder.** A folder was needed, and the name is a file's. This comes up when you copy or move several files: the place they go to has to be a folder that exists.
+**Not a memory block.** A program gave back memory that wasn't its own, or gave it back twice. This is a mistake in the program.
+**Not a valid date or time.** Dates are written like 2026-11-27 and times like 14:30. It also means a date that isn't on the calendar, such as 2026-02-30.
+**Not a valid name.** A name has a character no name can have (`\ : * ? " < > |`), the whole pathname is longer than 255 characters, or a new volume name isn't 1 to 11 letters, digits, spaces, `-` or `_`. `RENAME` also says it when the new name has a folder in it: use `MOVE` for that.
+**Not a valid number.** A number is missing, isn't a number, or is out of range, such as a block past the end of a disk.
+**Not an SP-DOS program.** The file has an .SPX name, or was run with `-` in front, but its header isn't right. A damaged or half-written file gives this too.
+**Not enough memory.** SP-DOS's memory is used up, the file is too big to hold in memory, or the environment is full. `FRE` shows how much is left.
+**Path not found.** The volume at the start of the pathname isn't there, or the folder a command was pointed at doesn't exist.
+**Prefix is not set.** The pathname starts with a numbered prefix, such as `3/`, that has nothing in it. `ONLINE` shows the ones that are set. For a folder that really is named 3, write `./3/`.
+**Protected (one of this PC's own disks; see GUARD).** SP-DOS won't write to the disks inside the PC unless you tell it to. `GUARD OFF` allows it until SP-DOS restarts. Think first: these disks may hold Windows or whatever else the PC runs. If SP-DOS is on the hard drive, you get this for its own partition too, and it's `GUARD SYSTEM OFF` that allows it.
+**That prefix can't be changed.** `*/` is always the volume SP-DOS started from and `0/` is always the running program's folder. Only SP-DOS sets them.
+**The firmware reported an error.** The PC's firmware tried and failed, and SP-DOS has no closer message for it. With a disk, this usually means the disk was taken out, or it's failing.
+**The volume can't be written to.** The disk is read-only, or has its write-protect switch on.
+**Too many files open.** Sixteen handles are in use, the three standard ones included.
+**Too many programs running.** Eight programs, or eight batch files, are already running inside each other. A batch file that uses `CALL` on itself gets here quickly.
+**Unknown SP-DOS function.** A program made a call with a number this version of SP-DOS doesn't have. Perhaps the program needs a newer version.
+**Volume is full.** There's no room left. A file that was being written may be there in part; delete it.
+.H2 COMMAND's own messages
+.TABLE
+Message | When
+`Unknown command: NAME. Type HELP for a list of commands.` | NAME isn't a command, and there's no NAME.SPX, NAME.BAT or NAME.SPP in the working prefix or in the folders PATH lists
+`No command called NAME` | `HELP NAME`, when there's no such built-in command. For a program, type its name and `-?`
+`DELETE needs a name. Type DELETE -? for help.` | A command that works on a file was given no name (and the same for the other commands)
+`COPY needs two names. Type COPY -? for help.` | COPY or RENAME was given only one
+`Unknown option: -X` | `CATALOG`, or one of the programs, has no option -X. Most built-in commands take the word as a name instead
+`Can't copy a file onto itself: NAME` | Both names lead to the same file
+`Nothing deleted.` | You answered N when DELETE asked
+`More than 4,096 files match. Nothing was done.`, or from MOVE `Too many files match. Nothing was moved.` | Use a pattern that matches fewer files, and do the rest with another
+`NAME is not set` | `SET NAME`, when there's no such variable
+`No variables are set.` | `SET`, when the environment is empty
+`No PATH is set.` | `PATH`, when it has been cleared
+`That works only in a batch file.` | `GOTO` or `SHIFT` was typed at the prompt
+`GOTO needs a label: GOTO NAME, and a line :NAME.` | In a batch file, `GOTO` with nothing after it
+`Label not found: NAME` | The batch file has no line `:NAME`. The batch file stops
+`IF needs EXIST name, RESULT number or text==text, then a command. Type IF -? for help.` | The line isn't a complete `IF`. Often a parameter was empty; put both sides in quotes: `IF "%1"=="" ...`
+`Batch file stopped.` | You pressed Esc while a batch file was running
+`A pipe needs a folder it can write to. Set TEMP to one, for example: SET TEMP=/DATA` | \| keeps its text in a temporary file, and it couldn't be made. The line before this one says why
+.END
+.H2 FORMAT's refusals
+FORMAT checks a device before it asks you to confirm, and stops with one of these. Nothing has been changed when you see them.
+.TABLE
+Message | What to do
+`That's where SP-DOS started from: FORMAT will never touch it.` | Choose another device, or start SP-DOS from another stick
+`That disk has partitions: FORMAT one of them instead.` | Use a partition's number from DISKVIEW's list
+`You're in that volume: change the working prefix first (PREFIX */).` | Do what it says
+`That device can't be written to.` | It's read-only
+`Protected (one of this PC's own disks; see GUARD)` | Make sure it's the right disk, then type `GUARD OFF`
+`There's no disk in that drive.` | Put one in
+`FORMAT works on devices with 512-byte blocks only.` | Use another device. DISKVIEW shows each one's block size
+`The device is too small for that type of FAT.` | Leave out `-F`, and FORMAT chooses a type that fits
+`The device is too big for that type of FAT.` | The same
+`A volume's name: 1 to 11 letters, digits, spaces, - or _.` | Choose another name
+`-F needs 12, 16 or 32.` | Give one of the three
+`Nothing was changed.` | What you typed wasn't the volume's name, so FORMAT stopped
+.END
+.H2 When SP-DOS can't start
+.TABLE
+Message | What it means
+`SP-DOS could not get its memory from the firmware.` | The firmware had no free piece of memory of 1 MB or more to give. SP-DOS ends and the firmware takes over again
+`File not found: */SPDOS/COMMAND.SPX` and then `SP-DOS can't start without it. Press a key.` | The file COMMAND.SPX isn't on the boot disk, in its SPDOS folder. The first part can be any message in "What the messages mean"
+.END
+If nothing at all appears, or the firmware refuses to start SP-DOS because of Secure Boot, see "The boot menu" in the first chapter.
+.PB
+.H1 Characters
+In SP-DOS a character is one byte, a number from 0 to 255. Numbers 0 to 127 are *ASCII*, the same on almost every computer. The rest are *Windows-1252*, the set that Windows uses for English and the languages of Western Europe.
+In the tables, Dec is the number in decimal and Hex is the same number in hexadecimal. Inside SP-DOS, `HEXDUMP` shows any file as hexadecimal numbers with the characters beside them, and `DISKVIEW` does the same for a disk's blocks.
+.H2 ASCII
+.TABLE
+Dec | Hex | Char | Dec | Hex | Char | Dec | Hex | Char | Dec | Hex | Char
+32 | 20 | space | 56 | 38 | `8` | 80 | 50 | `P` | 104 | 68 | `h`
+33 | 21 | `!` | 57 | 39 | `9` | 81 | 51 | `Q` | 105 | 69 | `i`
+34 | 22 | `"` | 58 | 3A | `:` | 82 | 52 | `R` | 106 | 6A | `j`
+35 | 23 | `#` | 59 | 3B | `;` | 83 | 53 | `S` | 107 | 6B | `k`
+36 | 24 | `$` | 60 | 3C | `<` | 84 | 54 | `T` | 108 | 6C | `l`
+37 | 25 | `%` | 61 | 3D | `=` | 85 | 55 | `U` | 109 | 6D | `m`
+38 | 26 | `&` | 62 | 3E | `>` | 86 | 56 | `V` | 110 | 6E | `n`
+39 | 27 | `'` | 63 | 3F | `?` | 87 | 57 | `W` | 111 | 6F | `o`
+40 | 28 | `(` | 64 | 40 | `@` | 88 | 58 | `X` | 112 | 70 | `p`
+41 | 29 | `)` | 65 | 41 | `A` | 89 | 59 | `Y` | 113 | 71 | `q`
+42 | 2A | `*` | 66 | 42 | `B` | 90 | 5A | `Z` | 114 | 72 | `r`
+43 | 2B | `+` | 67 | 43 | `C` | 91 | 5B | `[` | 115 | 73 | `s`
+44 | 2C | `,` | 68 | 44 | `D` | 92 | 5C | `\` | 116 | 74 | `t`
+45 | 2D | `-` | 69 | 45 | `E` | 93 | 5D | `]` | 117 | 75 | `u`
+46 | 2E | `.` | 70 | 46 | `F` | 94 | 5E | `^` | 118 | 76 | `v`
+47 | 2F | `/` | 71 | 47 | `G` | 95 | 5F | `_` | 119 | 77 | `w`
+48 | 30 | `0` | 72 | 48 | `H` | 96 | 60 | \` | 120 | 78 | `x`
+49 | 31 | `1` | 73 | 49 | `I` | 97 | 61 | `a` | 121 | 79 | `y`
+50 | 32 | `2` | 74 | 4A | `J` | 98 | 62 | `b` | 122 | 7A | `z`
+51 | 33 | `3` | 75 | 4B | `K` | 99 | 63 | `c` | 123 | 7B | `{`
+52 | 34 | `4` | 76 | 4C | `L` | 100 | 64 | `d` | 124 | 7C | \|
+53 | 35 | `5` | 77 | 4D | `M` | 101 | 65 | `e` | 125 | 7D | `}`
+54 | 36 | `6` | 78 | 4E | `N` | 102 | 66 | `f` | 126 | 7E | `~`
+55 | 37 | `7` | 79 | 4F | `O` | 103 | 67 | `g` |  |  |
+.END
+.H2 Accented letters and symbols
+Numbers 160 to 255 have the same numbers in Unicode. They're the upper part of a set called *Latin-1*. To turn one into the firmware's 16-bit form, add a zero byte.
+.TABLE
+Dec | Hex | Char | Dec | Hex | Char | Dec | Hex | Char | Dec | Hex | Char
+160 | A0 | fixed space | 184 | B8 | ¸ | 208 | D0 | Ð | 232 | E8 | è
+161 | A1 | ¡ | 185 | B9 | ¹ | 209 | D1 | Ñ | 233 | E9 | é
+162 | A2 | ¢ | 186 | BA | º | 210 | D2 | Ò | 234 | EA | ê
+163 | A3 | £ | 187 | BB | » | 211 | D3 | Ó | 235 | EB | ë
+164 | A4 | ¤ | 188 | BC | ¼ | 212 | D4 | Ô | 236 | EC | ì
+165 | A5 | ¥ | 189 | BD | ½ | 213 | D5 | Õ | 237 | ED | í
+166 | A6 | ¦ | 190 | BE | ¾ | 214 | D6 | Ö | 238 | EE | î
+167 | A7 | § | 191 | BF | ¿ | 215 | D7 | × | 239 | EF | ï
+168 | A8 | ¨ | 192 | C0 | À | 216 | D8 | Ø | 240 | F0 | ð
+169 | A9 | © | 193 | C1 | Á | 217 | D9 | Ù | 241 | F1 | ñ
+170 | AA | ª | 194 | C2 | Â | 218 | DA | Ú | 242 | F2 | ò
+171 | AB | « | 195 | C3 | Ã | 219 | DB | Û | 243 | F3 | ó
+172 | AC | ¬ | 196 | C4 | Ä | 220 | DC | Ü | 244 | F4 | ô
+173 | AD | soft hyphen | 197 | C5 | Å | 221 | DD | Ý | 245 | F5 | õ
+174 | AE | ® | 198 | C6 | Æ | 222 | DE | Þ | 246 | F6 | ö
+175 | AF | ¯ | 199 | C7 | Ç | 223 | DF | ß | 247 | F7 | ÷
+176 | B0 | ° | 200 | C8 | È | 224 | E0 | à | 248 | F8 | ø
+177 | B1 | ± | 201 | C9 | É | 225 | E1 | á | 249 | F9 | ù
+178 | B2 | ² | 202 | CA | Ê | 226 | E2 | â | 250 | FA | ú
+179 | B3 | ³ | 203 | CB | Ë | 227 | E3 | ã | 251 | FB | û
+180 | B4 | ´ | 204 | CC | Ì | 228 | E4 | ä | 252 | FC | ü
+181 | B5 | µ | 205 | CD | Í | 229 | E5 | å | 253 | FD | ý
+182 | B6 | ¶ | 206 | CE | Î | 230 | E6 | æ | 254 | FE | þ
+183 | B7 | · | 207 | CF | Ï | 231 | E7 | ç | 255 | FF | ÿ
+.END
+Here too a small letter is its capital plus 32, from 192 to 254. The exceptions are 215 and 247, which are the signs × and ÷, and 223 (ß) and 255 (ÿ), whose capitals aren't in this part of the set.
+.H2 Windows' extras
+Numbers 128 to 159 are where Windows-1252 differs from Unicode. SP-DOS keeps these characters in your files, but the firmware's font doesn't have them, so the screen shows the look-alike in the last column. In a resolution chosen with `MODE -G`, the screen shows the real character. The numbers 129, 141, 143, 144 and 157 aren't used, and show as `?`.
+.TABLE
+Dec | Hex | Char | Name | Unicode (hex) | On screen
+128 | 80 | € | Euro | 20AC | `E`
+130 | 82 | ‚ | Low single quote | 201A | `,`
+131 | 83 | ƒ | Florin | 0192 | `f`
+132 | 84 | „ | Low double quote | 201E | `"`
+133 | 85 | … | Ellipsis | 2026 | `.`
+134 | 86 | † | Dagger | 2020 | `+`
+135 | 87 | ‡ | Double dagger | 2021 | `+`
+136 | 88 | ˆ | Circumflex | 02C6 | `^`
+137 | 89 | ‰ | Per thousand | 2030 | `%`
+138 | 8A | Š | S with caron | 0160 | `S`
+139 | 8B | ‹ | Left angle quote | 2039 | `<`
+140 | 8C | Œ | OE | 0152 | `O`
+142 | 8E | Ž | Z with caron | 017D | `Z`
+145 | 91 | ‘ | Left single quote | 2018 | `'`
+146 | 92 | ’ | Right single quote, apostrophe | 2019 | `'`
+147 | 93 | “ | Left double quote | 201C | `"`
+148 | 94 | ” | Right double quote | 201D | `"`
+149 | 95 | • | Bullet | 2022 | `*`
+150 | 96 | – | En dash | 2013 | `-`
+151 | 97 | — | Em dash | 2014 | `-`
+152 | 98 | ˜ | Small tilde | 02DC | `~`
+153 | 99 | ™ | Trademark | 2122 | `T`
+154 | 9A | š | s with caron | 0161 | `s`
+155 | 9B | › | Right angle quote | 203A | `>`
+156 | 9C | œ | oe | 0153 | `o`
+158 | 9E | ž | z with caron | 017E | `z`
+159 | 9F | Ÿ | Y with diaeresis | 0178 | `Y`
+.END
+.H2 Typing them
+**By number.** Hold Alt and type four digits, starting with 0: Alt+0233 gives é. Without the 0 in front it works too, but the character arrives only when you let go of Alt: Alt+233. The numbers are the Dec column of these tables, from 1 to 255. Use either the keypad or the row of digits above the letters.
+**With an accent key.** Type the letter, then hold Alt and press the accent's key. The letter changes into the accented one.
+.TABLE
+After the letter | Accent | Gives (and the capitals)
+Alt and \` | Grave | à è ì ò ù À È Ì Ò Ù
+Alt and `'` | Acute | á é í ó ú ý Á É Í Ó Ú Ý
+Alt and `^` | Circumflex | â ê î ô û Â Ê Î Ô Û
+Alt and `~` | Tilde | ã ñ õ Ã Ñ Õ
+Alt and `"` | Diaeresis | ä ë ï ö ü ÿ Ä Ë Ï Ö Ü Ÿ
+Alt and `,` | Cedilla | ç Ç
+.END
+Both need firmware that tells SP-DOS when Alt is down. Not every PC's does.

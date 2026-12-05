@@ -55,13 +55,15 @@ exit_program:
 	movzx	ecx,al
 	spdos	DOS_EXIT		; (doesn't return)
 
-; ESI = a name, EDI = where its value goes. Returns EDI = after the value;
-; nothing is copied if there's no such variable.
+; ESI = a name, EDI = where its value goes. Returns EDI = after the value.
+; The only variable FASM asks for is INCLUDE. If it isn't set, SP-DOS's own
+; include files are used, where a stick made by mkusb has them.
 get_environment_variable:
 	mov	ecx,esi
 	spdos	DOS_GETENV
-	jc	no_environment_variable
 	mov	rsi,rax
+	jnc	copy_variable_value
+	mov	esi,default_include
       copy_variable_value:
 	lodsb
 	cmp	edi,[memory_end]
@@ -70,7 +72,6 @@ get_environment_variable:
 	or	al,al
 	jnz	copy_variable_value
 	dec	edi
-      no_environment_variable:
 	ret
 
 open:
@@ -472,3 +473,4 @@ lf db 0xA,0
 line_number_start db ' [',0
 line_data_start db ':',0xA,0
 preprocessed_instruction_prefix db 'processed: ',0
+default_include db '*/SRC/include;*/SRC/src/lib;*/SRC/src/programs/lib',0

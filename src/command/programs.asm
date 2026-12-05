@@ -14,6 +14,7 @@
 ; and a built-in command's name can't get in the way.
 ;
 ; Batch files join the search in chapter 19: NAME.SPX, then NAME.BAT.
+; After the book, procedures do too: NAME.SPP, which SPP.SPX runs.
 ; ===========================================================================
 
 section '.text' code executable readable
@@ -131,9 +132,10 @@ cmd_program:
 ; prog_try: is there a program or batch file here? If so, run it.
 ;   RCX = a pathname to try (in a buffer with room to add ".SPX")
 ;   RDX = the command line to give it
-;   R8  = 1 to accept any extension (for -name), 0 for .SPX and .BAT only
+;   R8  = 1 to accept any extension (for -name), 0 for .SPX, .BAT and .SPP
 ;   Carry set if there's nothing to run there.
-; With no extension, NAME.SPX is tried, then NAME.BAT (chapter 19).
+; With no extension, NAME.SPX is tried, then NAME.BAT (chapter 19), then
+; NAME.SPP.
 ; ---------------------------------------------------------------------------
 prog_try:
         push    rbx
@@ -175,9 +177,19 @@ prog_try:
         call    str_copy
         call    .exists
         jnc     .batch
+        mov     rcx, r12                ; ...then NAME.SPP
+        lea     rdx, [w_spp]
+        call    str_copy
+        call    .exists
+        jnc     .procedure
         jmp     .nothing
 .has_ext:
         mov     r12, rdx                ; R12 = the extension
+        mov     rcx, r12
+        lea     rdx, [w_spp]
+        call    str_compare
+        test    eax, eax
+        jz      .spp_ext
         mov     rcx, r12
         lea     rdx, [w_bat]
         call    str_compare
@@ -197,6 +209,24 @@ prog_try:
         dos     DOS_EXEC, rsi, rdi      ; run it
         jc      .error
         mov     [LastResult], rax       ; its exit code (for IF RESULT)
+        clc
+        jmp     .out
+.spp_ext:
+        call    .exists
+        jc      .nothing
+.procedure:                             ; SPP "pathname" the rest of the line
+        mov     byte [ProcLine], '"'
+        lea     rcx, [ProcLine + 1]
+        mov     rdx, rsi
+        call    str_copy
+        lea     rcx, [ProcLine + 1]
+        mov     word [rcx + rax], '" '
+        lea     rcx, [rcx + rax + 2]
+        mov     rdx, rdi
+        call    str_copy
+        dos     DOS_EXEC, addr t_spp, addr ProcLine
+        jc      .error
+        mov     [LastResult], rax
         clc
         jmp     .out
 .bat_ext:
@@ -242,6 +272,9 @@ prog_try:
 section '.data' data readable writeable
 
 ProgTry         rb      PATH_MAX + LINE_MAX + 8
+ProcLine:       rb      PATH_MAX + 2 * LINE_MAX + 16
 ProgInfo        rb      FI_SIZE
 LastResult      dq      0               ; the last program's exit code
 w_spx           db      '.SPX', 0
+w_spp           db      '.SPP', 0
+t_spp           db      '0/SPP.SPX', 0

@@ -9,11 +9,13 @@
 ; file. Lines typed with DOS_READLINE come from handle 0, "standard input",
 ; normally the keyboard. Error messages go to handle 2 (DOS_EPUTS), which
 ; stays on the screen, so they're seen even when output goes to a file.
+; (A program can redirect it too, with DOS_REDIRECT, to read the messages of
+; another program it runs. EDIT does that to FASM.)
 ;
-; Redirecting is just copying a file handle's entry into handle 0 or 1,
+; Redirecting is just copying a file handle's entry into handle 0, 1 or 2,
 ; after saving what was there; restoring puts the saved entry back.
 ;
-;   std_redirect    make handle 0 or 1 a file         (DOS_REDIRECT)
+;   std_redirect    make handle 0, 1 or 2 a file      (DOS_REDIRECT)
 ;   std_restore     put it back                       (DOS_RESTORE)
 ;   dos_puts ...    print, to the screen or the file
 ;   dos_readline    read a line, from the keyboard or the file
@@ -39,11 +41,11 @@ std_kind:
 
 ; @book-begin redirect
 ; ---------------------------------------------------------------------------
-; std_redirect: RCX = 0 or 1, RDX = a handle from DOS_OPEN or DOS_CREATE.
+; std_redirect: RCX = 0, 1 or 2, RDX = a handle from DOS_OPEN or DOS_CREATE.
 ; From now on, handle RCX is that file; handle RDX is free again.
 ; ---------------------------------------------------------------------------
 std_redirect:
-        cmp     rcx, 1
+        cmp     rcx, 2
         ja      .bad
         push    rcx
         mov     rcx, rdx
@@ -75,14 +77,14 @@ std_redirect:
         ret
 
 ; ---------------------------------------------------------------------------
-; std_restore: RCX = 0 or 1. Close the file it was redirected to (if any)
+; std_restore: RCX = 0, 1 or 2. Close the file it was redirected to (if any)
 ; and give it back what it was before.
 ; ---------------------------------------------------------------------------
 std_restore:
         push    rbx
         push    rsi
         sub     rsp, 40
-        cmp     rcx, 1
+        cmp     rcx, 2
         ja      .done
         mov     rsi, rcx
         call    std_kind
@@ -324,6 +326,6 @@ std_is_console:
 
 section '.data' data readable writeable
 
-SavedStd        rb      2 * H_SIZE      ; handles 0 and 1, while redirected
+SavedStd        rb      3 * H_SIZE      ; handles 0 to 2, while redirected
 OUTBUF_SIZE     = 512
 OutBuf          rb      OUTBUF_SIZE

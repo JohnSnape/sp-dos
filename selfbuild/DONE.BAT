@@ -1,0 +1,4 @@
+@REM Put INCLUDE back as it was before BUILD.BAT changed it.
+SET INCLUDE=%OLDINCLUDE%
+SET OLDINCLUDE=
+SET BUILDING=

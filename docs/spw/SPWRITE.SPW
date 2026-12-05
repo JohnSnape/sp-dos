@@ -1,0 +1,262 @@
+.H1 SP-Write for SP-DOS
+For SP-DOS version 0.30. Copyright © 2026 John Snape. This file comes with SP-DOS, and you may copy it along with SP-DOS. It may not be printed for sale or sold without permission.
+SP-Write is for writing manuscripts: letters, manuals, whole books. You type plain text, and a short command at the start of a line says what that line is. A line that starts with `.H1` is a main heading, one that starts with `.BL` is an item in a list, and one with nothing in front is an ordinary paragraph. How it all looks on paper is decided later, in a page layout program.
+The idea is an old one. The typesetting programs of the 1960s and 1970s worked this way, and it still has two advantages: you think about the words while you write, and the file is plain text that any computer can read.
+The same manuscripts work in SP-Write for Windows. You can write on either one and carry the file to the other on a USB stick.
+.H2 What you can do with a manuscript
+.BL Write and change it: `SPWRITE LETTER`
+.BL Read it formatted on the screen: `SPWRITE -V LETTER`
+.BL Check it for mistakes: `SPWRITE -C LETTER`
+.BL Export it for Adobe InDesign: `SPWRITE -E LETTER`
+.BL Export the words alone, as a plain text file: `SPWRITE -S LETTER`
+.BL Send it formatted to the screen, a file or another command: `SPWRITE -T LETTER | MORE`
+.PB
+.H1 A First Manuscript
+.H2 Starting
+Type `SPWRITE` and a name. If there's no such file, SP-Write starts a new one. It adds .SPW to a name that has no ending.
+.CODE
+SPWRITE FIRST
+.END
+The screen has three parts. The text is on the right. The margin on the left shows each paragraph's number and the style it will have. The bar at the bottom shows the file's name, with a `*` after it when there are changes you haven't saved, the number of the paragraph you're in, and either a message or a reminder of the keys.
+.H2 Typing
+Type these three lines, pressing Enter only where a line here ends:
+.CODE
+.H1 The Kitchen Garden
+A kitchen garden needs three things: sun, water and somebody who remembers to look at it.
+.H2 Where to Put It
+.END
+The margin says `h1`, `body` and `h2`. The second line is longer than the screen is wide, so it goes on in the next row by itself. It's still one line, because **one line is one paragraph**, however long it is. Press Enter only when the paragraph is finished.
+You don't have to remember the commands. Press F4 for a list, go to the one you want with the arrows or by typing its first letter, and press Enter. SP-Write puts it at the start of the paragraph you're in. If the paragraph has a command already, the new one takes its place, so this is also how to turn a heading into a list item.
+.H2 Looking at it
+Press F5. The commands are gone, the headings stand out, and the paragraphs have space between them. The arrows and Page Up and Page Down move through it, Ctrl-F finds a word, and Esc or F5 goes back to the text. It opens at the paragraph the cursor is in.
+.H2 Saving and leaving
+F2 saves, and so does Ctrl-S. Esc leaves. If there are changes that haven't been saved, SP-Write asks first: Y saves them, N throws them away, and Esc goes back to the text.
+.PB
+.H1 The Commands
+A command is a dot and one or more letters at the very start of a line. Capitals and small letters are the same. After it come a space and the text.
+.H2 Paragraphs
+.TABLE
+Command | Style | What it's for
+`.H1` | h1 | A main heading, such as a chapter's
+`.H2` | h2 | A heading under it
+`.H3` | h3 | A smaller heading
+`.H4` | h4 | The smallest heading
+`.P` | body | An ordinary paragraph. A line with no command is one too
+`.P1` | body first | The first paragraph after a heading, if your design treats it differently
+`.BL` | bullet | An item in a list with bullets
+`.NL1` | numbered list first | The first item of a numbered list
+`.NL` | numbered list | The next items of it
+`.BQ` | quote | A quotation set off from the text
+`.NOTE` | note | A note, a tip or a warning
+`.FH` | figure header | The line that names a figure or a table
+.END
+The numbers of a numbered list aren't typed. `.NL1` starts again from 1 and each `.NL` goes one higher, even if there are other paragraphs in between.
+A command alone on its line gives its style to the next line. The margin shows a small `v` after the style, to say that it's for the line below:
+.CODE
+.H2
+Where to Put It
+.END
+Empty lines mean nothing. Use as many as you like.
+.H2 Listings
+`.CODE` starts a listing, and it goes on until a line that has only `.END` on it. Everything in between stays exactly as you typed it, spaces and all. In a listing, the Tab key puts in spaces, up to the next multiple of 8.
+.CODE
+.CODE
+start:  mov     eax, 1
+        ret
+\.END
+.END
+Only one mark works inside a listing: `**` around something makes it bold, to show what the reader should type. If the listing itself needs a line with `.END` on it, type `\.END`.
+.H2 Tables
+`.TABLE` starts a table. Each line until `.END` is a row, and `|` goes between the cells. The first row is the header.
+.CODE
+.TABLE
+Plant | Sow | Pick
+Beans | May | August
+Leeks | March | November
+\.END
+.END
+The columns don't have to line up in the manuscript. SP-Write works out the widths. `.TABLE nohead` starts a table that has no header row. To put a `|` in a cell, type `\|`.
+.H2 Sidebars
+`.BOX` starts a sidebar, a piece set apart from the main text, and `.END` ends it. It can have headings, lists, listings and tables in it. Ordinary paragraphs in it get the style `sidebar`.
+.H2 Figures, pages and comments
+.TABLE
+Command | What it does
+`.FIG map.png The garden in June` | A figure. The first word is the picture's file name and the rest is its header. SP-Write doesn't show the picture. It puts in a line that says which one goes there
+`.PB` | The next paragraph starts a new page. It goes on a line of its own
+`.# text` | A comment, for yourself. It's never in anything you export
+`.STYLESHEET NAME.SS` | Uses your own commands and styles. It has to be the first line. See the chapter on stylesheets
+.END
+.PB
+.H1 Inside a Paragraph
+.H2 Bold, italic and code
+.TABLE
+You type | You get
+`**bold**` | **bold**
+`*italic*` | *italic*
+`***both***` | ***both***
+\`code\` | `code`
+`{red:red text}` | {red:red text}
+`{blue:blue text}` | {blue:blue text}
+`{green:green text}` | {green:green text}
+.END
+There are keys for the first three. Put the cursor in a word and press Ctrl-B for bold, Ctrl-T for italic or Ctrl-K for code. Press it again to take the marks off. Between words, the key puts in a pair of marks with the cursor between them, ready to type.
+A star only counts when it touches a word on the inside, so 2 * 3 * 4 is left alone.
+The formatted view shows italic in another color, because a PC's text screen has no slanted letters.
+.H2 Footnotes
+Type a footnote right where its number should be:
+.CODE
+Leeks don't mind frost.[^They taste better after it.]
+.END
+SP-Write numbers the notes. The formatted view puts them at the end.
+.H2 Index entries
+`[#Leeks]` makes an entry for the index of a printed book, at that spot in the text. A semicolon makes a smaller entry under another one: `[#Leeks; storing them]`. Nothing shows in the text itself.
+.H2 Links
+`{anchor:LEEKS}` marks a place and shows nothing. `{link:the part on leeks|LEEKS}` shows the words before the bar, and links them to that place. The name can be anything without a brace or a `|` in it, and each one can be used only once in a manuscript. The place can also be in another manuscript in the same folder. SP-Write looks through them all, and marks a link that leads nowhere as a problem.
+.H2 Typing the marks themselves
+A `\` in front of a mark makes it an ordinary character. These are the ones that can need it:
+.CODE
+\* \` \[ \] \| \{ \} \# \^ \\
+.END
+For a paragraph that really starts with a dot, type `\.` there.
+.PB
+.H1 Keys
+.H2 Moving
+.TABLE
+Key | What it does
+Left, Right | One character
+Up, Down | One row
+Page Up, Page Down | One screen
+Home | The start of the row. Again: the start of the paragraph
+End | The end of the row. Again: the end of the paragraph
+Ctrl-G | Go to a paragraph by its number. Any number past the last one goes to the last paragraph
+.END
+.H2 Changing
+.TABLE
+Key | What it does
+Backspace | Erases the character before the cursor
+Delete | Erases the one at the cursor
+Ctrl-Y | Deletes the whole paragraph
+Ctrl-U | Puts back what Ctrl-Y deleted, before the paragraph you're in
+Ctrl-Z | Undoes the last change. Press it again for the one before
+F4 | Puts in a command, from a list
+Ctrl-B, Ctrl-T, Ctrl-K | Bold, italic, code
+.END
+Ctrl-Y and Ctrl-U together move text. Press Ctrl-Y once for each paragraph you want to move, go to where they should be, and press Ctrl-U. It puts them all back, in order, and you can press it again somewhere else for another copy.
+Ctrl-Z goes back through everything you've done since you opened the file, a word at a time for typing. There's no key to undo an undo.
+.H2 Finding and replacing
+Ctrl-F asks what to look for. Capitals and small letters are the same. F3 goes to the next one, and after the last it starts again at the top. SP-Write remembers what you typed last: press Enter to use it again, or just type something else.
+Ctrl-R asks what to replace and what to put there. Then, from the cursor to the end, it shows each one and asks. Y replaces it, N leaves it, A replaces this one and all the rest, and Esc stops. One Ctrl-Z undoes all of them.
+.H2 The rest
+.TABLE
+Key | What it does
+F1 | Help: the keys, and then the marks
+F2, Ctrl-S | Save
+F5 | The formatted view
+F6 | Turns the margin off, for more room, or on again
+F7 | Checks the manuscript
+F8 | Goes to the next problem
+Ctrl-E | Exports: I for InDesign, T for plain text
+Esc | Leave
+.END
+.PB
+.H1 Problems
+SP-Write reads the whole manuscript again after every key. When something isn't right, the paragraph's style in the margin turns red, with a `!` in front of it. Go to the paragraph, and the bar at the bottom says what's wrong. F8 goes from one problem to the next, and F7 counts them.
+None of them stops you from saving or exporting. They're there so that you find a mistake before the printer does.
+.TABLE
+What it says | What to do
+unknown command .XYZ | There's no such command. It may be misspelled, or it belongs to a stylesheet that isn't there. To start a paragraph with a dot, type `\.`
+.CODE has no .END | Put one after the last line of the listing. The same goes for .TABLE and .BOX
+.END without a block to end | Take it out, or look for the missing `.CODE`
+table has no rows | Nothing is between `.TABLE` and `.END`
+text after .BOX is ignored | Put the text on the next line
+footnote \[^ has no closing \] | Add the `]`
+unknown character style \{purple: | Only red, blue and green are built in. A stylesheet can add others
+anchor A is already on line 2 | Give one of the two places another name
+link target B isn't an anchor... | No manuscript in this folder has `{anchor:B}`. Look for a misspelling. If you've just added it to another manuscript, press F7, and SP-Write reads the folder again
+.END
+From the prompt, `SPWRITE -C` lists them all with their line numbers. It ends with exit code 1 if there are any and 0 if there are none, so a batch file can check a whole book:
+.CODE
+@REM CHECK file file ...
+:NEXT
+IF "%1"=="" EXIT
+ECHO %1
+SPWRITE -C %1
+SHIFT
+GOTO NEXT
+.END
+.PB
+.H1 Getting It Out
+.H2 Adobe InDesign
+Ctrl-E and then I, or `SPWRITE -E` at the prompt, writes an InCopy story with the manuscript's name and the ending .ICML:
+.CODE
+SPWRITE -E BOOK
+SPWRITE -E BOOK /DATADISK/BOOK.ICML
+.END
+.NL1 Copy the file to the computer that has InDesign.
+.NL Open your template there, or a new document, and choose File > Place. Pick the .ICML file.
+.NL Hold Shift and click in the first text frame. The whole story flows in, and InDesign adds the pages it needs.
+Every paragraph arrives with its style: h1, body, bullet and so on. If your template has styles with the same names, it uses them, and the manuscript takes on your design. Any that are missing are added with a plain look, so that you can see which they are. Footnotes, tables, index entries and links are real ones.
+When you change the manuscript later, export it again to the same file, and InDesign offers to update the story. Make changes to the words in SP-Write, because the update replaces what's on the pages.
+.H2 Plain text
+Ctrl-E and then T, or `SPWRITE -S`, writes a .TXT file with the words alone. The commands and the marks are gone. Each paragraph is one line, with an empty line after it. The items of a list, the lines of a listing and the footnotes have none between them. List items start with a `*` or their number, the cells of a table are lined up with spaces, and the footnotes are numbered and come at the end.
+.CODE
+SPWRITE -S BOOK
+.END
+The file is UTF-8, the form nearly every program on other computers expects, so it can go into an email or a web page. If the manuscript itself is a .TXT file, give the export another name, because SP-Write won't write over the manuscript.
+.H2 Formatted text
+`SPWRITE -T` sends the manuscript to standard output with its paragraphs wrapped and its headings underlined. Use it with `MORE`, or with `>`. The lines are 78 characters long in a file:
+.CODE
+SPWRITE -T LETTER > LETTER.TXT
+.END
+.H2 Other formats
+SP-Write for Windows reads the same files. It can also make an InDesign document (IDML) and a Word document (DOCX), and bring in older manuscripts. The SP-DOS version leaves those out. It also has no way to select a piece of text with the keyboard: Ctrl-Y and Ctrl-U work on whole paragraphs.
+.PB
+.H1 Stylesheets
+Each kind of book has its own parts. A cookbook has ingredients, and a play has stage directions. A stylesheet is a file that adds commands for them, or gives the built-in commands other style names, to match an InDesign template you already have.
+.H2 Using one
+Make the manuscript's first line name it:
+.CODE
+.STYLESHEET COOKBOOK.SS
+.END
+SP-Write looks for the file beside the manuscript, and then beside SPWRITE.SPX. Its commands appear in the F4 list with all the others.
+If there's a file called SPWRITE.SS beside SPWRITE.SPX, it's used for every manuscript that doesn't name a stylesheet of its own.
+.H2 Writing one
+A stylesheet is a plain text file, so EDIT can make it. Each line is one command, in five parts with `|` between them:
+.CODE
+# Commands for the cookbook
+.ING   | para | ingredient  |  | One ingredient
+.STEP  | para | step        |  | One step of the recipe
+.MENU  | block | menu       |  | A menu, to .END
+.H1    | para | recipe name |  | The recipe's name
+@temp  | char | temperature |  | {temp:350°F}
+.END
+.TABLE
+Part | What it is
+1 | The command, with its dot. For a style inside a paragraph, a name that starts with `@`: the one above is used as `{temp:350°F}`
+2 | What kind it is, from the next table
+3 | The style's name in InDesign
+4 | Its key in SP-Write for Windows. SP-DOS doesn't use it, so leave it empty or not as you like, but keep the \|
+5 | What the F4 list says about it
+.END
+.TABLE
+Kind | What it makes
+`para` | A paragraph, like `.BL`
+`code` | A listing up to `.END`, like `.CODE`
+`block` | A group of paragraphs up to `.END`, like `.BOX`
+`table` | A table up to `.END`, like `.TABLE`
+`char` | A style inside a paragraph, like `red`
+.END
+It only has to list what's new or different. The built-in commands are always there. Lines that start with `#` are remarks.
+.PB
+.H1 Files
+.H2 What SP-Write reads and writes
+A manuscript is a plain text file in UTF-8, with one paragraph on each line. SP-Write also reads files in the Windows-1252 set, which is what EDIT writes, and turns them into UTF-8 when you save.
+SP-DOS's screen can show about 220 different characters: English, the accented letters of Western Europe, and the common signs. A manuscript can have others, such as arrows or Greek letters. SP-Write keeps them and saves them unchanged. On the screen an arrow becomes `<` or `>`, and a character that nothing resembles becomes ¤. One manuscript can have 28 different characters of that kind. If there are more, SP-Write opens it to read and to export, and won't change or save it.
+.H2 How big it can be
+A manuscript can be as big as there's memory for. SP-Write needs room for the text several times over, and since it reads everything again after each key, a very long one gets slower to type in. One file for each chapter is a good size, and links work between them.
+.H2 Safety
+SP-Write writes the file only when you save. It doesn't keep a copy of the old version, so make one now and then:
+.CODE
+COPY BOOK.SPW /DATADISK/BACKUP
+FLUSH
+.END

@@ -1,0 +1,127 @@
+# MODE -F: typefaces from files: ones that come with SP-DOS, one made in SP-DOS
+# with FASM, the older kinds, and damaged ones.
+disk testprogs PROGS
+disk fonts FONTS
+image DATA
+timeout 60
+expect /SYSTEM/>
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
+sendline mode -g 2
+expect 100 x 30 letters of size 1
+expect /SYSTEM/>
+
+# A typeface from its source, and an A from it on the screen.
+sendline copy */examples/fonts/* /data
+expect /SYSTEM/>
+sendline prefix /data
+expect /DATA/>
+sendline fasm myfont.asm myfont.psf
+expect 4742 bytes
+expect /DATA/>
+sendline mode -f myfont.psf
+expect Typeface 8 x 16: 800 x 480 pixels, 100 x 30 letters of size 1
+expect /DATA/>
+sendline /progs/pixels AB
+expect \.{16}\r?\n\.{16}\r?\n\.\.\.##\.\.\.######\.\.\r?\n\.\.\.##\.\.\.\.##\.\.##\.\r?\n\.\.#\.\.#\.\.\.##\.\.##\.\r?\n
+expect The square moved along\.
+expect /DATA/>
+
+# SP-DOS's own again.
+sendline mode -f
+expect SP-DOS's own typeface: 800 x 480 pixels, 100 x 30 letters of size 1
+expect /DATA/>
+sendline /progs/pixels
+expect \.{16}\r?\n\.{16}\r?\n######\.\.\.\.\.\.\.\.\.\.\r?\n\.##\.\.##\.\.\.####\.\.\r?\n
+expect /DATA/>
+
+# PSF 1 with 512 letters, the ones we want in its second half. The euro sign
+# comes from its table.
+sendline mode -f /fonts/old.psf
+expect Typeface 8 x 16:
+expect /DATA/>
+sendline /progs/pixels
+expect \.{16}\r?\n\.{16}\r?\n######\.\.\.\.\.\.\.\.\.\.\r?\n\.##\.\.##\.\.\.####\.\.\r?\n
+expect /DATA/>
+sendline /progs/pixels BA
+expect \.{16}\r?\n\.{16}\r?\n######\.\.\.\.\.#\.\.\.\.\r?\n
+expect /DATA/>
+
+# The old PC's typeface has no euro sign: an E.
+sendline mode -f /fonts/raw.f16
+expect Typeface 8 x 16:
+expect /DATA/>
+sendline /progs/pixels
+expect \.{16}\r?\n\.{16}\r?\n######\.\.#######\.\r?\n
+expect /DATA/>
+
+# Letters of 16 x 32 only fit when there are enough pixels.
+sendline mode -f */examples/fonts/large.psf
+expect That would leave no room for 80 x 25 letters
+expect /DATA/>
+sendline mode -g 22
+expect 1920 x 1080 pixels, 120 x 33 letters of size 2
+expect /DATA/>
+sendline mode -f */examples/fonts/large.psf
+expect Typeface 16 x 32: 1920 x 1080 pixels, 120 x 33 letters of size 1
+expect /DATA/>
+sendline mode -f */examples/fonts/terminal.psf 1
+expect Typeface 16 x 32: 1920 x 1080 pixels, 120 x 33 letters of size 1
+expect /DATA/>
+sendline mode -f */examples/fonts/bold.psf 2
+expect That would leave no room
+expect /DATA/>
+sendline files
+expect 10Leave
+key esc
+expect />
+
+# The typeface stays when the resolution changes, and after the firmware's text.
+sendline mode -g 28
+expect 2560 x 1440 pixels, 160 x 45 letters of size 1
+expect />
+sendline mode 0
+expect Text mode 0: 80 x 25
+expect />
+sendline mode -g 22
+expect 120 x 33 letters of size 1
+expect />
+
+# Damaged files, and ones that aren't typefaces.
+sendline mode -f /fonts/cut.psf
+expect Typeface 16 x 32:
+expect />
+sendline mode -f /fonts/bad1.psf
+expect /fonts/bad1\.psf isn't a typeface SP-DOS can use\.
+expect />
+sendline mode -f /fonts/bad2.psf
+expect bad2\.psf isn't a typeface
+expect />
+sendline mode -f /fonts/bad3.psf
+expect bad3\.psf isn't a typeface
+expect />
+sendline mode -f /fonts/bad4.psf
+expect bad4\.psf isn't a typeface
+expect />
+sendline mode -f /fonts/bad5.psf
+expect bad5\.psf isn't a typeface
+expect />
+sendline mode -f /fonts/bad6.psf
+expect bad6\.psf isn't a typeface
+expect />
+sendline mode -f /fonts/bad7.psf
+expect bad7\.psf isn't a typeface
+expect />
+sendline mode -f /fonts/bad8.psf
+expect bad8\.psf isn't a typeface
+expect />
+sendline mode -f nothere.psf
+expect not found
+expect />
+sendline mode -f */docs/guide.spw
+expect isn't a typeface
+expect />
+sendline bye
+exited
+reject X64 Exception

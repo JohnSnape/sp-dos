@@ -1,0 +1,15 @@
+* text=auto
+*.asm text eol=crlf
+*.inc text eol=crlf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.BAT text eol=crlf
+*.sh  text eol=lf
+*.md  text
+*.spw -text
+*.SPW -text
+*.icml -text
+*.pdf binary
+*.docx binary
+*.ss text
+tests/expect/** -text

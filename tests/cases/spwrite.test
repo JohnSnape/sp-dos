@@ -1,0 +1,261 @@
+# SPWRITE, the manuscript editor (src/programs/spwrite). The InDesign files it
+# exports must be, byte for byte, the ones SP-Write for Windows makes from the
+# same manuscripts (tests/expect/spwrite). Then the formatted view as text,
+# the problem lists, and every key of the editor.
+disk spwrite MANUS
+image DATA
+timeout 60
+expect /SYSTEM/>
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
+sendline prefix /DATA
+expect /DATA/>
+
+# --- The command line ------------------------------------------------------------
+sendline spwrite
+expect SPWRITE file +write or change a manuscript
+expect /DATA/>
+sendline spwrite -x
+expect Unknown option: -x
+expect /DATA/>
+sendline spwrite -t nosuch
+expect File not found: nosuch
+expect /DATA/>
+sendline spwrite /MANUS/sample > out.txt
+expect SPWRITE needs the screen
+expect /DATA/>
+sendline spwrite -t /MANUS/sample > out.txt
+expect /DATA/>
+sendline type out.txt
+expect Opening a File\r?\n==============\r?\n\r?\nBefore a program
+expect 1\. Numbered one\r?\n 2\. Numbered two\r?\n\r?\nA body paragraph
+expect 3\. Numbered three, continuing\r?\n 1\. New list
+expect Command  Meaning\r?\n-------  -+\r?\n\.H1      Main heading
+expect \| A sidebar paragraph
+expect \[1\]  The reference number is a single byte
+expect /DATA/>
+sendline spwrite -c /MANUS/errors.spw
+expect Line 2: unknown command \.XYZ
+expect Line 3: unknown character style \{purple:
+expect Line 4: footnote \[\^ has no closing \]
+expect Line 5: \.END without a block to end
+expect Line 6: \.CODE has no \.END\r?\n5 problems
+expect /DATA/>
+sendline spwrite -c /MANUS/sample
+expect No problems
+expect /DATA/>
+
+# --- The exports -------------------------------------------------------------------
+sendline spwrite -e /MANUS/sample.spw sample.icml
+expect Wrote sample\.icml
+expect /DATA/>
+sendline spwrite -e /MANUS/errors.spw errors.icml
+expect Wrote errors\.icml
+expect /DATA/>
+sendline spwrite -e /MANUS/broken-links.spw broken.icml
+expect anchor A 1 is already on line 2
+expect /DATA/>
+sendline spwrite -e /MANUS/odd.spw odd.icml
+expect Line 13: link target NOWHERE
+expect Wrote odd\.icml
+expect /DATA/>
+sendline spwrite -e /MANUS/ansi.spw ansi.icml
+expect Wrote ansi\.icml
+expect /DATA/>
+# (these two link to each other, and have a stylesheet)
+sendline spwrite -e "/MANUS/Code of Civil Procedure" ccp.icml
+expect Wrote ccp\.icml
+expect /DATA/>
+sendline spwrite -e "/MANUS/Health and Safety Code" hsc.icml
+expect Wrote hsc\.icml
+expect /DATA/>
+
+# The words alone, as straight text.
+sendline spwrite -s /MANUS/odd.spw odd.txt
+expect Wrote odd\.txt
+expect /DATA/>
+sendline spwrite -s /MANUS/sample.spw sample.txt
+expect Wrote sample\.txt
+expect /DATA/>
+sendline spwrite -s sample.txt
+expect Already exists: sample.txt
+expect /DATA/>
+
+# --- A new manuscript --------------------------------------------------------------
+sendline spwrite typed
+expect A new file
+wait 500
+slow The Title
+key f4
+expect Put in a command
+key enter
+wait 300
+key end
+key enter
+slow One word here.
+# bold "here" (the cursor is after the period, so step back twice)
+key left
+key left
+sendhex 02
+key end
+key enter
+slow Some text to erase
+sendhex 1A
+sendhex 1A
+wait 300
+sendhex 20
+slow with undo
+key enter
+# a listing, with its .END, from the list
+key f4
+expect Put in a command
+slow c
+key enter
+wait 300
+key tab
+slow NOP
+key down
+key down
+key f2
+expect Saved
+key esc
+expect /DATA/>
+sendline type typed.spw
+expect \.H1 The Title\r?\nOne word \*\*here\*\*\.\r?\nSome text with undo\r?\n\.CODE\r?\n        NOP\r?\n\.END\r?\n/DATA/>
+
+# --- Moving, deleting a paragraph and putting it back, finding, replacing ------------
+sendline spwrite typed.spw
+expect F1 Help
+wait 500
+key down
+sendhex 19
+key home
+key up
+sendhex 15
+sendhex 07
+expect Go to line:
+slow 3
+key enter
+wait 300
+key end
+sendhex 20
+slow and more undo and undo
+sendhex 12
+expect Replace:
+slow undo
+key enter
+expect With:
+slow redo
+key enter
+wait 300
+sendhex 07
+slow 1
+key enter
+wait 300
+sendhex 12
+expect Replace: undo
+key enter
+expect With: redo
+key enter
+expect Replace this one
+slow n
+expect Replace this one
+slow a
+expect 2 replaced
+sendhex 06
+expect Find: undo
+slow TITLE
+key enter
+wait 300
+key delete
+key delete
+key f3
+expect Not found
+key f2
+expect Saved
+key esc
+expect /DATA/>
+sendline type typed.spw
+expect One word \*\*here\*\*\.\r?\n\.H1 The tle\r?\nSome text with undo and more redo and redo\r?\n\.CODE
+expect /DATA/>
+
+# --- A problem, the formatted view, help, the margin, the export ------------------------
+sendline spwrite typed.spw
+expect F1 Help
+wait 500
+key end
+sendhex 20
+slow {purple:x}
+key f7
+expect 1 problem \(F8 goes to the next one\)
+key f8
+expect ! unknown character style
+key f5
+expect Esc Leave
+key end
+key esc
+expect Line 1
+key f1
+expect Any key: the marks
+key enter
+expect Any key: back
+key enter
+wait 300
+key f6
+wait 300
+sendhex 05
+expect Export for I
+slow i
+expect Wrote typed\.icml
+sendhex 05
+expect Export for I
+slow t
+expect Wrote typed\.txt
+key esc
+expect Save the changes
+slow x
+wait 300
+key esc
+expect Save the changes
+slow n
+expect /DATA/>
+sendline spwrite -c typed.spw
+expect No problems
+expect /DATA/>
+
+# --- A file with odd characters is saved exactly as it was ---------------------------
+sendline copy /MANUS/odd.spw odd.spw
+expect /DATA/>
+sendline spwrite odd.spw
+expect F1 Help
+wait 500
+slow x
+key backspace
+key f2
+expect Saved
+key esc
+expect /DATA/>
+# (renamed, so that the export of it above can be compared)
+sendline rename odd.spw saved.spw
+expect /DATA/>
+sendline spwrite -v saved.spw
+expect Esc Leave
+key pagedown
+sendhex 06
+expect Find:
+slow siamese
+key enter
+expect Not found
+key esc
+expect /DATA/>
+sendline bye
+exited
+samefile DATA sample.icml spwrite/sample.icml
+samefile DATA errors.icml spwrite/errors.icml
+samefile DATA broken.icml spwrite/broken-links.icml
+samefile DATA odd.icml spwrite/odd.icml
+samefile DATA ansi.icml spwrite/ansi.icml
+samefile DATA odd.txt spwrite/odd.txt
+samefile DATA sample.txt spwrite/sample.txt
+samefile DATA SAVED.SPW ../disks/spwrite/odd.spw

@@ -1,0 +1,173 @@
+# FONTEDIT, the letter editor, and FONT in SP Basic: draw a letter, save it,
+# and find it on the screen again.
+disk basic BAS
+disk testprogs PROGS
+disk fonts FONTS
+image DATA
+timeout 60
+expect /SYSTEM/>
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
+sendline prefix /DATA
+expect /DATA/>
+sendline fontedit -?
+expect FONTEDIT \[file\]
+expect /DATA/>
+sendline fontedit one two
+expect FONTEDIT \[file\]
+expect /DATA/>
+sendline fontedit > x.txt
+expect FONTEDIT needs the screen
+expect /DATA/>
+sendline fontedit /fonts/bad1.psf
+expect bad1\.psf isn't a typeface
+expect /DATA/>
+
+# --- New letters for SP Basic ------------------------------------------------------
+sendline fontedit game
+expect New letters\. What are they for
+slow x
+slow 1
+expect game\.PSF +8 x 8, for SP Basic
+expect Letter 65: A
+send Z
+expect 90: Z
+key delete
+# A line along the top with the pen, and one dot at the right end of the last row
+key enter
+expect The pen draws as it moves
+key right
+key right
+key enter
+expect erases as it moves
+key left
+key enter
+wait 300
+key up
+key end
+sendhex 20
+wait 300
+# Copied to [, mirrored, undone, and turned there
+key f4
+wait 300
+key pagedown
+wait 300
+key f5
+key f7
+sendhex 1a
+key f6
+wait 300
+key f2
+expect Saved\.
+# The table, help, and a question
+key tab
+wait 300
+key down
+wait 300
+key f1
+expect FONTEDIT's keys
+slow x
+expect Letter 107: k
+key enter
+key delete
+wait 300
+key f10
+expect There are changes|changes\. S saves
+key esc
+wait 300
+key f10
+wait 300
+slow y
+expect /DATA/>
+
+# --- SP Basic uses them ------------------------------------------------------------
+sendline basic /BAS/FONTS
+expect /DATA/>
+sendline type FONTS.OUT
+expect Usual again
+expect /DATA/>
+sendline basic -c */EXAMPLES/BASIC/11-MAZE
+expect No mistakes
+expect /DATA/>
+
+# --- Letters for SP-DOS's screen ---------------------------------------------------
+sendline mode -g 2
+expect 800 x 480 pixels
+expect /DATA/>
+sendline fontedit screen
+expect New letters
+slow 3
+expect screen\.PSF +8 x 16, for SP-DOS's screen
+key delete
+sendhex 12
+wait 300
+key f2
+expect Saved\.
+# All the letters as pixels, and back
+key f9
+wait 1000
+slow x
+expect Letter 65: A
+# Another file, and one that isn't there
+key f3
+expect Open which file
+send nosuch
+key enter
+expect File not found
+key f3
+expect Open which file
+send /fonts/old.psf
+key enter
+expect old\.psf +8 x 16, for SP-DOS's screen
+key f3
+expect Open which file
+send game.psf
+key enter
+expect game\.psf +8 x 8, for SP Basic
+# Saved under another name: the first answer is the old one
+key f2
+expect Save as: game\.psf
+key backspace
+key backspace
+key backspace
+key backspace
+send 2
+key enter
+wait 500
+key esc
+expect /DATA/>
+sendline mode -f screen.psf
+expect Typeface 8 x 16
+expect /DATA/>
+sendline /progs/pixels AB
+expect (#{8}[#.]{8}\r?\n){16}The square moved along\.
+expect /DATA/>
+sendline mode -f game2.psf
+expect Typeface 8 x 8
+expect /DATA/>
+
+# --- 16 x 32, made of SP-DOS's own letters: the same as LARGE.PSF -------------------
+sendline mode 0
+expect Text mode 0
+expect /DATA/>
+sendline fontedit large.psf
+expect New letters
+slow 4
+expect large\.psf +16 x 32
+key f2
+expect Save as: large\.psf
+key enter
+wait 500
+key esc
+expect /DATA/>
+sendline bye
+exited
+reject X64 Exception
+samefile DATA FONTS.OUT basic/FONTS.OUT
+# The letters: Z as drawn and [ the same, turned. (LARGE.PSF has the shapes of
+# the example typeface with that name.)
+samehash DATA GAME.PSF db04a5a84b08e4022626fe01a4ea3e41fd515856b5e07cbeb93d82a7a2d19b15
+samehash DATA GAME2.PSF db04a5a84b08e4022626fe01a4ea3e41fd515856b5e07cbeb93d82a7a2d19b15
+samehash DATA SCREEN.PSF 7543f57e8e4f2c40c74ea55e142d8b1376fb4413ef83eaa9e050e02e87a45d6d
+samehash DATA LARGE.PSF 6414b0763df7cc210aa34a9ef7fbc8ced65813badb15e73910c4ae4d768a3d45

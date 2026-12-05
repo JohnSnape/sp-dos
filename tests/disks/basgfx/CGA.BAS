@@ -1,0 +1,16 @@
+SCREEN 1
+COLOR 1, 0
+LINE (10, 10)-(100, 100), 2, BF
+LINE (20, 20)-(80, 80), 1, B
+PAINT (50, 50), CHR$(&H1B) + CHR$(&HE4), 1
+DIM p%(400)
+GET (15, 15)-(51, 47), p%
+PUT (150, 20), p%, PSET
+PUT (200, 20), p%, PRESET
+PUT (160, 30), p%
+PUT (240, 90), p%, OR
+PUT (20, 20), p%, AND
+CIRCLE (160, 140), 50, 3
+PAINT (160, 140), 2, 3
+PRINT "SCREEN 1"; POINT(50, 50)
+END

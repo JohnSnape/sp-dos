@@ -31,9 +31,10 @@
 ;   dir_create_entry    a new name in a folder (8.3 + long-name entries)
 ; ===========================================================================
 
-FAT_VOLS        = 16
+FAT_VOLS        = 48
 SECTOR          = 512
 CACHE_N         = 32                    ; blocks kept in memory
+COUNT_SIZE      = 65536                 ; bytes of the FAT counted at a time
 EOC             = 0x0FFFFFFF            ; "the end of the chain", any type
 EOC_MIN         = 0x0FFFFFF8            ; (anything from here up is an end)
 BAD_CLUSTER     = 0x0FFFFFF7
@@ -56,8 +57,9 @@ FV.ReadOnly     = 104
 FV.NextFree     = 112                   ; where to start looking for a free one
 FV.LabelOff     = 120                   ; the label's offset in the boot sector
 FV.MediaRO      = 128                   ; 1: the disk itself is read-only
-FV.Internal     = 136                   ; 1: one of the PC's own disks (ch. 25)
-FV_SIZE         = 144
+FV.Internal     = 136                   ; disk_internal's answer (chapter 25)
+FV.Free         = 144                   ; free clusters, or -1: not counted yet
+FV_SIZE         = 152
 ; FV.ReadOnly: 0 writable, 1 a read-only disk, FV_GUARDED protected by GUARD
 FV_GUARDED      = 2
 
@@ -264,9 +266,17 @@ fat_mount_volume:
 
 ; ---------------------------------------------------------------------------
 ; cache_forget_all: empty the whole cache (after raw blocks were written,
-; chapter 24: what it holds may no longer be what's on the disk).
+; chapter 24: what it holds may no longer be what's on the disk), and the
+; counts of free clusters with it.
 ; ---------------------------------------------------------------------------
 cache_forget_all:
+        lea     rdx, [FatVols]
+        mov     eax, FAT_VOLS
+.volume:
+        mov     qword [rdx + FV.Free], -1
+        add     rdx, FV_SIZE
+        dec     eax
+        jnz     .volume
         lea     rdx, [Cache]
         xor     eax, eax
 .next:
@@ -280,9 +290,11 @@ cache_forget_all:
         ret
 
 ; ---------------------------------------------------------------------------
-; cache_forget: RCX = an FV. Empty every cache entry that belongs to it.
+; cache_forget: RCX = an FV. Empty every cache entry that belongs to it,
+; and forget how many free clusters it has.
 ; ---------------------------------------------------------------------------
 cache_forget:
+        mov     qword [rcx + FV.Free], -1
         lea     rdx, [Cache]
         xor     eax, eax
 .next:
@@ -410,6 +422,7 @@ sec_write:
 ; we know about its disk and whether GUARD is on (chapter 25):
 ;   a read-only disk                        -> 1, never
 ;   one of the PC's own disks, GUARD on     -> FV_GUARDED, not for now
+;   SP-DOS's own partition, GUARD SYSTEM on -> FV_GUARDED too
 ;   anything else                           -> 0, yes
 ; Every routine that writes checks FV.ReadOnly, so this is the one place
 ; protection is decided.
@@ -423,7 +436,14 @@ fv_set_guard:
 .internal:
         cmp     qword [rcx + FV.Internal], 0
         je      .set
+        cmp     qword [FV.Internal + rcx], OWN_SYSTEM
+        je      .system
         cmp     qword [Guard], 0
+        je      .set
+        mov     eax, FV_GUARDED
+        jmp     .set
+.system:
+        cmp     qword [GuardSystem], 0
         je      .set
         mov     eax, FV_GUARDED
 .set:
@@ -754,11 +774,19 @@ fat_alloc:
         mov     rdx, rbx
         mov     r8d, EOC
         call    fat_set
-        jc      .out
+        jc      .unsure
+        cmp     qword [rsi + FV.Free], -1       ; one fewer, if we've counted
+        je      .taken
+        dec     qword [rsi + FV.Free]
+.taken:
         lea     rax, [rbx + 1]
         mov     [rsi + FV.NextFree], rax
         mov     rax, rbx
         clc
+        jmp     .out
+.unsure:
+        mov     qword [rsi + FV.Free], -1       ; (who knows what got written)
+        stc
         jmp     .out
 .full:
         mov     eax, ERR_DISK_FULL
@@ -796,9 +824,19 @@ fat_free_chain:
         mov     rdx, rbx
         xor     r8d, r8d
         call    fat_set
-        jc      .out
+        jc      .unsure
+        cmp     qword [rsp + 32], 0     ; one more, unless it was free already
+        je      .freed
+        cmp     qword [rsi + FV.Free], -1       ; or we haven't counted
+        je      .freed
+        inc     qword [rsi + FV.Free]
+.freed:
         mov     rbx, [rsp + 32]
         jmp     .next
+.unsure:
+        mov     qword [rsi + FV.Free], -1
+        stc
+        jmp     .out
 .done:
         clc
 .out:
@@ -809,33 +847,118 @@ fat_free_chain:
 
 ; ---------------------------------------------------------------------------
 ; fat_count_free: RCX = an FV. Returns RAX = how many clusters are free.
+;
+; Every entry of the FAT has to be looked at, and a big stick's FAT is
+; thousands of blocks: when they were read one by one through the cache,
+; FILES took 7 seconds to start from a real 8 GB stick. So the FAT is read
+; COUNT_SIZE bytes at a time, and the answer is kept in FV.Free, which fat_alloc and
+; fat_free_chain keep right from then on. (The cache is written through, so
+; what's on the disk is never out of date.)
+;
+; A FAT12 volume's FAT is 12 blocks at most, and its entries are awkward to
+; pick apart, so that one still goes through fat_get.
 ; ---------------------------------------------------------------------------
 fat_count_free:
         push    rbx
         push    rsi
         push    rdi
+        push    r12
+        push    r13
         sub     rsp, 32
-        mov     rsi, rcx
-        mov     ebx, 2
-        xor     edi, edi
-.next:
+        mov     rsi, rcx                ; RSI = the FV
+        mov     rax, [rsi + FV.Free]    ; counted before?
+        cmp     rax, -1
+        jne     .out
+        xor     edi, edi                ; RDI = free ones so far
+        mov     ebx, 2                  ; RBX = the cluster we're at
+        cmp     qword [rsi + FV.Type], 12
+        je      .one_by_one
+        cmp     qword [CountBuf], 0     ; the buffer, the first time
+        jne     .have_buf
+        mov     ecx, COUNT_SIZE / PAGE_SIZE
+        call    fw_alloc_pages
+        jc      .one_by_one             ; (no memory: the slow way)
+        mov     [CountBuf], rax
+.have_buf:
+        mov     r12, [rsi + FV.FatStart]        ; R12 = the next block to read
+        mov     r13, [rsi + FV.Clusters]
+        add     r13, 2                  ; R13 = entries still to read,
+                                        ; with the two that aren't clusters
+.piece:
+        mov     rcx, r13                ; what's left, in bytes...
+        shl     rcx, 1
+        cmp     qword [rsi + FV.Type], 16
+        je      .bytes
+        shl     rcx, 1
+.bytes:
+        add     rcx, SECTOR - 1         ; ...and whole blocks...
+        and     rcx, -SECTOR
+        mov     r8d, COUNT_SIZE         ; ...but no more than fits
+        cmp     rcx, r8
+        cmovb   r8, rcx
+        mov     rcx, [rsi + FV.Io]
+        mov     rdx, r12
+        mov     r9, [CountBuf]
+        call    fw_read_blocks
+        jc      .partly
+        add     r12, COUNT_SIZE / SECTOR
+        mov     rdx, [CountBuf]
+        mov     r8, rbx                 ; (2 in the first piece, then 0)
+        cmp     qword [rsi + FV.Type], 16
+        jne     .fat32
+        mov     ecx, COUNT_SIZE / 2     ; ECX = entries in this piece
+        cmp     r13, rcx
+        cmovb   rcx, r13
+        sub     r13, rcx
+.next16:
+        cmp     word [rdx + r8 * 2], 1  ; carry set if it's 0
+        adc     rdi, 0
+        inc     r8
+        cmp     r8, rcx
+        jb      .next16
+        jmp     .more
+.fat32:
+        mov     ecx, COUNT_SIZE / 4
+        cmp     r13, rcx
+        cmovb   rcx, r13
+        sub     r13, rcx
+.next32:
+        mov     eax, [rdx + r8 * 4]
+        and     eax, 0x0FFFFFFF         ; (the top 4 bits don't count)
+        cmp     eax, 1
+        adc     rdi, 0
+        inc     r8
+        cmp     r8, rcx
+        jb      .next32
+.more:
+        xor     ebx, ebx
+        test    r13, r13
+        jnz     .piece
+        jmp     .counted
+
+.one_by_one:
         mov     rax, [rsi + FV.Clusters]
         inc     rax
         cmp     rbx, rax
-        ja      .done
+        ja      .counted
         mov     rcx, rsi
         mov     rdx, rbx
         call    fat_get
-        jc      .done
+        jc      .partly
         test    rax, rax
         jnz     .used
         inc     rdi
 .used:
         inc     rbx
-        jmp     .next
-.done:
+        jmp     .one_by_one
+.counted:
+        mov     [rsi + FV.Free], rdi
+.partly:                                ; (couldn't read it all: don't keep it)
         mov     rax, rdi
+.out:
         add     rsp, 32
+        pop     r13
+        pop     r12
         pop     rdi
         pop     rsi
         pop     rbx
@@ -1851,6 +1974,7 @@ FatVols         rb      FAT_VOLS * FV_SIZE
 Cache           rb      CACHE_N * CE_SIZE
 CacheBuf        dq      0               ; CACHE_N blocks, from fw_alloc_pages
 CacheNext       dq      0
+CountBuf        dq      0               ; COUNT_SIZE bytes, from fw_alloc_pages
 DirEnt          rb      32              ; dir_next's results
 LongName        rw      262
 LfnFirst        dq      0

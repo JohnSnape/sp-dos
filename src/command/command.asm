@@ -38,7 +38,6 @@ command_main:
         push    rbx
         sub     rsp, 32
         mov     rbx, rcx                ; RBX = COMMAND's own command line
-        call    cmd_banner
         dos     DOS_GETENV, addr n_path ; no PATH yet? Then programs are
         jnc     .startup                ; looked for in */SPDOS (chapter 17)
         dos     DOS_SETENV, addr n_path, addr t_defpath
@@ -51,7 +50,30 @@ command_main:
         lea     rdx, [w_startup_opt]
         call    str_compare
         test    eax, eax
-        jnz     .loop
+        jz      .first
+        ; After the book: COMMAND -C line runs that line, and then ends. (For
+        ; programs that run a command or a batch file, such as FILES.)
+        mov     rcx, rbx
+        call    str_skip_spaces
+        cmp     byte [rax], '-'
+        jne     .banner
+        mov     cl, [rax + 1]
+        cmp     byte [rax + 2], ' '
+        lea     rbx, [rax + 3]
+        jne     .banner
+        call    char_upper
+        cmp     al, 'C'
+        jne     .banner
+        mov     byte [OneLine], 1
+        mov     rcx, rbx
+        call    cmd_run_line
+        jmp     .loop                   ; (it may have started a batch file)
+.banner:
+        call    cmd_banner
+        jmp     .loop
+.first:
+        dos     DOS_CLEAR
+        mov     byte [StartupDue], 1    ; (startup.asm)
         dos     DOS_FILEINFO, addr t_startup, addr StartInfo
         jc      .loop
         lea     rcx, [t_startup]
@@ -73,6 +95,14 @@ command_main:
         call    cmd_run_line
         jmp     .loop
 .typed:
+        cmp     byte [OneLine], 0       ; only here for one line? It's done
+        je      .stay
+        dos     DOS_EXIT, [LastResult]
+.stay:
+        cmp     byte [StartupDue], 0    ; just started? Say what SP-DOS found
+        je      .prompt
+        call    startup_show
+.prompt:
         call    cmd_prompt              ; otherwise, what's typed
         dos     DOS_READLINE, addr CmdLine, LINE_MAX
         lea     rcx, [CmdLine]
@@ -673,6 +703,7 @@ t_defprompt db '$P>', 0
 t_defpath  db '*/SPDOS', 0
 t_startup  db '*/STARTUP.BAT', 0
 w_startup_opt db '-S', 0
+OneLine         db      0               ; 1 after -C
 StartInfo  rb FI_SIZE
 n_prompt   db 'PROMPT', 0
 t_helphint db 'Type HELP for a list of commands.', 10, 10, 0

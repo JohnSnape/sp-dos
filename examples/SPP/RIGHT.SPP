@@ -1,0 +1,13 @@
+PROCEDURE  RIGHT: moves a text to the right end of its place
+* ==========================================================================
+* For other procedures; 05-REPORT runs it. It changes the caller's variable:
+*     RUN RIGHT USING &NUMBER, 8
+* ==========================================================================
+USING &TEXT AS STRING (30), &WIDTH AS INTEGER
+
+DECLARE &RESULT AS STRING (30), &LENGTH AS INTEGER
+
+ASSIGN &LENGTH = LENGTH(&TEXT)
+IF &LENGTH EQ 0 OR &LENGTH GE &WIDTH RETURN
+ASSIGN &RESULT(&WIDTH - &LENGTH + 1, &LENGTH) = &TEXT
+ASSIGN &TEXT = &RESULT

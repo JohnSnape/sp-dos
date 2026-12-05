@@ -21,7 +21,7 @@ fi
 
 esp=build/esp
 mkdir -p $esp/EFI/BOOT
-export INCLUDE="$PWD/include"
+export INCLUDE="$PWD/include;$PWD/src/lib;$PWD/src/programs/lib"
 
 # Run FASM, and show what it says only if something is wrong.
 assemble() {
@@ -81,10 +81,24 @@ if [ -d fasm ]; then
     program fasm/spdos/program.asm $esp/SPDOS/FASM.SPX
     cp fasm/LICENSE.TXT $esp/SPDOS/FASM-LICENSE.TXT
 
+    # The manuals, which SPWRITE shows.
+    mkdir -p $esp/DOCS
+    cp docs/spw/*.SPW $esp/DOCS/
+
+    # The example programs: assembled to check them, and put on the disk as
+    # source only.
+    mkdir -p $esp/EXAMPLES build/examples
+    cp -r examples/* $esp/EXAMPLES/
+    for f in examples/*.ASM; do
+        program "$f" "build/examples/$(basename "$f" .ASM).SPX"
+    done
+
     # The source, laid out as a disk, for SP-DOS to build itself from.
     rm -rf build/srcdisk
     mkdir -p build/srcdisk
-    cp -r src include fasm selfbuild build/srcdisk/
+    cp -r src include fasm selfbuild examples build/srcdisk/
+    mkdir -p build/srcdisk/docs/spw
+    cp docs/spw/*.SPW build/srcdisk/docs/spw/
 fi
 
 echo "Built $esp"

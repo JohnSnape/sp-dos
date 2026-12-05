@@ -1,0 +1,15 @@
+In: before 1 a constant 101
+Back: after 2 code 9
+The code is 9
+NOSUCH gives -2
+---------- /SPP/FRUIT.TXT: 1
+FIND gives 0
+---------- /SPP/FRUIT.TXT
+FIND gives 1
+batch got one two and 3
+apple
+fig
+pear
+From COMMAND
+xyz
+Done

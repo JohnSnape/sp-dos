@@ -1,0 +1,50 @@
+# INSTALL -UNDO: after an install, the partition table is the old one again.
+usbboot
+windisk WIN
+timeout 200
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline install
+expect to stop: 
+sendline yes
+expect Drive 1
+expect to stop: 
+sendline 1
+expect to stop: 
+sendline 1
+expect Enter means
+sendline 100
+expect Enter means 1: 
+sendline 0
+expect to stop: 
+sendline yes
+expect to stop: 
+sendline install
+expect Enter for no: 
+key enter
+expect /SYSTEM/>
+sendline type /SPDOS/STARTUP.BAT
+expect GUARD SYSTEM OFF
+expect /SYSTEM/>
+sendline echo not a table > A.TXT
+expect /SYSTEM/>
+sendline install -undo A.TXT
+expect isn't a file with a partition table
+expect /SYSTEM/>
+sendline install -undo */OLDTABLE.1
+expect to stop: 
+sendline no
+expect /SYSTEM/>
+sendline install -undo */OLDTABLE.1
+expect to stop: 
+sendline yes
+expect to stop: 
+sendline undo
+expect The old partition table is back
+expect /SYSTEM/>
+sendline install -undo */OLDTABLE.1
+expect has been changed since
+expect /SYSTEM/>
+sendline bye
+exited
+samewin WIN 0

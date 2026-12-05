@@ -11,9 +11,12 @@
 ;   disk_scan       list the block devices again
 ;   disk_info       one device's size, flags, disk and volume (DOS_DISKINFO)
 ;   disk_read       read blocks                               (DOS_READBLOCK)
+;   disk_part       where a partition is, and whose           (DOS_PARTINFO)
 ; ===========================================================================
 
-DISK_MAX        = 16
+DISK_MAX        = 64
+OWN_DISK        = 1                     ; what disk_internal says
+OWN_SYSTEM      = 2
 BOUNCE_PAGES    = 16                    ; 64 KB: the most one read can bring
 
 section '.text' code executable readable
@@ -29,6 +32,17 @@ disk_scan:
         call    fw_find_handles
         mov     [DiskCount], rax
         add     rsp, 40
+        ret
+
+; disk_connect: DOS_CONNECT. Have the firmware find every disk, then look for
+; devices and volumes again.
+disk_connect:
+        sub     rsp, 40
+        call    fw_connect_disks
+        call    cache_forget_all
+        call    disk_scan
+        call    vol_scan
+        lea     rsp, [rsp + 40]
         ret
 
 ; disk_io: RCX = a device number. Returns RAX = its Block I/O protocol,
@@ -57,7 +71,8 @@ disk_io:
 ; disk_info: DOS_DISKINFO. RCX = a device number (0 looks for devices
 ; again first), RDX = a record (DI_SIZE bytes) to fill:
 ;   DI.Blocks     how many blocks       DI.BlockSize  bytes in each
-;   DI.Flags      DISK_PARTITION, DISK_REMOVABLE, DISK_READ_ONLY, DISK_NO_MEDIA
+;   DI.Flags      DISK_PARTITION, DISK_REMOVABLE, DISK_READ_ONLY, DISK_NO_MEDIA,
+;                 DISK_INTERNAL
 ;   DI.Parent     for a partition, the number of the disk it's on (or -1)
 ;   DI.Name       the volume on it, if SP-DOS has one ("" if not)
 ; Carry set (ERR_NO_DISK) past the last device.
@@ -103,6 +118,13 @@ disk_info:
         or      eax, DISK_NO_MEDIA
 .present:
         mov     [rdi + DI.Flags], rax
+        mov     rcx, rbx                ; one of the PC's own? (chapter 25)
+        call    disk_internal
+        test    rax, rax
+        jz      .theirs
+        or      qword [rdi + DI.Flags], DISK_INTERNAL
+.theirs:
+        mov     rax, [rdi + DI.Flags]
         mov     qword [rdi + DI.Parent], -1
         test    eax, DISK_PARTITION
         jz      .name
@@ -305,11 +327,16 @@ disk_write:
         call    disk_io
         jc      .out
         mov     rbx, rax                ; RBX = the Block I/O protocol
-        cmp     qword [Guard], 0        ; one of the PC's own disks, while
-        je      .unguarded              ; GUARD is on? (chapter 25)
-        mov     rcx, rdx
-        call    disk_internal
+        mov     rcx, rdx                ; one that GUARD protects now?
+        call    disk_internal           ; (chapter 25)
         test    rax, rax
+        jz      .unguarded
+        mov     rdx, [Guard]
+        cmp     eax, OWN_SYSTEM
+        jne     .which
+        mov     rdx, [GuardSystem]
+.which:
+        test    rdx, rdx
         jz      .unguarded
         mov     eax, ERR_GUARDED
         stc
@@ -374,8 +401,12 @@ disk_write:
 ; @book-begin internal
 ; ---------------------------------------------------------------------------
 ; disk_internal: RCX = a block device's handle (a disk or a partition).
-; Returns RAX = 1 if it's one of the PC's own disks, which GUARD protects
-; (chapter 25), or 0.
+; Returns RAX = OWN_DISK if it's one of the PC's own disks, which GUARD
+; protects (chapter 25), OWN_SYSTEM if it's the partition INSTALL made for
+; SP-DOS itself, which GUARD SYSTEM protects, or 0.
+;
+; The partitions INSTALL made for data are never protected. It gave them, and
+; the one for the system, a GUID that disk_part knows.
 ;
 ; "The PC's own" means: not removable, not on USB, and not the volume
 ; SP-DOS started from. Removable alone isn't enough, because many USB
@@ -390,6 +421,14 @@ disk_internal:
         push    rsi
         sub     rsp, 40
         mov     rbx, rcx                ; RBX = the handle
+        call    part_node               ; a partition INSTALL made?
+        call    part_kind
+        mov     esi, OWN_SYSTEM
+        cmp     eax, PART_SYSTEM
+        je      .is
+        cmp     eax, PART_DATA
+        je      .no
+        mov     esi, OWN_DISK
         call    fw_boot_volume          ; never the volume we started from
         jc      .not_boot
         cmp     rax, rbx
@@ -426,7 +465,8 @@ disk_internal:
         add     rax, rcx
         jmp     .node
 .yes:
-        mov     eax, 1
+.is:
+        mov     eax, esi
         jmp     .out
 .no:
         xor     eax, eax
@@ -438,20 +478,173 @@ disk_internal:
 ; @book-end
 
 ; ---------------------------------------------------------------------------
+; part_node: RCX = a block device's handle. Returns RAX = the last step of
+; its device path that says "a partition of a hard disk" (type 4, sub-type
+; 1), or 0. The firmware writes into it what the partition table says:
+;   4 the partition's number   8 its first block   16 how many blocks
+;   24 its GUID                41 2 if that really is a GUID (so: GPT)
+; ---------------------------------------------------------------------------
+part_node:
+        sub     rsp, 40
+        call    fw_device_path
+        xor     edx, edx                ; RDX = the one found
+        test    rax, rax
+        jz      .end
+.node:
+        movzx   ecx, word [rax]         ; type and sub-type
+        cmp     cl, 0x7F
+        je      .end
+        movzx   r8d, word [rax + 2]     ; its length
+        cmp     r8d, 4
+        jb      .end
+        cmp     ecx, 0x0104
+        jne     .step
+        cmp     r8d, 42
+        jb      .step
+        mov     rdx, rax
+.step:
+        add     rax, r8
+        jmp     .node
+.end:
+        mov     rax, rdx
+        add     rsp, 40
+        ret
+
+; part_kind: RAX = what part_node gave. Returns EAX = PART_SYSTEM or
+; PART_DATA for a partition INSTALL made, or PART_OTHER. INSTALL's GUIDs are
+; 5350444F-5353-8001 or -8002, then 8 bytes at random. (The 8 is the version
+; of GUID that everyone may fill in as they like.)
+part_kind:
+        test    rax, rax
+        jz      .other
+        cmp     byte [rax + 41], 2
+        jne     .other
+        cmp     dword [rax + 24], SPDOS_GUID1
+        jne     .other
+        cmp     word [rax + 28], SPDOS_GUID2
+        jne     .other
+        movzx   ecx, word [rax + 30]
+        mov     eax, PART_SYSTEM
+        cmp     ecx, 0x8000 + PART_SYSTEM
+        je      .out
+        mov     eax, PART_DATA
+        cmp     ecx, 0x8000 + PART_DATA
+        je      .out
+.other:
+        mov     eax, PART_OTHER
+.out:
+        ret
+
+; ---------------------------------------------------------------------------
+; disk_part: DOS_PARTINFO. RCX = a device number, RDX = a record (PI_SIZE
+; bytes) to fill in. Carry set (ERR_NO_DISK) if there's no such device or it
+; isn't a partition of a disk.
+; ---------------------------------------------------------------------------
+disk_part:
+        push    rdi
+        sub     rsp, 32
+        mov     rdi, rdx
+        call    disk_io
+        jc      .out
+        mov     rcx, rdx
+        call    part_node
+        test    rax, rax
+        jz      .none
+        mov     rdx, rax
+        mov     rcx, [rdx + 8]
+        mov     [rdi + PI.Start], rcx
+        mov     rcx, [rdx + 16]
+        mov     [rdi + PI.Blocks], rcx
+        mov     rcx, [rdx + 24]
+        mov     [rdi + PI.Guid], rcx
+        mov     rcx, [rdx + 32]
+        mov     [rdi + PI.Guid + 8], rcx
+        mov     ecx, [rdx + 4]
+        mov     [rdi + PI.Number], rcx
+        call    part_kind
+        mov     [rdi + PI.Kind], rax
+        clc
+        jmp     .out
+.none:
+        mov     eax, ERR_NO_DISK
+        stc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     rdi
+        ret
+
+; ---------------------------------------------------------------------------
+; disk_name: DOS_DISKNAME. RCX = a device number, RDX = a buffer of 64 bytes:
+; the disk's own name ("QEMU HARDDISK"), or "" if it doesn't say.
+; ---------------------------------------------------------------------------
+disk_name:
+        push    rdi
+        sub     rsp, 32
+        mov     rdi, rdx
+        mov     byte [rdi], 0
+        call    disk_io
+        jc      .out
+        mov     rcx, rdx
+        mov     rdx, rdi
+        call    fw_disk_name
+        clc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     rdi
+        ret
+
+; ---------------------------------------------------------------------------
+; disk_boot_add: DOS_BOOTADD. RCX = the device number of a partition with
+; SP-DOS on it, RDX = 1 to have the PC start it first, 0 to put it at the end
+; of the PC's list (if it isn't in it yet). Carry set: ERR_NO_DISK, or the
+; firmware's error.
+; ---------------------------------------------------------------------------
+disk_boot_add:
+        push    rdi
+        sub     rsp, 32
+        mov     rdi, rdx
+        call    disk_io
+        jc      .out
+        mov     rcx, rdx
+        call    part_node
+        test    rax, rax
+        jz      .none
+        mov     rcx, rax
+        mov     rdx, rdi
+        call    fw_boot_add
+        jmp     .out
+.none:
+        mov     eax, ERR_NO_DISK
+        stc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     rdi
+        ret
+
+; ---------------------------------------------------------------------------
 ; disk_guard: DOS_GUARD. RCX = 1 to protect the PC's own disks, 0 to allow
-; writing to them, -1 to just ask. Returns RAX = 1 protected, 0 not.
+; writing to them, 3 to protect SP-DOS's own partition, 2 to allow writing to
+; it, -1 to just ask. Returns RAX = 1 if the PC's disks are protected, 0 if
+; not, and RDX = the same for SP-DOS's own partition.
 ; ---------------------------------------------------------------------------
 disk_guard:
         cmp     rcx, -1
         je      .ask
-        cmp     rcx, 1
+        cmp     rcx, 3
         ja      .bad
-        mov     [Guard], rcx
+        lea     rax, [Guard]
+        test    ecx, 2
+        jz      .set
+        lea     rax, [GuardSystem]
+.set:
+        and     ecx, 1
+        mov     [rax], rcx
         sub     rsp, 40
         call    fat_guard_all           ; every mounted volume, again
         add     rsp, 40
 .ask:
         mov     rax, [Guard]
+        mov     rdx, [GuardSystem]
         clc
         ret
 .bad:
@@ -545,5 +738,6 @@ section '.data' data readable writeable
 
 DiskCount       dq      0
 Guard           dq      1               ; 1: the PC's own disks are protected
+GuardSystem     dq      1               ; 1: SP-DOS's own partition is
 DiskHandles     dq      DISK_MAX dup 0
 Bounce          dq      0               ; our 64 KB buffer for reading

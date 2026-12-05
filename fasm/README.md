@@ -20,13 +20,13 @@ MIT license doesn't apply to those files, or to the copy of FASM inside
 ## Using it
 
 ```
-SET INCLUDE=/SRC/include
-FASM /SRC/src/programs/hello.asm /DATA/HELLO.SPX
+FASM */SRC/src/programs/hello.asm /DATA/HELLO.SPX
 ```
 
 The options are the Linux version's: `-m` (memory in KB; 32 MB unless given),
 `-p`, `-d NAME=value` and `-s`. `INCLUDE` is a list of folders to look in,
-separated by semicolons. `\` in a pathname counts as `/`, so SP-DOS's source
+separated by semicolons. If it isn't set, they're the ones with include files
+in `*/SRC`, where a stick made by `tools\mkusb.ps1` has SP-DOS's source. `\` in a pathname counts as `/`, so SP-DOS's source
 assembles as it is.
 
 To build all of SP-DOS this way, see [selfbuild](../selfbuild/README.md).

@@ -124,13 +124,11 @@ open_path:
         jc      .missing
         test    ebx, FILE_MODE_WRITE    ; to write on one of the PC's own
         jz      .open                   ; disks, GUARD has to be off
-        cmp     qword [Guard], 0        ; (chapter 25)
-        je      .open
-        test    qword [rax + VOL.Flags], VOL_INTERNAL
-        jz      .open
-        mov     eax, ERR_GUARDED
-        stc
-        jmp     .out
+        mov     [rsp + 32], rax         ; (chapter 25)
+        mov     rdx, [rax + VOL.Flags]
+        call    vol_guarded
+        jc      .out
+        mov     rax, [rsp + 32]
 .open:
         mov     rcx, [rax + VOL.Root]
         lea     rdx, [OpenFw]

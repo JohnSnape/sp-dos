@@ -1,0 +1,135 @@
+.H1 Getting Started with SP-DOS
+For SP-DOS version 0.30. Copyright © 2026 John Snape. You may copy this file along with SP-DOS. It may not be printed for sale or sold without permission.
+SP-DOS is a small operating system that starts from a USB stick. This guide takes you from the download to your first commands, in five steps:
+.NL1 Download the disk image.
+.NL Put it on a USB stick.
+.NL Start the PC from the stick.
+.NL Turn Secure Boot off, if the PC refuses the stick.
+.NL Try SP-DOS.
+It takes about a quarter of an hour. Nothing is installed on the PC. Take the stick out, start the PC again, and Windows is back.
+.H2 What you need
+.BL A PC with a 64-bit Intel or AMD processor and UEFI firmware. Nearly every PC made since about 2012 has both. PCs with an ARM processor, and Macs with Apple's own chips, can't run SP-DOS.
+.BL A USB stick of 64 MB or more. Everything on it will be erased, so use one you don't need.
+.BL A PC with Windows, macOS or Linux to prepare the stick with. It can be the same one.
+.H1 Step 1: Download the Disk Image
+.NL1 Open this address in a web browser: https://github.com/JohnSnape/sp-dos/blob/main/image/sp-dos-usb.zip
+.NL Choose the download button, an arrow pointing down, on the right above the file. Its name is "Download raw file". Your browser saves `sp-dos-usb.zip`, which is a little over 1 MB.
+.NL Unpack it. In Windows, right-click the file, choose Extract All, and then Extract.
+You now have a folder with the file `sp-dos-usb.img` in it, which is 65 MB. It's a *disk image*: a copy of a whole USB stick in one file.
+.H1 Step 2: Put It on the USB Stick
+Copying the image onto the stick as a file doesn't work. The PC would see a stick with a file on it. A program for disk images unpacks it, so that the stick becomes what's in the image. There are two good free ones. You need only one of them.
+.NOTE This erases everything on the stick. Unplug other USB sticks and drives first, so that you can't choose the wrong one.
+.H2 With Rufus, on Windows
+.NL1 Download Rufus from https://rufus.ie and start it.
+.NL Plug in the stick. Rufus shows it under Device. Check that the name and the size are your stick's.
+.NL Choose SELECT, and then the file `sp-dos-usb.img`.
+.NL Leave the other settings as they are, and choose START. If Rufus asks how to write the image, choose the DD mode.
+.NL Rufus warns that everything on the stick will be erased. Choose OK, and wait until it says READY.
+.H2 With balenaEtcher, on Windows, macOS or Linux
+.NL1 Download balenaEtcher from https://etcher.balena.io and start it.
+.NL Choose Flash from file, and then `sp-dos-usb.img`.
+.NL Choose Select target, and then your stick.
+.NL Choose Flash, and wait until it's done.
+.H2 Afterward
+Windows may say that the stick has to be formatted before you can use it. Choose Cancel. It only means that Windows doesn't know what to do with it. Formatting would erase SP-DOS again.
+The stick seems to have only 64 MB now, whatever its size is. That's normal. To use it for something else one day, format it.
+.H1 Step 3: Start the PC from the Stick
+A PC normally starts from its hard drive. You have to tell it to use the stick this time. There are two ways. Either one is for this start only, and the next time the PC starts from its hard drive as always.
+Save your work in other programs first, because the PC has to restart.
+.H2 With a key
+.NL1 Plug in the stick.
+.NL In Windows, choose Restart. Shut down isn't the same: Windows may keep a part of itself for the next start, and then the key may not work.
+.NL As soon as the screen goes dark, press the key for the boot menu again and again, about twice a second, until a menu appears.
+.NL Choose the USB stick with the arrow keys, and press Enter.
+The key depends on who made the PC:
+.TABLE
+Maker | Usual key
+Acer, Dell, Gigabyte, Lenovo | F12
+ASUS | F8 on desktops, Esc on laptops
+ASRock, MSI | F11
+HP | Esc, and then F9
+.END
+On many laptops, hold down the key marked Fn as well. If none of this works, search the web for the name of your PC and "boot menu key".
+The stick may be there twice, once with `UEFI:` in front of its name. Choose that one.
+.H2 From Windows
+If the key won't work, Windows can open the menu for you. In Windows 11:
+.NL1 Plug in the stick.
+.NL Open Settings, then System, then Recovery.
+.NL Next to Advanced startup, choose Restart now.
+.NL On the blue screen, choose Use a device, and then the USB stick. On some PCs it's called EFI USB Device.
+In Windows 10, Advanced startup is in Settings, under Update & Security, and then Recovery.
+.H2 What should happen
+After a few seconds, the screen shows this, with your own PC's processor and memory:
+.FIG images/first-screen.png SP-DOS's first screen
+Then go on with step 5. If the PC shows a message about security, goes back to the menu, or simply starts Windows, go on with step 4.
+.H1 Step 4: If the PC Refuses: Secure Boot
+Most PCs check every system before they start it. This is called Secure Boot. They only accept systems that are signed with a key they know, and those keys are Microsoft's on most PCs. SP-DOS isn't signed, so Secure Boot has to be off while you use it.
+It's a normal setting of the PC, and you can turn it on again at any time. While it's off, the PC doesn't check what it starts, so don't start it from sticks you don't trust.
+If the PC belongs to your school or your employer, ask them first. They may have locked this setting, and they may need it on.
+.H2 First: the BitLocker recovery key
+.NOTE Don't skip this if the PC has Windows on it. If Windows has encrypted the drive, it may ask for a recovery key the next time it starts. Without the key, you can't get to your files.
+Encryption is often on without anyone having chosen it, above all on laptops with Windows 11. The key has 48 digits. If you use Windows with a Microsoft account, it's usually saved there: https://account.microsoft.com/devices/recoverykey shows it. In Windows, you can also search for "BitLocker" or "Device encryption" in Settings, to see whether the drive is encrypted at all. Write the key down on paper, or save it somewhere other than this PC.
+.H2 Opening the setup screens
+The setting is in the PC's own setup screens, often called the BIOS. From Windows 11:
+.NL1 Open Settings, then System, then Recovery.
+.NL Next to Advanced startup, choose Restart now.
+.NL Choose Troubleshoot, then Advanced options, then UEFI Firmware Settings, and then Restart.
+Or press a key right after switching on, again and again. F2 and Del are the most common. It's F10 on many HP PCs, and F1 on some from Lenovo.
+.H2 Turning it off
+.NL1 Look for Secure Boot. It's usually on a page called Security, Boot or Authentication.
+.NL Change it to Disabled, or Off.
+.NL Look for "Save and exit", which is often F10, and confirm it.
+.NL Go back to step 3, and choose the stick again.
+Every maker's screens are different. These are the usual surprises:
+.TABLE
+What you see | What to do
+The setting is gray and can't be changed | Set a supervisor or administrator password on the Security page, and try again. Write that password down. You can remove it later
+There's no Disabled, only a kind of system | Choose "Other OS" instead of "Windows UEFI mode"
+There's a setting called CSM or Legacy | Leave it off, or choose UEFI. SP-DOS can't start in the old way
+The stick isn't in the boot menu | Look for a setting such as "USB Boot" or "F12 Boot Menu", and turn it on
+The PC asks you to type a code after the restart | It wants to be sure that it's you. Type the digits it shows, and press Enter
+.END
+.H2 Turning it on again
+When you've finished with SP-DOS, open the same screens and change Secure Boot back to Enabled. Windows works with it on or off. Some games for Windows need it on.
+.H1 Step 5: Your First Ten Minutes
+The line that ends with `>` is the prompt. It shows where you are: the top folder of the stick, which is called SYSTEM. Type a command and press Enter. Capitals and small letters are the same.
+.H2 If the letters are too small or too large
+`MODE` lists the sizes your PC has. Type `MODE` and one of the numbers, such as:
+.CODE
+MODE 2
+.END
+If the screen stays black, type `MODE 0` and press Enter, even though you can't see it. `MODE -G` lists finer choices. The User's Guide explains them.
+.H2 Things to type
+.TABLE
+Type this | And you get
+`HELP` | The list of commands. `HELP COPY` explains one of them
+`CATALOG` | What's on the stick
+`SYSINFO` | What SP-DOS knows about your PC
+`FILES` | Two folders side by side. The arrows move, Enter opens, and Esc leaves
+`BASIC */EXAMPLES/BASIC/11-MAZE` | A game. The arrow keys steer, and Esc ends it
+`BASIC -E */EXAMPLES/BASIC/01-HELLO` | A program you can change yourself. F5 runs it
+`EDIT NOTES.TXT` | A text editor. F2 saves, and Esc leaves
+`SPWRITE -V */DOCS/GUIDE` | The User's Guide. Page Down goes on, and Esc leaves
+.END
+The `*` at the start of a path stands for the disk SP-DOS started from.
+.H2 Your hard drive
+SP-DOS doesn't write to the disks inside the PC unless you tell it to. The command `GUARD OFF` would allow it, and the program INSTALL puts SP-DOS on a hard drive. Leave both alone until you've read about them.
+.H2 Stopping
+Type `BYE`, and the PC switches off. Take out the stick. The next time you switch the PC on, Windows starts as always.
+.H1 If Something's Wrong
+.TABLE
+What happens | What to try
+Windows starts as if the stick weren't there | Use the way through Windows in step 3. If the stick isn't in the menu, try another USB port, directly on the PC and not on a hub
+A message such as "Secure Boot Violation" or "Invalid signature" | Step 4: Secure Boot is still on
+You choose the stick, and the menu comes right back | The same: it's nearly always Secure Boot
+"No bootable device" | The stick wasn't written as an image. Do step 2 again
+The screen goes black and stays black | Wait half a minute, switch off, and try again. If there are two screens, try with only the laptop's own
+The keyboard does nothing | Plug a USB keyboard straight into the PC. Some wireless and Bluetooth keyboards only work once Windows is running
+Windows asks for a recovery key | Type the 48 digits from step 4
+.END
+.H2 Where to go from here
+.BL **The User's Guide** explains SP-DOS from the beginning, and has every command in it.
+.BL **The SP Basic manual** teaches you to program, even if you've never done it.
+.BL The other manuals are about SP-Write, FILES, FONTEDIT, SP Procedure and INSTALL.
+.BL **The book** *SP-DOS: Building a 64-Bit Operating System from Scratch* shows how SP-DOS was written, from the first instruction on. Its first five chapters are free.
+All of them, except the whole book, are at https://github.com/JohnSnape/sp-dos in the folder `docs`.

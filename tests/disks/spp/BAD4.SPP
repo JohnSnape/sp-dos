@@ -1,0 +1,5 @@
+PROCEDURE
+DECLARE &N INTEGER
+WRITE "x"
+ASSIGN &N = 
+    "abc"

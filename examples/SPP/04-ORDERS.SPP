@@ -1,0 +1,49 @@
+PROCEDURE  04-ORDERS: a form that adds lines to a file
+* ==========================================================================
+* Each order becomes one line of ORDERS.TXT, in the folder you're in. Every
+* part has its own place in the line, so 05-REPORT can find it again:
+*     1-10 the date    12-41 the customer    43-48 how many    50-69 what
+* ==========================================================================
+
+DECLARE &KEY, &COUNT, &LINES AS INTEGER
+DECLARE &CUSTOMER AS STRING (30), &WHAT AS STRING (20)
+DECLARE &DATE AS STRING (10), &LINE AS STRING (69)
+DECLARE &REMARK AS STRING (60)
+
+EXTRACT &DATE = DATE
+
+NEXT:
+PROMPT PFKEY = &KEY,
+   CENTER BRIGHT "A NEW ORDER";;
+   "Date    ", UPLOW &DATE;
+   "Customer", UPLOW &CUSTOMER;
+   "How many", NUMERIC &COUNT;
+   "What    ", UPPER &WHAT;;
+   CENTER BRIGHT &REMARK;;
+   CENTER BRIGHT "Enter", "Keep it   ", BRIGHT "F10", "Leave"
+IF &KEY EQ 10 GOTO DONE
+
+IF &CUSTOMER EQ "" OR &WHAT EQ "" OR &COUNT LE 0 GOTO INCOMPLETE
+
+ASSIGN &LINE = &DATE
+ASSIGN &LINE(12,30) = &CUSTOMER
+ASSIGN &LINE(43,6)  = &COUNT
+ASSIGN &LINE(50,20) = &WHAT
+WRITE &LINE TO ORDERS.TXT
+
+ASSIGN &REMARK = "Kept: " !! &COUNT !! " " !! &WHAT
+ASSIGN &CUSTOMER = ""
+ASSIGN &COUNT = 0
+ASSIGN &WHAT = ""
+GOTO NEXT
+
+INCOMPLETE:
+ASSIGN &REMARK = "Please fill in every line."
+GOTO NEXT
+
+DONE:
+EXTRACT &LINES = RECORDS USED BY ORDERS.TXT
+IF &LINES LT 0 WRITE "There are no orders yet."
+IF &LINES GE 0 WRITE "ORDERS.TXT has " !! &LINES !! " orders now."
+
+* Try this: add the price. Then 05-REPORT can multiply.

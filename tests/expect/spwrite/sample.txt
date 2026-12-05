@@ -1,0 +1,54 @@
+Opening a File
+
+Before a program can read a file, it has to ask ProDOS to open it. The OPEN call takes a pathname and a buffer address, and hands back a reference number that every later call uses.[1]
+
+The buffer must start on a page boundary. Use JSR MLI to make the call, and check both flags.
+
+The Parameter List
+
+Text can be red, blue or green with bold inside. A literal *star*, a [bracket] and a {brace}.
+
+* First bullet item
+* Second bullet item with italic
+1. Numbered one
+2. Numbered two
+
+A body paragraph between list items.
+
+3. Numbered three, continuing
+1. New list, back to one
+2. New list two
+
+A Listing
+
+         JSR MLI         ;call ProDOS
+         DFB $C8         ;OPEN
+         DA  PARMS
+
+LOOP     LDA #$00
+        TAB     INDENTED
+
+Notes
+
+A block quotation, set off from the text.
+
+A note or callout paragraph.
+
+Figure 3-1: The disk map
+
+[Figure: diskmap.png]
+
+Command  Meaning
+.H1      Main heading
+.CODE    Program listing
+
+A sidebar paragraph inside a box.
+
+A heading inside the box
+
+Second Chapter Heading On Its Own Line
+
+Final body paragraph with an index entry.
+
+Notes
+[1] The reference number is a single byte, from 1 to 8.

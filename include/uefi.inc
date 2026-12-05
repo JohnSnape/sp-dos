@@ -150,7 +150,9 @@ EVT_NOTIFY_SIGNAL       = 0x00000200
 TIMER_PERIODIC          = 1
 TPL_APPLICATION         = 4
 TPL_CALLBACK            = 8
+BOOT_SERVICES.Stall             = 248   ; (Microseconds)
 BOOT_SERVICES.SetWatchdogTimer  = 256   ; (Timeout, Code, DataSize, Data)
+BOOT_SERVICES.LocateDevicePath  = 184   ; (&Guid, &Path, &Handle)
 BOOT_SERVICES.ConnectController = 264  ; (Handle, Driver, RemainingPath, Recursive)
 BOOT_SERVICES.DisconnectController = 272 ; (Handle, Driver, Child)
 
@@ -178,6 +180,20 @@ BOOT_SERVICES.HandleProtocol    = 152   ; (Handle, &Guid, &Interface)
 BOOT_SERVICES.LocateHandleBuffer = 312  ; (SearchType, &Guid, Key, &Count, &Buffer)
 BY_PROTOCOL             = 2             ; LocateHandleBuffer: every handle with...
 BOOT_SERVICES.LocateProtocol    = 320   ; (&Guid, 0, &Interface): the first one
+
+; EFI_GRAPHICS_OUTPUT_PROTOCOL: the screen as pixels.
+GRAPHICS.QueryMode              = 0     ; (This, Mode, &Size, &Info)
+GRAPHICS.SetMode                = 8     ; (This, Mode)
+GRAPHICS.Blt                    = 16    ; (This, Pixels, What, SourceX, SourceY,
+                                        ;       X, Y, Width, Height, Stride)
+GRAPHICS.Mode                   = 24    ; the address of its mode's record
+BLT_MOVE                        = 3     ; Blt: copy from one place on the screen
+                                        ; to another (the rest: dos.inc)
+GRAPHICS_MODE.MaxMode           = 0     ; 32 bits: how many modes there are
+GRAPHICS_MODE.Mode              = 4     ; 32 bits: the one in use
+GRAPHICS_MODE.Info              = 8     ; the address of more about it
+GRAPHICS_INFO.Width             = 4     ; 32 bits
+GRAPHICS_INFO.Height            = 8     ; 32 bits
 
 ; EFI_DEVICE_PATH_TO_TEXT_PROTOCOL (chapter 25).
 PATH_TO_TEXT.ConvertDevicePathToText = 8 ; (Path, DisplayOnly, AllowShortcuts)
@@ -249,6 +265,7 @@ EFI_SPDOS_GUARDED       = 0xC000000000000001
 RUNTIME_SERVICES.GetTime        = 24    ; (&Time, &Capabilities or 0)
 RUNTIME_SERVICES.SetTime        = 32    ; (&Time)
 RUNTIME_SERVICES.GetVariable    = 72    ; (Name, &Guid, &Attributes, &Size, Data)
+RUNTIME_SERVICES.SetVariable    = 88    ; (Name, &Guid, Attributes, Size, Data)
 RUNTIME_SERVICES.ResetSystem    = 104   ; (Type, Status, DataSize, Data)
 RESET_COLD              = 0             ; restart the computer
 RESET_SHUTDOWN          = 2             ; switch it off

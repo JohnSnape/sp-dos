@@ -1,0 +1,75 @@
+Odd & <Unusual> "Things" with 'quotes' — and dashes – in a heading
+
+Arrows → and ←, Greek αβγ, an emoji 😀, math ≤ ≠, café, “curly”, €5, a no-break space.
+
+One * alone, two ** alone, 3 * 4 * 5, abc, *un closed and **also not.
+
+All three then bold with italic inside and italic **with bold* inside*.
+
+code with * and ** and \\ and then unclosed
+
+Escapes: * ` [ ] | . # ^ { } \ \x \
+
+.H1 This isn't a heading.
+
+   Leading spaces, and trailing ones.
+
+        A tab   in the middle.
+
+Indexed.
+
+Nested [1] note.[2]
+
+Here is a bold link and plain, nowhere.
+
+red bold and blue inside again after.
+
+* A tab after the command
+* lower case works
+
+The quote's text is on the next line.
+
+One          Two  Three
+a            b c  d | e
+only one
+1            2    3      4
+empty first
+[3] x        y    z
+
+Single row  here
+
+plain < & > "text"
+  bold code and * a star ** two
+.END
+        .END after a tab isn't
+.# not a comment here
+
+
+In the box.
+
+code in a box
+
+t  in box
+
+* bullet in the box
+
+[Figure: picture.png]
+
+With a caption
+
+[Figure: picture2.png]
+
+A figure header
+
+1. Starts a list without NL1
+1. one
+2. two
+
+Last & Least
+
+The end, with no line end
+
+Notes
+[1] a footnote with bold, code, red and a link.
+[2] Second [brackets] inside.
+[3] note in a cell

@@ -6,8 +6,9 @@ bootfiles mode0
 # A blank disk QEMU attaches inside the PC: one of "this PC's own" disks.
 image DATA
 timeout 60
-expect SP-DOS version \d+\.\d+
 expect Text mode 0: 80 x 25
+expect SP-DOS version \d+\.\d+
+expect Screen +80 x 25
 expect /SYSTEM/>
 
 sendline sysinfo
@@ -16,7 +17,7 @@ expect UEFI version: 2\.\d
 expect Secure Boot:  off \(setup mode: no keys set up\)
 expect Processor:    \S
 expect Memory:       [\d,]+ MB, [\d,]+ MB free
-expect Screen:       80 x 25, text mode 0 of \d+ \(see MODE\)
+expect Screen:       80 x 25 letters, \d+ x \d+ pixels, text mode 0 of \d+ \(see MODE\)
 expect Started from: PciRoot\(0x0\)/Pci\(0x\w+,0x0\)/HD\(1,MBR
 expect SP-DOS file:  .EFI.BOOT.BOOTX64\.EFI
 expect SP-DOS:       version 0\.\d\d
@@ -30,7 +31,7 @@ sendline mode 2
 expect Text mode 2: 100 x 31
 expect /SYSTEM/>
 sendline sysinfo
-expect Screen:       100 x 31, text mode 2 of
+expect Screen:       100 x 31 letters, \d+ x \d+ pixels, text mode 2 of
 expect /SYSTEM/>
 sendline mode 1
 expect This screen has no text mode 1\. Type MODE for the list\.

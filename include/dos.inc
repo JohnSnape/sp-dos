@@ -72,6 +72,8 @@ PREFIX_WORK     = 11
 VOL_BOOT        = 1     ; DOS_VOLUME flag: SP-DOS started from this volume
 VOL_INTERNAL    = 2     ; DOS_VOLUME flag: on one of the PC's own disks
                         ;       (chapter 25: protected while GUARD is on)
+VOL_SYSTEM      = 4     ; DOS_VOLUME flag: the partition INSTALL made for SP-DOS
+                        ;       (protected while GUARD SYSTEM is on)
 
 ; --- 0x30 Files -------------------------------------------------------------
 ; Handles 0, 1 and 2 are the keyboard, the screen and the screen (errors).
@@ -94,9 +96,9 @@ DOS_RENAME      = 0x3C  ; RCX = pathname, RDX = new name (same folder), or
                         ;       a new pathname on the same volume (moves it), or
                         ;       RCX = /VOLUME, RDX = /NEWNAME
 DOS_SETATTR     = 0x3D  ; RCX = pathname, RDX = attributes on, R8 = attributes off
-DOS_REDIRECT    = 0x3E  ; RCX = 0 or 1, RDX = an open file's handle: from now on
+DOS_REDIRECT    = 0x3E  ; RCX = 0, 1 or 2, RDX = an open file's handle: from now on
                         ;       handle RCX is that file
-DOS_RESTORE     = 0x3F  ; RCX = 0 or 1: close the file, back to the console
+DOS_RESTORE     = 0x3F  ; RCX = 0, 1 or 2: close the file, back to the console
 FILE_READ_ONLY  = 0x01  ; (attributes: as the firmware numbers them)
 FILE_DIRECTORY  = 0x10
 STDIN           = 0
@@ -149,6 +151,7 @@ DISK_REMOVABLE  = 1
 DISK_READ_ONLY  = 2
 DISK_PARTITION  = 4
 DISK_NO_MEDIA   = 8
+DISK_INTERNAL   = 16    ; one of the PC's own disks, which GUARD protects
 
 ; --- Real PCs (chapter 25) -------------------------------------------------
 DOS_SYSINFO     = 0x56  ; RCX = an SI_SIZE record (below): facts about the
@@ -158,7 +161,9 @@ DOS_TEXTMODE    = 0x57  ; RCX = a text mode -> RAX = columns, RDX = rows
                         ;       -> RAX = the mode in use, RDX = how many
 DOS_SETMODE     = 0x58  ; RCX = a text mode: switch to it (clears the screen)
 DOS_GUARD       = 0x59  ; RCX = 1 protect the PC's own disks, 0 don't,
-                        ;       -1 just ask -> RAX = 1 protected, 0 not
+                        ;       3 protect SP-DOS's own partition, 2 don't,
+                        ;       -1 just ask -> RAX = 1 protected, 0 not;
+                        ;       RDX = the same for SP-DOS's own partition
 ; DOS_SYSINFO's record (chapter 25).
 SI.Vendor       = 0     ; who made the firmware (up to 63 characters + 0)
 SI.FwRevision   = 64    ; 32 bits: their own revision number
@@ -170,7 +175,26 @@ SI.BootDevice   = 80    ; the device SP-DOS started from, as a device path
 SI.BootFile     = 336   ; SP-DOS's own file on it (up to 127 characters + 0)
 SI_SIZE         = 464
 
-DOS_FUNCTIONS   = 0x5A  ; one more than the highest number so far
+; --- Waiting and drawing ---------------------------------------------------
+DOS_WAIT        = 0x5A  ; RCX = how long to wait, in microseconds
+DOS_GFXINFO     = 0x5B  ; -> RAX = the screen's width in pixels, RDX = its height
+                        ;       (carry: this PC can't draw pixels)
+DOS_BLT         = 0x5C  ; RCX = a BL_SIZE record (below): copy or fill a
+                        ;       rectangle of pixels on the screen
+; DOS_BLT's record. Each pixel is 32 bits, 0x00RRGGBB.
+BL.Pixels       = 0     ; the address of the pixels in memory
+BL.What         = 8     ; one of the three below
+BL.X            = 16    ; where on the screen, from its top left corner
+BL.Y            = 24
+BL.Width        = 32
+BL.Height       = 40
+BL.Stride       = 48    ; from one row of pixels to the next, in bytes
+BL_SIZE         = 56
+BLT_FILL        = 0     ; fill the rectangle with the first pixel
+BLT_READ        = 1     ; copy from the screen to memory
+BLT_DRAW        = 2     ; copy from memory to the screen
+
+DOS_FUNCTIONS   = 0x67  ; one more than the highest number so far
 
 ; ---------------------------------------------------------------------------
 ; dos: make an SP-DOS call in one line, like the uefi macro.
@@ -202,3 +226,52 @@ common
         mov     eax, function
         call    dos_call
 }
+
+; --- Partitions (INSTALL) ----------------------------------------------------
+DOS_DISKNAME    = 0x5D  ; RCX = device, RDX = buffer (64) -> the disk's own name,
+                        ;       such as "QEMU HARDDISK", or ""
+DOS_PARTINFO    = 0x5E  ; RCX = device, RDX = a PI_SIZE record (below);
+                        ;       carry: not a partition of a disk
+DOS_BOOTADD     = 0x5F  ; RCX = the device of a partition with SP-DOS on it: put
+                        ;       it on the PC's list of things to start, RDX = 1
+                        ;       first, 0 last
+DOS_CONNECT     = 0x60  ; have the firmware look for every disk in and on the PC
+                        ;       (many only wake up the one they start from),
+                        ;       then look for volumes again
+; DOS_PARTINFO's record.
+PI.Start        = 0     ; its first block on the disk
+PI.Blocks       = 8     ; how many blocks
+PI.Number       = 16    ; its number on the disk, from 1
+PI.Kind         = 24    ; one of these three
+PI.Guid         = 32    ; its own GUID (16 bytes; for an old table, less)
+PI_SIZE         = 48
+PART_OTHER      = 0
+PART_SYSTEM     = 1     ; INSTALL made it for SP-DOS
+PART_DATA       = 2     ; INSTALL made it for data
+SPDOS_GUID1     = 0x5350444F    ; how the GUIDs of those two start
+SPDOS_GUID2     = 0x5353
+
+; --- The screen's resolution (MODE -G) ---------------------------------------
+DOS_GFXMODE     = 0x64  ; RCX = a resolution's number -> RAX = width, RDX = height
+                        ;       in pixels; -1 -> RAX = the one in use, RDX = how
+                        ;       many there are
+DOS_SETGFX      = 0x65  ; RCX = a resolution's number, RDX = the size of the
+                        ;       letters (0: what suits it): switch to it, with
+                        ;       text drawn by SP-DOS. Clears the screen. RAX =
+                        ;       the size. DOS_SETMODE goes back to the firmware's
+DOS_SETFONT     = 0x66  ; RCX = an FT_SIZE record (below): a typeface for the
+                        ;       next DOS_SETGFX; 0: SP-DOS's own again
+
+; DOS_SETFONT's record.
+FT.Width        = 0     ; a letter's width and height in pixels
+FT.Height       = 8
+FT.Letters      = 16    ; the address of 256 letters, in Windows-1252's order.
+                        ; Each has its lines from top to bottom, and each line
+                        ; fills whole bytes, the leftmost pixel in the highest
+                        ; bit of the first
+FT_SIZE         = 24
+FONT_MIN_W      = 4
+FONT_MAX_W      = 32
+FONT_MIN_H      = 6
+FONT_MAX_H      = 64
+

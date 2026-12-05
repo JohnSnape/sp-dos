@@ -69,6 +69,22 @@ function Invoke-SpBuild {
     Invoke-SpFasmPort (Join-Path $spdos 'FASM.SPX')
     # (FASM's license goes wherever FASM goes.)
     Copy-Item (Join-Path $SpRoot 'fasm\LICENSE.TXT') (Join-Path $spdos 'FASM-LICENSE.TXT')
+    # The manuals, which SPWRITE shows. (Their names have up to eight characters.
+    # The ones with longer names in docs\spw are for reading outside SP-DOS.)
+    $manuals = @(Get-ChildItem (Join-Path $SpRoot 'docs\spw\*.SPW') | Where-Object { $_.BaseName.Length -le 8 })
+    $docs = Join-Path $SpEsp 'DOCS'
+    New-Item -ItemType Directory -Force $docs | Out-Null
+    $manuals | Copy-Item -Destination $docs -Force
+    # The example programs: assembled here to check them, and put on the disk
+    # as source only, for the reader to assemble.
+    $examples = Join-Path $SpEsp 'EXAMPLES'
+    New-Item -ItemType Directory -Force $examples | Out-Null
+    Copy-Item (Join-Path $SpRoot 'examples\*') $examples -Recurse -Force
+    $built = Join-Path $SpBuild 'examples'
+    New-Item -ItemType Directory -Force $built | Out-Null
+    foreach ($p in Get-ChildItem (Join-Path $SpRoot 'examples\*.ASM')) {
+        Invoke-SpProgram $p.FullName (Join-Path $built ($p.BaseName + '.SPX'))
+    }
     $tests = Join-Path $SpBuild 'testprogs'
     New-Item -ItemType Directory -Force $tests | Out-Null
     $more = @(Get-ChildItem (Join-Path $SpRoot 'tests\programs\*.asm') -ErrorAction SilentlyContinue) +
@@ -81,7 +97,10 @@ function Invoke-SpBuild {
     $srcDisk = Join-Path $SpBuild 'srcdisk'
     if (Test-Path $srcDisk) { Remove-Item $srcDisk -Recurse -Force }
     New-Item -ItemType Directory -Force $srcDisk | Out-Null
-    foreach ($d in 'src', 'include', 'fasm', 'selfbuild') { Copy-Item (Join-Path $SpRoot $d) $srcDisk -Recurse }
+    foreach ($d in 'src', 'include', 'fasm', 'selfbuild', 'examples') { Copy-Item (Join-Path $SpRoot $d) $srcDisk -Recurse }
+    $spw = Join-Path $srcDisk 'docs\spw'
+    New-Item -ItemType Directory -Force $spw | Out-Null
+    $manuals | Copy-Item -Destination $spw
     return $efi
 }
 
@@ -91,7 +110,7 @@ function Invoke-SpBuild {
 # include\program.inc), and it would crash wherever it was loaded.
 function Invoke-SpProgram([string]$Source, [string]$Output) {
     $fasm = Get-SpFasm
-    $env:INCLUDE = Join-Path $SpRoot 'include'
+    $env:INCLUDE = (@('include', 'src\lib', 'src\programs\lib') | ForEach-Object { Join-Path $SpRoot $_ }) -join ';'
     & $fasm $Source $Output | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "FASM reported errors in $Source." }
     $check = "$Output.check"

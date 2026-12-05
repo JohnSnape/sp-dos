@@ -1,0 +1,138 @@
+# INSTALL on a pretend Windows drive with free space: every way to stop
+# leaves the drive alone, and then it's done for real. Afterwards the
+# partition tables are read by the test itself, and Windows's partitions and
+# everything else outside the new ones must be as they were.
+usbboot
+windisk WIN
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline install -?
+expect INSTALL -UNDO file
+expect /SYSTEM/>
+sendline echo yes | install
+expect can't come from a file or a pipe
+expect /SYSTEM/>
+
+# --- Stop at each question ---------------------------------------------------
+sendline install
+expect to stop: 
+sendline no
+expect Nothing on the hard drive was changed
+expect /SYSTEM/>
+sendline install
+expect to stop: 
+sendline yes
+expect Drive 1: 1,024 MB
+expect Windows is on this drive
+expect to stop: 
+key enter
+expect Nothing on the hard drive was changed
+expect /SYSTEM/>
+sendline install
+expect to stop: 
+sendline yes
+expect Drive 1
+expect to stop: 
+sendline 1
+expect to stop: 
+sendline 1
+expect Enter means
+sendline 99
+expect isn't a size
+sendline 100 MB
+expect Enter means 1: 
+sendline 2
+expect /DATA1 be
+sendline 200
+expect /DATA2 be
+key enter
+expect 100 MB  /SPDOS
+expect 200 MB  /DATA1
+expect /DATA2
+expect to stop: 
+sendline yes
+expect Last question
+expect to stop: 
+sendline yes
+expect Nothing on the hard drive was changed
+expect /SYSTEM/>
+
+# --- And now for real --------------------------------------------------------
+timeout 200
+sendline install
+expect to stop: 
+sendline yes
+expect Drive 1
+expect to stop: 
+sendline 1
+expect to stop: 
+sendline 1
+expect Enter means
+sendline 100 MB
+expect Enter means 1: 
+sendline 2
+expect /DATA1 be
+sendline 200
+expect /DATA2 be
+key enter
+expect to stop: 
+sendline yes
+expect to stop: 
+sendline install
+expect OLDTABLE\.1
+expect read back and compared
+expect Enter for no: 
+key enter
+expect at the end
+expect /SYSTEM/>
+timeout 60
+sendline online
+expect /SPDOS/
+expect /DATA1/
+expect /DATA2/
+expect /SYSTEM/>
+sendline checkdisk -all -q
+expect 4 volumes checked, 0 with problems
+expect /SYSTEM/>
+sendline type /SPDOS/STARTUP.BAT
+expect PREFIX /DATA1
+expect /SYSTEM/>
+
+# --- GUARD SYSTEM: its partition is protected by itself ----------------------
+sendline guard off
+expect /SYSTEM/>
+sendline echo x > /SPDOS/X.TXT
+expect (?i)protected
+expect /SYSTEM/>
+sendline echo data goes here > /DATA1/X.TXT
+expect /SYSTEM/>
+sendline type /DATA1/X.TXT
+expect data goes here
+expect /SYSTEM/>
+sendline guard system off
+expect /SYSTEM/>
+sendline echo system > /SPDOS/X.TXT
+expect /SYSTEM/>
+sendline type /SPDOS/X.TXT
+expect system
+expect /SYSTEM/>
+sendline guard system on
+expect /SYSTEM/>
+sendline delete /SPDOS/X.TXT
+expect (?i)protected
+expect /SYSTEM/>
+
+# --- It's there now: UPDATE is offered ---------------------------------------
+sendline install
+expect to stop: 
+sendline yes
+expect SP-DOS is on this computer already
+expect instead: 
+sendline update
+expect Enter to stop: 
+sendline no
+expect /SYSTEM/>
+sendline bye
+exited
+samewin WIN 3

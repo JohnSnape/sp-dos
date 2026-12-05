@@ -1,0 +1,1793 @@
+.H1 SP-DOS: Building a 64-Bit Operating System from Scratch
+**Chapters 1 to 5.** Copyright © 2026 John Snape. You may copy this file along with SP-DOS. It may not be printed for sale or sold without permission.
+These are the first five chapters of the book about SP-DOS, a small disk operating system for 64-bit PCs, written from scratch in assembly language. They set up the tools, start your first program on a PC with nothing else running, and teach enough x64 assembly for the rest of the book. Then SP-DOS learns to print, read the keyboard, and work with strings and numbers.
+The whole book has 30 chapters, the manuals of five of SP-DOS's programs, and seven appendices. It's a printed book: the link will be here as soon as the book is out.
+All of SP-DOS's source code is free, at https://github.com/JohnSnape/sp-dos
+.PB
+.H1 Chapter 1: What We're Building
+.H2 1.1 A DOS, today
+When you switch on a computer, a great deal happens before you see anything you can type into. Some program has to wake up the hardware, find a disk, load something from it, and hand over control. That something has to put text on the screen, read the keyboard, keep track of files, and run other programs when you ask it to. Modern operating systems do all of this behind millions of lines of code, and most programmers never see any of it.
+This book builds that whole chain ourselves, in a form small enough to read in full. The result is SP-DOS, a disk operating system in the spirit of CP/M and MS-DOS: you switch the machine on, a prompt appears, and you type commands. `DIR` lists the files on a disk, `TYPE` shows one, `COPY` copies it, `EDIT` lets you change it, and any program you write can be run by typing its name.
+A *disk operating system*, or DOS, is the layer that sits between the hardware and your programs and gives them a simple way to do the common jobs: print a line, read a key, open a file, ask for some memory, start another program. MS-DOS, the best known, was built in three parts:
+.BL **IO.SYS** talked to the hardware, mostly by calling the PC's built-in firmware, the BIOS.
+.BL **MSDOS.SYS** was the kernel: the list of services that programs called to work with files, memory and the console.
+.BL **COMMAND.COM** was the command interpreter: it showed the prompt, read what you typed and carried it out.
+SP-DOS keeps exactly that shape. By the end of the book you will have written every part of it, from the first instruction the computer runs on our behalf to the editor you use to change your own files.
+Why build an operating system from scratch, when perfectly good ones exist? Because nothing else shows you so clearly how a computer works. Each layer you write answers a question you may have wondered about: what really happens when a program "prints", where a file's bytes live on a disk, how one program loads and starts another. SP-DOS is small, but it is real. It runs on an actual PC and does the jobs a DOS does.
+.H2 1.2 UEFI: today's BIOS
+Every PC has *firmware*: a program stored on a chip on the motherboard that runs the moment the power comes on. For decades that firmware was the BIOS. It tested the hardware, found a disk to start from, and offered a small set of services that any program could call: print a character, read a key, read a sector from a disk. MS-DOS leaned on those services for all of its contact with the hardware.
+The BIOS had a serious limitation for us: its services only work while the processor is in its oldest mode, the 16-bit "real mode" of the 1978 Intel 8086. A DOS built on the BIOS today would have to be written for that ancient processor mode, which no modern program uses.
+Modern PCs have replaced the BIOS with **UEFI**, the Unified Extensible Firmware Interface. UEFI does the same jobs as the BIOS did, and more, but it runs in the processor's full 64-bit mode. It offers services for:
+.BL writing text on the screen and reading the keyboard,
+.BL reading and writing disk blocks,
+.BL reading and writing files on FAT-formatted disks,
+.BL reading the clock,
+.BL handing out memory,
+.BL loading and starting other programs.
+Programs that use these services are called *UEFI applications*. When a normal operating system such as Windows or Linux starts, it uses a few of them, then tells the firmware it is taking over the machine and never calls it again. SP-DOS never does that. It stays on top of the firmware the whole time, the same way MS-DOS stayed on top of the BIOS.
+That choice is what makes this book possible. Writing the code that drives a modern keyboard, display or disk controller directly is a large project in its own right. By letting the firmware handle the hardware, we can go from nothing to a working command prompt without writing a single hardware driver. And because every modern PC has UEFI firmware, the SP-DOS you build will start on a real computer from a USB stick, not just in an emulator.
+.H3 What we gain, and what it costs
+Staying on the firmware is the biggest decision in SP-DOS, and it has two sides.
+.TABLE
+| What we gain | What it costs |
+| **No drivers to write.** The firmware knows its own keyboard, screen and disks, and shows them to us in the same way on every PC. | **Only what the firmware supports.** If it has no driver for a device, SP-DOS can't use that device. Sound chips, printers and Wi-Fi usually fall in that group. |
+| **It runs on nearly every PC made since about 2012.** The same file starts in the emulator and on a laptop it has never seen. | **The quality differs.** Each PC maker's firmware has its own text modes, its own speed and its own oddities. Some wake up only the disk they start from, to save time. |
+| **64 bits from the first instruction.** There's no 16-bit mode to climb out of, and all of the PC's memory is within reach. | **One thing at a time.** The firmware's services aren't made to be called from two places at once. One program runs at a time, on one of the processor's cores. |
+| **Disks work right away.** The firmware reads and writes blocks on USB sticks and hard drives, and it can read FAT volumes by itself. | **We ask, and nothing tells us.** The hardware reports to the firmware, so SP-DOS has to keep asking whether a key has been pressed. |
+| **Small and readable.** With the hardware taken care of, nearly all of the code in this book is about the operating system itself. | **Secure Boot has to be off.** Firmware with Secure Boot on starts only programs signed with a key it trusts, and SP-DOS isn't signed. |
+.END
+For a system whose purpose is to be understood, the left column wins easily. The right column is what Windows and Linux avoid by writing their own drivers, which takes them millions of lines of code. Chapter 27 comes back to this, when you've seen everything SP-DOS asks of the firmware, and shows what it would take to leave the firmware behind.
+.H2 1.3 A tour of what we will build
+Here is what SP-DOS will look like when we are done. You start the computer, and after the firmware's logo a few lines of text appear, ending in a prompt:
+.CODE
+SP-DOS version 0.30
+Type HELP for a list of commands.
+
+/SYSTEM/>
+.END
+The prompt always shows where you are, which SP-DOS calls the *working prefix*. Every disk has a name, and here `SYSTEM` is the name of the disk SP-DOS started from; the slashes mean you are at the top of its folder tree. A file in a folder on that disk is written `/SYSTEM/DATA/TABLE.TXT`. From here you can list the files, either in full or just their names:
+.CODE
+/SYSTEM/>CATALOG
+/SYSTEM/>CAT
+.END
+Then you can look inside a file with `TYPE`, make a copy with `COPY`, delete it with `DELETE`, or open it in the full-screen editor with `EDIT`. `PREFIX DATA` moves you into the DATA folder, and the prompt changes to `/SYSTEM/DATA/>`. You can also store up to nine favorite places as numbered prefixes, `1/` to `9/`, and jump to one by typing, for example, `PREFIX 2/`. `ONLINE` shows every disk on the system and every prefix you have set. If you know MS-DOS, its names will work too: near the end of the book, Chapter 26 teaches SP-DOS to accept `DIR`, `CD`, `DEL` and the rest as other names for the same commands. You can put a list of commands in a batch file and run them all by typing the file's name, and SP-DOS will run a file called `STARTUP.BAT` by itself every time it starts. Programs you write are files ending in `.SPX`; type the name and SP-DOS loads the program into memory and starts it.
+Many of these names, such as CATALOG, PREFIX and ONLINE, come from ProDOS, the operating system of the Apple II, because they are plain words that say what they do.
+Underneath, SP-DOS has the same three layers as MS-DOS, plus the firmware at the bottom:
+.CODE
+ +------------------------------------------------------------+
+ |  programs: EDIT, MORE, FIND, SORT, HEXDUMP...  (.SPX)      |
+ +------------------------------------------------------------+
+ |  COMMAND: the command interpreter, batch files             |
+ +------------------------------------------------------------+
+ |  SP-DOS kernel: the list of services programs call         |
+ |     console - memory - files - programs - time             |
+ +------------------------------------------------------------+
+ |  firmware layer: our code that calls the UEFI services     |
+ +------------------------------------------------------------+
+ |  UEFI firmware: screen, keyboard, disks, clock             |
+ +------------------------------------------------------------+
+.END
+We will build it from the bottom up. This chapter gets the tools working and runs the smallest program the firmware will accept. Chapter 2 makes it print a line. From there, each chapter adds one layer or one service, and SP-DOS grows a little with every chapter.
+.H2 1.4 The tools
+We need two programs, both free.
+**FASM, the flat assembler.** SP-DOS is written in *assembly language*: the processor's own instructions, written as short words such as `mov` and `ret` instead of as numbers. An *assembler* turns that text into the numbers the processor actually runs. FASM is small (one program file, no installer) and can produce a UEFI application directly, with no separate linking step. All the code in this book is written for FASM.
+**QEMU, the emulator.** QEMU is a program that pretends to be a complete PC: processor, memory, screen, keyboard, disks and firmware. We will run SP-DOS inside QEMU while we build it. An emulator has three big advantages while we learn. It is fast: a test run takes seconds, with no rebooting and no USB sticks. It is safe: if SP-DOS crashes, we close a window, and the real computer never notices. And it is the same for every reader, so what you see matches what the book shows. In Chapter 25 we will move SP-DOS onto a real PC.
+QEMU comes with UEFI firmware for its emulated PC, built from *TianoCore*, the open-source project that much of the world's PC firmware is based on. You will see the TianoCore logo every time SP-DOS starts in QEMU.
+.H3 Installing on Windows
+**FASM.** Download the Windows version (the file named `fasmw` followed by a version number, ending in `.zip`) from https://flatassembler.net/ and unpack it into a folder, for example `C:\fasm`. That's the whole installation.
+**QEMU.** The easiest way is the Windows package manager. Open PowerShell and type:
+.CODE
+winget install SoftwareFreedomConservancy.QEMU
+.END
+Alternatively, download the 64-bit Windows installer through the link on https://www.qemu.org/download/ and run it. Either way, QEMU ends up in `C:\Program Files\qemu`.
+The SP-DOS build scripts look for both programs in these usual places and on your PATH. If you put them somewhere else, set two environment variables to their full paths: `FASM` to the location of `FASM.EXE`, and `QEMU` to the location of `qemu-system-x86_64.exe`.
+This book shows the commands for Windows. If you use Linux, Appendix G shows how to install the same two programs, and how to build and run SP-DOS with them. The code is the same.
+.H3 Getting the code
+All of SP-DOS's source code is on GitHub:
+https://github.com/JohnSnape/sp-dos
+You can download it as a ZIP file from that page, or, if you use git, clone it. The book prints the most important parts of the code, but not all of it, so keep the repository open as you read.
+The repository holds the code as it stands at the end of every chapter. Each chapter's version is marked with a *tag* named after the chapter: `ch01`, `ch02`, and so on. On GitHub you can pick a tag and download that version as a ZIP; with git, `git checkout ch05` switches your copy to the end of Chapter 5. That way, whichever chapter you are reading, you can have exactly the matching code in front of you.
+The repository's folders are:
+.TABLE
+| Folder | Contents |
+| `src` | SP-DOS itself |
+| `include` | Definitions shared by several source files (from Chapter 2) |
+| `tools` | Scripts to build and run SP-DOS |
+| `tests` | Automatic tests |
+| `build` | Created when you build: the finished program goes here |
+.END
+.H2 1.5 The smallest UEFI program
+When a PC with UEFI firmware starts, the firmware looks on each disk for a program to run. It looks for a file with a standard name, `BOOTX64.EFI`, in a folder called `\EFI\BOOT`. When it finds one, it loads the file into memory and *calls* it: it jumps to the program's first instruction, the same way one part of a program calls a subroutine in another. When the program finishes, it *returns*, and the firmware carries on from where it left off.
+Our first program does the least it possibly can. It starts, tells the firmware "everything went fine", and returns. It is still a complete UEFI application, and it is the seed SP-DOS will grow from.
+Here is the heart of it, from the file `src\boot.asm`.
+The bolded lines are pertinent to our program, and you can save some typing by leaving out the un-bolded lines. The un-bolded lines are *comments*: everything after a semicolon (`;`) is a note for human readers, and the assembler ignores it. Comments matter a great deal in assembly language, where each instruction does very little and the purpose of a group of instructions is easy to forget, so the code in the repository has plenty of them. You do not have to type them.
+.CODE
+**start:**
+        ; The firmware passes two values in registers (chapter 2 uses
+        ; them): RCX = our image handle, RDX = the system table.
+        ;
+        ; A UEFI program returns a status code in RAX. Zero means
+        ; EFI_SUCCESS. Writing EAX also clears the top half of RAX, so
+        ; this one instruction sets all 64 bits to zero.
+        **xor     eax, eax**
+
+        ; Return to the firmware, which called us.
+        **ret**
+.END
+Three new ideas are packed into these few lines.
+**A label.** `start:` is a *label*, a name for a position in the program. It produces no instructions of its own; it marks the place where the next instruction will be, so that other parts of the program can refer to it. This label marks where our program begins.
+**Registers.** The processor has a small set of very fast storage places built into it, called *registers*. On a 64-bit PC most of them hold 64 bits, and they have names such as RAX, RBX, RCX and RDX. Instructions mostly work on registers: load a value into one, add one to another, compare two. Chapter 3 covers them properly. For now, all we need is that RAX is where a UEFI program leaves its answer when it returns.
+**Two instructions.** `xor eax, eax` sets RAX to zero. `xor` combines two values bit by bit; any value combined with itself this way gives zero, and it is the shortest way to write "make this register zero". It names EAX, the lower 32 bits of RAX, rather than RAX itself; on a 64-bit processor, writing to the lower half of a register also clears the upper half, so this one short instruction sets all 64 bits to zero. Zero is the status code *EFI_SUCCESS*: our report to the firmware that all went well. Then `ret` (return) hands control back to the firmware, which called us.
+The rest of `boot.asm` tells FASM what kind of file to produce:
+.BL `format PE64 EFI` asks for a *PE64* file, the 64-bit program format that Windows uses and that UEFI borrowed, marked as a UEFI application.
+.BL `entry start` says that the program begins at the label `start`.
+.BL `section '.text' code executable readable` begins the *code section*, the part of the file that holds instructions. The words after the name describe how the memory holding it may be used.
+.BL `section '.reloc' fixups data discardable` adds a *relocation section*. The firmware may load our program at any address in memory, and this section lists the places in the program that would need adjusting if it does. Our program has none, so the list is empty, but the section must be present for the firmware to accept the program wherever it chooses to put it.
+.H2 1.6 Typing in a program and assembling it
+The repository already holds every chapter's code, but there is no better way to learn than typing a program in yourself and turning it into a working program with your own hands. Here is how, using the smallest program from the last section. We will make it outside the repository, in a practice folder of its own, so nothing you do here can upset the repository's files.
+.H3 The source file
+Assembly source is plain text: just the characters you type, with no fonts, bold or layout. Any editor that saves plain text will do:
+.BL **Notepad**, which comes with Windows.
+.BL **FASMW**, the small editor that comes in the FASM zip file. Its advantage is that it can run the assembler for you, as we'll see in a moment.
+.BL A programmer's editor, such as Visual Studio Code, if you already use one.
+A word processor such as Word is not suitable: it saves its own document format, not plain text.
+Make a folder for practice, for example `C:\practice`, and in your editor type the following. These are all the lines FASM needs; the comments from the listing in section 1.5 are left out, which is exactly what the bold lines are for.
+.CODE
+**format PE64 EFI**
+**entry start**
+
+**section '.text' code executable readable**
+**start:**
+        **xor     eax, eax**
+        **ret**
+
+**section '.reloc' fixups data discardable**
+.END
+The indentation is only to make the program easier to read; FASM doesn't mind whether you use spaces or tabs, or how many. Save the file in the practice folder as `boot.asm`. Two things to watch when saving from Notepad:
+.BL Notepad adds `.txt` to the name unless you tell it otherwise. In the Save dialog, set **Save as type** to **All files** before saving, so the file is called `boot.asm` and not `boot.asm.txt`.
+.BL Leave the **Encoding** setting as **UTF-8** (Notepad's normal choice) or **ANSI**. Don't choose **UTF-8 with BOM**. That choice puts three invisible bytes at the very start of the file, and FASM stops at once with an error on line 1. (You'll see what that looks like below.)
+.H3 Assembling from the command line
+Open PowerShell, move into the practice folder, and run FASM on the file. If you unpacked FASM into `C:\fasm`, type:
+.CODE
+cd C:\practice
+C:\fasm\FASM.EXE boot.asm
+.END
+(If you added FASM's folder to your PATH, plain `fasm boot.asm` does the same.) FASM answers:
+.CODE
+flat assembler  version 1.73.32  (1048576 kilobytes memory)
+3 passes, 1024 bytes.
+.END
+and a new file, `boot.efi`, appears next to `boot.asm`. FASM took the name from the source file and the `.efi` ending from the `format` line. To choose the name yourself, add it after the source file's name:
+.CODE
+C:\fasm\FASM.EXE boot.asm BOOTX64.EFI
+.END
+"3 passes" means FASM read through the source three times to work out where everything goes; it keeps going until every address it calculates stops changing. "1024 bytes" is the size of the finished file.
+.H3 What came out
+The translated program, the processor's instructions as numbers, is called *machine code* or *object code*. With many assemblers, getting from source to a runnable program takes two steps: the assembler writes an *object file* of machine code, and a separate program called a *linker* combines it with any other object files into the final program. FASM does both jobs in one go and writes the finished program directly. That's one reason we chose it.
+You can look inside the file. PowerShell's `Format-Hex` command shows any file as bytes in hexadecimal (Chapter 3 explains hexadecimal properly; for now, each pair of characters is one byte):
+.CODE
+Format-Hex boot.efi
+.END
+It prints 64 lines, 16 bytes to a line, with the position of each line's first byte on the left. The first line begins:
+.CODE
+00000000   4D 5A 80 00 01 00 00 00 04 00 10 00 FF FF 00 00  MZ?.............
+.END
+and on the right you can see those first two bytes as letters: `MZ`. Every Windows program, and every UEFI program, still begins with these two letters, the signature of MS-DOS's own `.EXE` program files. They are the initials of Mark Zbikowski, one of MS-DOS's developers. Our program is, in a small way, descended from MS-DOS.
+Most of the file is *headers*, tables that tell the firmware what kind of program this is, where its sections are and how big they are, plus padding, since each part of the file is rounded up to a multiple of 512 bytes. Our actual program is on the line for position 200 (hexadecimal for 512):
+.CODE
+00000200   31 C0 C3 00 00 00 00 00 00 00 00 00 00 00 00 00  1ÀÃ.............
+.END
+`31 C0` is `xor eax, eax`, and `C3` is `ret`. Those three bytes are the whole of the program; the processor never sees the words `xor` or `ret`, only these numbers. Translating the words into these numbers is the assembler's job. (The letters on the right are what the bytes would look like as text, which in this case means nothing.)
+If you assemble the same source twice and compare the files, you'll find they differ in a few bytes near the start. The header records the date and time the file was made, and a checksum that depends on it. The program itself is identical every time.
+.H3 When FASM finds a mistake
+Everyone makes typing mistakes, and the assembler is the first to notice. Change the `xor` line to read `xor eax, eaxx` and assemble again. FASM says:
+.CODE
+flat assembler  version 1.73.32  (1048576 kilobytes memory)
+boot.asm [6]:
+        xor     eax, eaxx
+processed: xor eax,eaxx
+error: undefined symbol 'eaxx'.
+.END
+Read it from the top. `boot.asm [6]` is the file and the line number where the trouble is. The next line is that line as you typed it. `processed:` is the same line after FASM has tidied it up, which matters more once we start using macros (Chapter 2). The last line is the problem itself: FASM doesn't know any register or label called `eaxx`, so it calls it an *undefined symbol*. Misspell an instruction instead, say `rett` for `ret`, and the last line reads `error: illegal instruction.`
+When FASM finds an error it stops at once and writes no `.efi` file at all, so you can't accidentally run a half-assembled program. Fix the line, save, and assemble again.
+The encoding mistake from earlier gives a puzzling message on the very first line, because the three invisible bytes are glued to the front of your first word:
+.CODE
+boot.asm [1]:
+format PE64 EFI
+processed: format PE64 EFI
+error: illegal instruction.
+.END
+The line looks perfectly correct, which is the clue: if FASM rejects line 1 and you can't see anything wrong with it, save the file again with plain UTF-8 or ANSI encoding.
+.H3 Assembling in FASMW
+If you prefer not to use the command line, FASMW can do everything above. Start it by double-clicking `FASMW.EXE` in the folder where you unpacked FASM. Type the program into its window (or open `boot.asm` with **File**, **Open**), save it with **F2**, and press **Ctrl+F9**, which is **Compile** on the **Run** menu. A window reports the passes and bytes, just as the command line did, and `boot.efi` appears next to your source file. If there's a mistake, the window shows the error and the line, and clicking the line in its list jumps to it in the editor.
+Don't use plain **F9** (**Run**) for our programs. It assembles the program and then asks Windows to run it. A UEFI program can't run under Windows, so nothing happens, and FASMW doesn't tell you why.
+.H2 1.7 Building and running
+Assembling by hand is worth doing once, so you know there's no magic in it. But to run our program, the finished file has to be named `BOOTX64.EFI`, sit in an `\EFI\BOOT` folder, and be handed to QEMU with the right settings, every single time. So the repository's `tools` folder holds three short PowerShell scripts that do all of that for us. Open PowerShell in the repository's folder and type:
+.CODE
+powershell -ExecutionPolicy Bypass -File tools\build.ps1
+.END
+`build.ps1` does just what you did by hand: it runs FASM on `src\boot.asm`, giving the output name `build\esp\EFI\BOOT\BOOTX64.EFI`, the standard name in the standard folder. (The `-ExecutionPolicy Bypass` part tells PowerShell it may run a script that you downloaded; Windows blocks such scripts by default.) You'll see FASM's familiar two lines, and if there's a mistake in the source, its error message, exactly as in section 1.6.
+To run it, type:
+.CODE
+powershell -ExecutionPolicy Bypass -File tools\run.ps1
+.END
+`run.ps1` builds the program again, then starts QEMU. It tells QEMU to treat the `build\esp` folder as a disk, so the emulated PC sees a disk with `\EFI\BOOT\BOOTX64.EFI` on it. The QEMU window opens, the TianoCore logo appears, and the firmware writes a few lines of text, including:
+.CODE
+BdsDxe: loading Boot0001 "UEFI Misc Device" from PciRoot(0x0)/Pci(0x2,0x0)
+BdsDxe: starting Boot0001 "UEFI Misc Device" from PciRoot(0x0)/Pci(0x2,0x0)
+.END
+These are the firmware telling us that it has found our disk, loaded our program into memory and started it. Chapter 2 explains each part of these lines. Our program then returns at once, so the firmware moves on to the next item on its list: its own settings menu, a gray screen with blue and black lettering and entries such as *Device Manager*, *Boot Manager* and *Reset*. That menu means our program ran and returned exactly as it should. Close the QEMU window to stop.
+.FIG images/ch01-setup.png The firmware's settings menu, which appears after our Chapter 1 program returns.
+The screenshots in this book were redrawn for paper. On your screen, the letters are light gray on black and a little thinner, and there's a wide black margin around them. The text, its place on the screen and the other colors are the same.
+The top of that screen describes the emulated PC: QEMU's standard PC model, the firmware's version (`edk2-stable202408`; *edk2* is the TianoCore project's name for its firmware source code), the processor speed and the 256 MB of memory our scripts give it.
+The same firmware messages also appear in the PowerShell window. QEMU's emulated PC has a *serial port*, an old-fashioned connection for sending text one character at a time, and QEMU's firmware copies everything it writes on the screen to that port. `run.ps1` connects the serial port to your PowerShell window. That copy will turn out to be very useful.
+.H2 1.8 Testing without looking
+Watching the screen is fine for one run, but SP-DOS will grow chapter by chapter, and every change risks breaking something that worked before. So from the very first chapter we will have *automatic tests*: small scripts that run SP-DOS and check that it behaves as it should, with no one watching.
+Type:
+.CODE
+powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1
+.END
+After a few seconds you should see:
+.CODE
+PASS  ch01-boot  (6 s)
+1 passed, 0 failed
+.END
+`run-tests.ps1` builds SP-DOS, then starts QEMU with no window at all. It connects to the emulated PC's serial port instead, reads everything the firmware writes there, and compares it against a test file. The test files are in `tests\cases`. Here is the one for this chapter, `ch01-boot.test`, with most of its comments left out:
+.CODE
+# Chapter 1: the firmware finds BOOTX64.EFI, runs it, and gets control back.
+timeout 90
+expect BdsDxe: starting Boot0001
+expect BdsDxe: loading Boot0000 "UiApp"
+reject X64 Exception
+.END
+Each line is one instruction to the test runner:
+.TABLE
+| Command | Meaning |
+| `# ...` | a comment |
+| `timeout 90` | allow up to 90 seconds for each `expect` that follows |
+| `expect text` | wait until this text appears on the serial port |
+| `reject text` | fail if this text has appeared |
+| `send text` | type this text (used from Chapter 4 on) |
+| `sendline text` | type this text and press Enter |
+.END
+The `expect` lines are checked in order, each one searching only the output after the previous match, so a test reads like a conversation with the machine. This test checks three things:
+.NL1 The firmware started our program (`starting Boot0001`).
+.NL Afterwards, the firmware went on to load its settings menu, which it calls *UiApp*. That can only happen if our program returned. If the program had hung, the line would never come, and the test would fail when its 90 seconds ran out.
+.NL The firmware never reported a crash. When a program crashes, QEMU's firmware prints a report with `X64 Exception` in its first line.
+A copy of everything the serial port received is saved in `tests\out`, so when a test fails you can read exactly what happened.
+Every chapter from here on adds tests of its own.
+.H2 1.9 What's next
+Our program runs, but it is silent. In Chapter 2 it will print its first line of text. To do that, we need to find out how the firmware passes its services to our program and how to call them, which turns out to involve a few rules that every UEFI program must follow.
+.PB
+.H1 Chapter 2: Hello, Firmware
+In Chapter 1 our program started and returned without a word. In this chapter it prints its first line of text:
+.CODE
+Hello from SP-DOS!
+.END
+One line of text sounds easy, and the instructions that print it are few. But to write them, we need to know where the firmware's services are, how to call them, and what form the text has to be in. Each of those is something SP-DOS will rely on in every chapter that follows, so this chapter takes its time over them.
+.H2 2.1 What the firmware hands us
+When the firmware calls our program, it passes two values in registers:
+.BL **RCX** holds our *image handle*. The firmware loaded our program file (a program file in memory is called an *image*), and the handle is the number it uses to identify it. We will need it in later chapters, when we ask the firmware about the disk we were loaded from.
+.BL **RDX** holds the address of the **system table**.
+An *address* is the number of a place in memory. The computer's memory is one long row of bytes, numbered from zero upward, and an address is simply the number of one of those bytes. "The address of the system table" means "the system table starts at this byte".
+The system table is the firmware's front door. It is a block of memory holding a list of values, most of them addresses of other tables. One entry gives the address of the table of screen services, another the table of keyboard services, another the *boot services*: memory, timers, loading programs, and much more. Every service the firmware offers is reached by starting at the system table and following addresses from one table to the next.
+To print a line, the path is:
+.CODE
+system table  --(entry ConOut)-->  text output table  --(entry OutputString)-->  the print routine
+.END
+*ConOut* is short for "console output". The text output table it points to holds the addresses of routines that print text, clear the screen, move the cursor and so on. One of them, *OutputString*, prints a string.
+Each entry in these tables is 8 bytes long, enough to hold one 64-bit address. Entries are found by their *offset*: their distance in bytes from the start of the table. The system table and the firmware's two tables of services start with a 24-byte header (a signature, a version number, the table's size and a checksum), so their first useful entry is at offset 24. The tables for the screen and keyboard have no header, and their entries start at offset 0. The offsets come from the UEFI specification, the document that defines how UEFI firmware behaves.
+Remembering that ConOut is at offset 64 is no fun, so SP-DOS gives every offset a name. The file `include\uefi.inc` holds them. Here are the system table's entries:
+.CODE
+**SYSTEM_TABLE.FirmwareVendor     = 24**    ; pointer to a 16-bit text string
+**SYSTEM_TABLE.FirmwareRevision   = 32**    ; 32-bit number
+**SYSTEM_TABLE.ConInHandle        = 40**
+**SYSTEM_TABLE.ConIn              = 48**    ; keyboard (chapter 4)
+**SYSTEM_TABLE.ConOutHandle       = 56**
+**SYSTEM_TABLE.ConOut             = 64**    ; screen text output
+**SYSTEM_TABLE.StdErrHandle       = 72**
+**SYSTEM_TABLE.StdErr             = 80**
+**SYSTEM_TABLE.RuntimeServices    = 88**    ; services that last forever
+**SYSTEM_TABLE.BootServices       = 96**    ; services for programs like ours
+**SYSTEM_TABLE.NumTableEntries    = 104**
+**SYSTEM_TABLE.ConfigTable        = 112**
+.END
+Each line defines a *constant*: a name that FASM replaces with the number after the `=` wherever it appears. The dot in `SYSTEM_TABLE.ConOut` is part of the name; it is there to make the name read like "the ConOut entry of the system table". The same file names the entries of the text output table (`TEXT_OUTPUT.OutputString` is at offset 8) and the one boot service we use in this chapter.
+Our program pulls these names in at the top of `boot.asm` with:
+.CODE
+include '..\include\uefi.inc'
+include '..\include\macros.inc'
+.END
+`include` tells FASM to read another file at that point, as if its contents had been typed there. The `..\` means "go up one folder", since `boot.asm` is in `src` and the included files are in `include`.
+.H2 2.2 How to call the firmware
+To use a firmware routine we load the address it is stored at, put the values it needs where it expects them, and *call* it. The rules for where values go and what the routine may change are called a *calling convention*. UEFI uses the one Microsoft defined for 64-bit Windows, and every UEFI program must follow it exactly. SP-DOS will use the same rules for its own services too (Chapter 7), so you only learn them once.
+The values a routine needs are its *arguments*. OutputString, for example, needs two: the address of the text output table (every routine in that table wants it, so it knows which screen it's working on), and the address of the text to print.
+The rules are:
+.NL1 **The first four arguments go in registers**: the first in RCX, the second in RDX, the third in R8, the fourth in R9.
+.NL **Any further arguments go on the stack**, which we describe in a moment.
+.NL **The caller must leave 32 bytes free at the top of the stack** before calling. The routine is allowed to use those 32 bytes as scratch space. They are called the *shadow space*.
+.NL **The stack pointer must be a multiple of 16** at the moment of the call.
+.NL **The answer comes back in RAX.** For UEFI routines it is a status code: zero for success, something else for an error.
+.NL **The routine may change RAX, RCX, RDX, R8, R9, R10 and R11.** Anything you need from those registers must be saved before the call. The other registers (RBX, RBP, RSI, RDI and R12 to R15) come back unchanged.
+Rules 2 to 4 are about the *stack*. The stack is an area of memory that programs use for short-term storage, rather like a pile of plates: you can put something on top and take the top thing off. The register **RSP**, the *stack pointer*, holds the address of the top of the pile. On the PC the pile grows downward in memory: putting something on the stack *lowers* RSP, and taking it off raises RSP again.
+The `call` instruction uses the stack itself. It puts the *return address* (the address of the instruction just after the call) on the stack, 8 bytes, then jumps to the routine. When the routine finishes, its `ret` instruction takes that address back off the stack and jumps to it, so the program carries on where it left off. That is how our `ret` in Chapter 1 found its way back into the firmware.
+Rule 4 exists because the processor has instructions that work on 16 bytes at a time, and they only work on addresses that are a multiple of 16. The firmware's routines use them on the stack, so if the stack is out of line, the firmware crashes, often a long way from the mistake, and in a way that is hard to trace. This is the most common way for a first UEFI program to fail. If one of yours ever crashes inside the firmware for no clear reason, check the stack first.
+.H2 2.3 The uefi macro
+Calling one firmware routine takes several instructions: one for each argument, and the call. Writing them out by hand for every call gets tedious and invites mistakes, such as an argument in the wrong register. So SP-DOS has a *macro* for it.
+A macro is a pattern of instructions with a name. When FASM meets the macro's name in the program, it writes out the pattern in its place, filling in the details you supplied. The program reads as one line; the processor still runs every instruction.
+With our macro, printing the greeting looks like this:
+.CODE
+uefi    [rax + TEXT_OUTPUT.OutputString], rax, addr hello
+.END
+The first item says where the routine's address is stored; square brackets mean "the value stored at this address". The rest are the arguments, in order. `addr hello` means "the address of the label `hello`", and plain `rax` means "the value in RAX". FASM turns that one line into:
+.CODE
+mov     rcx, rax                        ; argument 1: the table's address
+lea     rdx, [hello]                    ; argument 2: the text's address
+call    qword [rax + 8]                 ; call OutputString
+.END
+`mov` copies a value into a register. `lea` (*load effective address*) works out an address without fetching anything from it: here, the address of `hello`. `qword` says the routine's address is a 64-bit value (a *quad word*).
+The macro lives in `include\macros.inc`:
+.CODE
+; Load one argument into a register: "addr label" becomes LEA, anything
+; else becomes MOV.
+**macro uefi_arg reg, value**
+**{**
+        **local done**
+        **done equ no**
+        **match =addr where, value \{**
+                **lea     reg, [where]**
+                **done equ yes**
+        **\}**
+        **match =no, done \{**
+                **mov     reg, value**
+        **\}**
+**}**
+
+**macro uefi target*, [arg]**
+**{**
+**common**
+        **local n**
+        **n = 0**
+**forward**
+        **if n = 0**
+                **uefi_arg rcx, arg**
+        **else if n = 1**
+                **uefi_arg rdx, arg**
+        **else if n = 2**
+                **uefi_arg r8, arg**
+        **else if n = 3**
+                **uefi_arg r9, arg**
+        **else**
+                ; Fifth argument onward: on the stack, above the
+                ; 32-byte shadow space (n = 4 goes to [rsp + 32]).
+                **uefi_arg r11, arg**
+                **mov     [rsp + n*8], r11**
+        **end if**
+        **n = n + 1**
+**common**
+        **call    qword target**
+**}**
+.END
+It is really two macros. `uefi_arg` loads one argument into one register. It uses FASM's `match` directive to check whether the argument starts with the word `addr`: if it does, it writes a `lea`; otherwise it writes a `mov`.
+`uefi` goes through the arguments one at a time (that's what the `forward` section does), keeping count in `n`. The first argument goes to RCX, the second to RDX, the third to R8 and the fourth to R9. From the fifth on, each is loaded into R11 and stored on the stack at `[rsp + n*8]`: the fifth (n = 4) at 32 bytes above the stack pointer, just past the shadow space, the sixth at 40, and so on. Finally the `common` section writes the call.
+Because the arguments are loaded *before* the call, the routine's address must not be kept in RCX, RDX, R8, R9 or R11, which the arguments overwrite. SP-DOS always keeps it in RAX, as you will see.
+The macro does not reserve the shadow space or line up the stack. That is done once, at the start of the routine that makes the calls, as the next sections show.
+.H2 2.4 Text in sixteen bits
+The text we print has to be in the form the firmware expects. You may know that computers store text as numbers, one per character: in the common ASCII code, `A` is 65, `B` is 66, a space is 32. ASCII fits in one byte per character.
+UEFI uses a larger code called *UCS-2*, with **two bytes** per character, so that it can show letters from most of the world's languages. For the characters on an English keyboard the numbers are the same as in ASCII; each just takes two bytes instead of one.
+FASM's `du` directive stores text in exactly that form:
+.CODE
+; UEFI text uses 16 bits per character (UCS-2). FASM's "du" directive
+; stores each character of a string as 16 bits. 13, 10 is carriage
+; return and line feed (start a new line); the final 0 ends the string.
+**hello   du      'Hello from SP-DOS!', 13, 10, 0**
+.END
+`du` (*define unicode*) stores each character of the quoted text as a 16-bit value, followed by any numbers after the text, also as 16-bit values. The 13 and 10 are two control characters: *carriage return* (move to the start of the line) and *line feed* (move down a line); together they start a new line. The final 0 marks the end of the string. OutputString prints characters until it reaches a zero, so without it, the routine would carry on printing whatever happens to follow in memory.
+SP-DOS will mostly keep text in ordinary one-byte form inside itself and convert it to two-byte form only when it hands text to the firmware. Chapter 5 writes the routines that do that.
+.H2 2.5 The new start routine
+Our program also needs somewhere to keep the two values the firmware hands it, so that they're still available after RCX and RDX have been used for other things. Those go in a new *data section*, after the code:
+.CODE
+**ImageHandle     dq      0**               ; dq = one 64-bit value
+**SystemTable     dq      0**
+.END
+`dq` (*define quad word*) reserves 8 bytes and fills them with the value given, here zero. The label in front names the place, so the code can write `[SystemTable]` to mean "the 8 bytes at SystemTable". The section line above them, `section '.data' data readable writeable`, tells the firmware that this part of the program holds data, and that the program may change it.
+Now the start routine itself:
+.CODE
+**start:**
+        ; The firmware called us, so the top of the stack holds its return
+        ; address and RSP is 8 bytes past a multiple of 16. Reserving 40
+        ; bytes gives every call we make its 32 bytes of shadow space and
+        ; puts RSP back on a multiple of 16.
+        **sub     rsp, 40**
+
+        ; The firmware passes two values. Keep them: everything we need
+        ; from the firmware is reached through the system table.
+        **mov     [ImageHandle], rcx**      ; identifies this program
+        **mov     [SystemTable], rdx**      ; the firmware's main table
+
+        ; The firmware gives a boot program five minutes, then restarts
+        ; the PC, in case the program has hung. SP-DOS is meant to run for
+        ; hours, so switch the watchdog off: a timeout of 0 disables it.
+        **mov     rax, [SystemTable]**
+        **mov     rax, [rax + SYSTEM_TABLE.BootServices]**
+        **uefi    [rax + BOOT_SERVICES.SetWatchdogTimer], 0, 0, 0, 0**
+
+        ; Print the greeting. OutputString's first argument is the text
+        ; output protocol itself ("This"); the second is the text.
+        **mov     rax, [SystemTable]**
+        **mov     rax, [rax + SYSTEM_TABLE.ConOut]**
+        **uefi    [rax + TEXT_OUTPUT.OutputString], rax, addr hello**
+
+        ; Give back the stack space and return success to the firmware.
+        **add     rsp, 40**
+        **xor     eax, eax**                ; EFI_SUCCESS
+        **ret**
+.END
+Step by step:
+**`sub rsp, 40`** reserves stack space. When the firmware called us, its call put an 8-byte return address on the stack. The firmware lined the stack up on a multiple of 16 before its call, so on arrival RSP is 8 bytes past a multiple of 16. Subtracting 40 (`sub` subtracts) does two jobs at once: it gives every call we make its 32 bytes of shadow space, and the extra 8 bytes bring RSP back to a multiple of 16 (8 + 40 = 48, which is 3 × 16). From here until the end of the routine, RSP stays put, so every call we make obeys rules 3 and 4.
+**The two `mov` instructions** store RCX and RDX in `ImageHandle` and `SystemTable`. Square brackets around a label mean "the memory at this label".
+**The watchdog.** UEFI firmware gives a program it has started five minutes. If the program is still running after that, the firmware assumes it has hung and restarts the computer. That's a sensible safety net for programs that just get an operating system going, but SP-DOS is meant to run for hours. The boot service *SetWatchdogTimer* changes the time limit, and a limit of zero turns the watchdog off. It takes four arguments (the time limit, a code number, and a size and address for an optional message), and we pass zero for all of them.
+To call it, we load the address of the system table into RAX, then the address of the boot services table from the system table's BootServices entry, again into RAX. Then the `uefi` macro calls the routine stored at the SetWatchdogTimer entry of that table.
+**Printing** follows the same pattern: from the system table to the ConOut table, keeping its address in RAX, then a call to OutputString. Its first argument is RAX itself: the address of the text output table. Its second is the address of our text.
+**Finishing up.** `add rsp, 40` gives back the stack space we reserved, so RSP points at the firmware's return address again. Then, as in Chapter 1, `xor eax, eax` sets the status code to EFI_SUCCESS, and `ret` returns to the firmware.
+Notice that every address in this program, such as `[SystemTable]` or `[hello]`, is worked out relative to the instruction that uses it ("the data is so many bytes ahead of here"). The processor's name for this is *RIP-relative addressing*, after RIP, the register that holds the address of the next instruction to run. Because of it, our program runs correctly wherever the firmware loads it, and the relocation section from Chapter 1 can stay empty.
+.H2 2.6 Running it, and what the screen shows
+Build and run as before:
+.CODE
+powershell -ExecutionPolicy Bypass -File tools\run.ps1
+.END
+This is what the screen shows:
+.FIG images/ch02-hello.png SP-DOS Chapter 2 running in QEMU: the firmware starts Boot0001, our program prints "Hello from SP-DOS!", and the firmware moves on to its settings menu.
+Only one of those lines is ours. The others come from the firmware, and they tell the story of how our program came to run. (Most real PCs don't show these messages; QEMU's firmware is set up to show them, which is very helpful while we learn.) Taking them in order:
+.CODE
+BdsDxe: loading Boot0001 "UEFI Misc Device" from PciRoot(0x0)/Pci(0x2,0x0)
+.END
+.BL **`BdsDxe`** is the part of the firmware writing the message. UEFI firmware starts up in stages, and *DXE*, the *Driver Execution Environment*, is the stage in which it loads its drivers and gets the hardware ready. *BDS*, *Boot Device Selection*, is the job of choosing what to start once the hardware is ready. BdsDxe is the piece of the firmware that does that job.
+.BL **`loading`** means the firmware is reading our program file into memory and checking that it is a valid UEFI program.
+.BL **`Boot0001`** is an entry on the firmware's *boot list*: the list of things it can start, numbered Boot0000, Boot0001 and so on, in hexadecimal. The firmware keeps the list in its settings, together with a setting called *BootOrder* that says which entries to try first. That is why Boot0001 comes before Boot0000 here: the order is the BootOrder setting's, not the numbers'.
+.BL **`"UEFI Misc Device"`** is the description of the entry. When the firmware finds a disk it can start from, it makes up a description from what it knows about the disk. Our disk is a simple emulated one (a *virtio* disk, a kind QEMU provides for speed), and the firmware can't describe it more precisely than "miscellaneous device".
+.BL **`from PciRoot(0x0)/Pci(0x2,0x0)`** is a *device path*: the firmware's way of writing where a device is, read from left to right like the folders in a file path. *PCI* is the connection inside a PC that most devices plug into. `PciRoot(0x0)` is the first (number 0) PCI connection point, and `Pci(0x2,0x0)` is the device in slot 2 on it, part 0 of that device. That is where QEMU plugged in our disk. The `0x` in front of a number means it's written in hexadecimal; Chapter 3 explains hexadecimal.
+.CODE
+BdsDxe: starting Boot0001 "UEFI Misc Device" from PciRoot(0x0)/Pci(0x2,0x0)
+.END
+The program loaded without a problem, and the firmware is now calling it. Everything from this moment until our `ret` is our program running.
+.CODE
+Hello from SP-DOS!
+.END
+That's ours: our OutputString call at work.
+.CODE
+BdsDxe: loading Boot0000 "UiApp" from Fv(7CB8BDC9-F8EB-4F34-AAEA-3EE4AF6516A1)/FvFile(462CAA21-7614-4503-836E-8AB6F4662331)
+.END
+Our program has returned, so the firmware moves on to the next entry on its list, Boot0000. *UiApp* (user interface application) is the firmware's own settings menu, the screen you saw at the end of Chapter 1, which appears next. This time the device path doesn't lead to a disk: `Fv` is a *firmware volume*, an area of the firmware's own memory chip that holds files, and `FvFile` is a file inside it. The long numbers are *GUIDs* (globally unique identifiers): 128-bit numbers used as names, chosen at random so that no two things anywhere should ever get the same one. One names the firmware volume, the other names the UiApp program inside it. The line is longer than the screen is wide, so it wraps onto a second line.
+The **TianoCore logo** in the middle of the screen was drawn by the firmware when the PC started, and stays there until something clears the screen. TianoCore is the open-source project behind QEMU's firmware.
+The same lines, including our greeting, appear in the PowerShell window, because the firmware copies its screen output to the serial port.
+.H3 The test
+Chapter 2 adds a test, `tests\cases\ch02-hello.test`:
+.CODE
+# Chapter 2: the program prints its greeting through the firmware's text
+# output, then returns cleanly (the firmware moves on to its setup screen).
+timeout 90
+expect BdsDxe: starting Boot0001
+expect Hello from SP-DOS!
+expect BdsDxe: loading Boot0000 "UiApp"
+reject X64 Exception
+.END
+It checks the same story the screen tells: our program started, printed its greeting, and returned, and nothing crashed. Run all the tests with:
+.CODE
+powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1
+.END
+Both tests should pass. Chapter 1's test still applies, because our program still returns to the firmware when it's done.
+.H3 Things to try
+.BL Change the greeting, and change the test to match.
+.BL Print a second line, with a second `du` string and a second OutputString call.
+.BL Break the stack alignment on purpose: change `sub rsp, 40` to `sub rsp, 32` (and `add rsp, 40` to `add rsp, 32`), and see what happens. Depending on which firmware routines are affected, it may still work, or it may crash. Programs that only work by luck are the worst kind, which is why rule 4 matters. Put it back afterwards.
+.H2 2.7 What's next
+We can now call the firmware and print text. Before we build anything larger, Chapter 3 takes a proper look at the x64 processor: its registers, how it does arithmetic and comparisons, how it uses memory and the stack. Every example there prints its result, using what we built in this chapter.
+.PB
+.H1 Chapter 3: An x64 Crash Course
+We have a program that runs and prints. Before we use it to build an operating system, we need to know the machine we are programming: the x64 processor at the heart of every modern PC. This chapter is a quick tour of the parts of it that SP-DOS uses. It is not a complete guide to x64, which would fill a book much bigger than this one, but it covers what we need, and we will add to it as the book goes on.
+The best way to learn how a processor behaves is to watch it. So this chapter's version of SP-DOS runs a series of small examples, and each one prints its result on the screen. You can change any of them, build and run again, and see what changes. The examples are in a new file, `src\crash.asm`, and the routines that print their results are in another new file, `src\print.asm`. Both are included in `boot.asm`, and the start routine from Chapter 2 now calls the examples after printing its greeting.
+Every example prints its answer in *hexadecimal*, so that is where we start.
+.H2 3.1 Registers, and counting in hexadecimal
+A *register* is a storage place inside the processor itself. Registers are much faster to use than memory, and most instructions work on them. An x64 processor has sixteen general-purpose registers, each 64 bits wide:
+.TABLE
+| Register | Usual job in SP-DOS |
+| RAX | Results, and a scratch register |
+| RBX | A value that must survive calls |
+| RCX, RDX, R8, R9 | The first four arguments of a call |
+| RSI, RDI | Addresses, especially when copying |
+| RBP | Kept for a routine's own use |
+| RSP | The stack pointer (section 3.6) |
+| R10, R11 | Scratch registers |
+| R12 to R15 | More values that must survive calls |
+.END
+There are a few special registers too. Two matter to us: RIP holds the address of the next instruction to run, and the *flags* register records facts about the last calculation (section 3.5).
+.FIG images/ch03-registers.png The registers, grouped by their usual job in SP-DOS. A routine you call may change the white ones, and has to leave the light gray ones as they were.
+The most common instruction of all is `mov`, which copies a value. `mov rax, 0x1234` puts the number 0x1234 into RAX. `mov rdx, rax` copies whatever is in RAX into RDX, leaving RAX as it was.
+Here are the first examples:
+.CODE
+        ; --- 3.1 Registers and MOV ------------------------------------------
+        ; MOV copies a value into a register. 0x means hexadecimal.
+        **mov     rax, 0x1234**
+        **lea     rcx, [t_mov]**
+        **mov     rdx, rax**
+        **call    show**                    ; 0000000000001234
+
+        **mov     rax, 255**                ; plain numbers are decimal
+        **lea     rcx, [t_255]**
+        **mov     rdx, rax**
+        **call    show**                    ; 00000000000000FF
+.END
+Every example follows the same pattern: do the work, put the address of a label in RCX and the number to show in RDX, and call `show`, which prints the label, the number and a new line. The comment after each `call show` gives the result you should see.
+The first example prints `0000000000001234`, and the second, which loaded the plain number 255, prints `00000000000000FF`. Both are in *hexadecimal*: counting in sixteens instead of tens.
+In ordinary decimal counting there are ten digits, 0 to 9, and each place in a number is worth ten times the place to its right: 255 is 2 hundreds, 5 tens and 5 ones. Hexadecimal (*hex* for short) has sixteen digits, 0 to 9 and then A to F for ten to fifteen, and each place is worth sixteen times the one to its right. So hex 0x1234 is:
+.TABLE
+| Place | Worth | Digit | Value |
+| 4096s | 16 × 16 × 16 | 1 | 4096 |
+| 256s | 16 × 16 | 2 | 512 |
+| 16s | 16 | 3 | 48 |
+| 1s | 1 | 4 | 4 |
+| | | Total | 4660 |
+.END
+and 255 in hex is 15 sixteens and 15 ones: 0xFF.
+Programmers use hex because it lines up perfectly with the bits the computer actually stores. One hex digit stands for exactly four bits, since four bits can hold sixteen different values, 0000 to 1111. A byte (8 bits) is exactly two hex digits, and a 64-bit register is exactly sixteen. That is why `show` always prints sixteen digits: you are seeing the whole register, including the zeros at the top.
+In FASM, a number written with `0x` in front is hexadecimal and a plain number is decimal. (You will also see hex written with an `h` on the end, as in `1234h`; FASM accepts that too, but this book uses `0x`.) The firmware's own messages use `0x` as well, as we saw in Chapter 2's device paths.
+.H2 3.2 Doing arithmetic
+`add` and `sub` add and subtract. Like most x64 instructions, they work on two operands and leave the result in the first: `add rax, 23` means "RAX = RAX + 23". `inc` adds 1 and `dec` subtracts 1.
+.CODE
+        ; --- 3.2 Arithmetic --------------------------------------------------
+        **mov     rax, 100**
+        **add     rax, 23**                 ; RAX = RAX + 23
+        **lea     rcx, [t_add]**
+        **mov     rdx, rax**
+        **call    show**                    ; 000000000000007B (123)
+
+        ; Below zero: 5 - 8 = -3. Negative numbers are stored in "two's
+        ; complement" form, so -3 shows as a long row of Fs.
+        **mov     rax, 5**
+        **sub     rax, 8**                  ; RAX = RAX - 8
+        **lea     rcx, [t_neg]**
+        **mov     rdx, rax**
+        **call    show**                    ; FFFFFFFFFFFFFFFD
+.END
+The first result, 100 + 23 = 123, prints as `000000000000007B`: 7 sixteens and 11 ones.
+The second is more surprising. 5 − 8 is −3, but the result prints as `FFFFFFFFFFFFFFFD`. The processor has no minus sign; a register just holds 64 bits. Negative numbers are stored in a form called *two's complement*. Picture the register as a car's odometer: count down from 0 and it rolls back to all nines, or in a register, all Fs. So −1 is `FFFFFFFFFFFFFFFF`, −2 is `FFFFFFFFFFFFFFFE`, and −3 is `FFFFFFFFFFFFFFFD`.
+This means the same 64 bits can be read two ways: as a very large positive number, or as a small negative one. `add` and `sub` don't care which, because the arithmetic works out the same either way. It is up to the program to decide which meaning it wants, and as we'll see in section 3.5, it shows that choice by which instructions it uses to compare.
+.H2 3.3 Parts of a register
+The x64 grew out of older processors with smaller registers, and it still lets you use the smaller parts by name. For RAX:
+.TABLE
+| Name | Bits | Part of RAX |
+| RAX | 64 | the whole register |
+| EAX | 32 | the lower half |
+| AX | 16 | the lowest quarter |
+| AL | 8 | the lowest byte |
+| AH | 8 | the byte just above AL |
+.END
+RBX, RCX and RDX have the same family of names (EBX, BX, BL, BH and so on). RSI, RDI, RBP and RSP have smaller parts too (ESI, SI, SIL...), and the newer registers R8 to R15 use endings: R8D is the lower 32 bits of R8, R8W the lower 16 and R8B the lowest 8.
+.FIG images/ch03-rax.png The parts of RAX, drawn to scale with the numbers of their bits, and the names of the parts of every register.
+Writing to a part of a register has one rule that catches everyone out at first:
+.CODE
+        ; --- 3.3 Parts of a register ----------------------------------------
+        ; AL is the lowest 8 bits of RAX, AX the lowest 16, EAX the lowest
+        ; 32. Writing AL or AX leaves the rest of RAX alone...
+        **mov     rax, -1**                 ; all 64 bits set: FFFF...FFFF
+        **mov     al, 0**                   ; clear the lowest 8 bits only
+        **lea     rcx, [t_al]**
+        **mov     rdx, rax**
+        **call    show**                    ; FFFFFFFFFFFFFF00
+
+        ; ...but writing EAX clears the top 32 bits of RAX.
+        **mov     rax, -1**
+        **mov     eax, 0x12345678**
+        **lea     rcx, [t_eax]**
+        **mov     rdx, rax**
+        **call    show**                    ; 0000000012345678
+.END
+Writing AL (or AX) changes only those bits; the rest of RAX keeps its old value. That's why the first example ends with `FFFFFFFFFFFFFF00`: the top 56 bits are still the Fs we put there. But writing EAX, the 32-bit part, also clears the top 32 bits of RAX, so the second example ends with `0000000012345678` and no Fs at all.
+This is the rule that made Chapter 1's `xor eax, eax` work: it clears EAX, and in doing so clears all of RAX, with a shorter instruction than `xor rax, rax`. You will see the same trick in this chapter's loop, which sets its counter with `mov ecx, 1`.
+.H2 3.4 Memory
+Memory, as Chapter 2 explained, is a long row of bytes, each with an address. A program reaches it with square brackets: `[something]` means "the memory at this address". So `mov rax, [table]` copies 8 bytes from the address `table` into RAX, and `mov [table], rax` would copy them the other way.
+The examples use a small table of numbers:
+.CODE
+**table   dq      10, 20, 30, 40**
+.END
+`dq` stores each number as 8 bytes, so the table takes 32 bytes: 10 at `table`, 20 at `table + 8`, 30 at `table + 16` and 40 at `table + 24`. (Inside those 8 bytes, the PC stores the lowest byte first; this is called *little-endian* order. It rarely matters while you work in registers, but you will see it when we look at raw memory and disks later in the book.)
+.CODE
+        ; --- 3.4 Memory ------------------------------------------------------
+        ; [label] means "the memory at label". The table holds four 8-byte
+        ; numbers, so the third one starts 16 bytes in.
+        **mov     rax, [table + 16]**
+        **lea     rcx, [t_mem]**
+        **mov     rdx, rax**
+        **call    show**                    ; 000000000000001E (30)
+
+        ; An address can be built from a base, an index and a scale:
+        ; [RBX + RCX*8] is entry number RCX of a table of 8-byte numbers.
+        **lea     rbx, [table]**
+        **mov     rcx, 3**                  ; entries are numbered from 0
+        **mov     rax, [rbx + rcx*8]**
+        **lea     rcx, [t_idx]**
+        **mov     rdx, rax**
+        **call    show**                    ; 0000000000000028 (40)
+.END
+The first example reads the third number, 30, from 16 bytes into the table and prints `000000000000001E`.
+The second shows a more useful form. An address can be built from up to three parts: a *base* register, an *index* register multiplied by a *scale* of 1, 2, 4 or 8, and a fixed number. `[rbx + rcx*8]` means "start at the address in RBX, and add RCX times 8". With RBX holding the table's address, this picks out entry number RCX of a table of 8-byte numbers, whatever RCX is, which is how a program steps through a table in a loop. Entries are numbered from 0, so entry 3 is the fourth number, 40, printed as `0000000000000028`.
+Notice the difference between the two instructions that mention `table` here. `lea rbx, [table]` (*load effective address*) puts the *address* of the table in RBX: it works out where the brackets point, but doesn't fetch anything from there. `mov rax, [table + 16]` fetches the *contents*. Mixing up an address and the contents at that address is one of the most common mistakes in assembly language, so it's worth pausing over.
+.H2 3.5 Flags, comparisons and loops
+Every time the processor does arithmetic, it also records a few facts about the result in the *flags* register. Four of them matter most:
+.BL **Zero flag (ZF)**: the result was zero.
+.BL **Sign flag (SF)**: the result's top bit is 1, so read as a signed number it's negative.
+.BL **Carry flag (CF)**: an unsigned calculation went past the top or below zero.
+.BL **Overflow flag (OF)**: a signed calculation went out of range.
+`cmp a, b` compares two values. It works out a − b, sets the flags, and throws the answer away. A *conditional jump* then jumps to a label or not, depending on the flags. For comparing numbers there are two families: one for numbers you treat as unsigned (never negative), and one for signed numbers. This is where the program says which meaning it has in mind:
+.TABLE
+| After `cmp a, b`, jump if... | Unsigned | Signed |
+| a = b | `je` | `je` |
+| a ≠ b | `jne` | `jne` |
+| a < b | `jb` (below) | `jl` (less) |
+| a ≤ b | `jbe` | `jle` |
+| a > b | `ja` (above) | `jg` (greater) |
+| a ≥ b | `jae` | `jge` |
+.END
+`jmp` jumps whatever the flags say. Other jumps test a single flag directly; `jns`, for instance, jumps if the sign flag is clear, meaning the last result wasn't negative.
+A loop is just a jump backward. This one adds up 1 + 2 + ... + 10:
+.CODE
+        ; --- 3.5 A loop --------------------------------------------------------
+        ; Add up 1 + 2 + ... + 10. CMP compares two numbers by subtracting
+        ; them and setting the flags; JBE ("jump if below or equal") jumps
+        ; back while the counter hasn't passed 10.
+        **xor     eax, eax**                ; total = 0
+        **mov     ecx, 1**                  ; counter = 1
+**.next:**
+        **add     rax, rcx**                ; total = total + counter
+        **inc     rcx**                     ; counter = counter + 1
+        **cmp     rcx, 10**
+        **jbe     .next**                   ; again, while counter <= 10
+
+        **lea     rcx, [t_loop]**
+        **mov     rdx, rax**
+        **call    show**                    ; 0000000000000037 (55)
+.END
+RAX holds the running total and RCX the counter. Each time round, the counter is added to the total and increased by one, then compared with 10. As long as it is still 10 or less, `jbe` jumps back to `.next` for another round. When the counter reaches 11 the jump isn't taken, and the program carries on with the total: 55, printed as `0000000000000037`.
+The label `.next` starts with a dot, which makes it a *local label*: it belongs to the last ordinary label before it (here, `examples`), so another routine can have its own `.next` without the names clashing.
+A decision is a jump forward, past the instructions you want to skip. Example 3.6 keeps the larger of two numbers:
+.CODE
+        **mov     rax, 0x1F**
+        **mov     rdx, 0x2A**
+        **cmp     rax, rdx**
+        **jae     .keep**                   ; RAX already the larger? keep it
+        **mov     rax, rdx**                ; otherwise take RDX
+**.keep:**
+.END
+If RAX is already above or equal to RDX, the `mov` is skipped; otherwise RAX takes RDX's value. Either way, RAX ends up holding the larger number: 0x2A.
+.H2 3.6 The stack
+Chapter 2 introduced the stack, the pile of short-term storage that RSP points to, and showed how `call` and `ret` use it. Programs use it directly too, with two instructions:
+.BL `push value` lowers RSP by 8 and stores the value at the new top of the stack.
+.BL `pop register` copies the value at the top of the stack into the register and raises RSP by 8.
+.CODE
+        ; --- 3.7 The stack ---------------------------------------------------
+        ; PUSH lowers RSP by 8 and stores a value there; POP reads it back
+        ; and raises RSP by 8.
+        **mov     rbx, rsp**                ; remember where the stack was
+        **push    rax**
+        **push    rax**
+        **mov     rdx, rbx**
+        **sub     rdx, rsp**                ; how far did RSP move?
+        **pop     rax**
+        **pop     rax**                     ; RSP is back where it was
+        **lea     rcx, [t_stack]**
+        **call    show**                    ; 0000000000000010 (16)
+.END
+The example notes where RSP is, pushes two values, and measures how far RSP has moved: 16 bytes, printed as `0000000000000010`. Then it pops both values, leaving RSP exactly where it started. Every push needs a matching pop, or the stack is left out of step, and the next `ret` will jump to the wrong place.
+The most common use of push and pop is saving a register while you borrow it. The calling convention from Chapter 2 says some registers, including RBX, must come back from a call unchanged. So a routine that wants to use RBX pushes it at the start and pops it at the end. You can see this at the top and bottom of `examples` itself, and in `show` (section 3.8).
+.H2 3.7 Subroutines: CALL and RET
+A *subroutine* is a piece of code that other code can call and that returns when it's done. Here is the simplest one in this chapter:
+.CODE
+; ---------------------------------------------------------------------------
+; square: RAX = RCX * RCX. A subroutine: CALL comes here, RET goes back.
+; ---------------------------------------------------------------------------
+**square:**
+        **mov     rax, rcx**
+        **imul    rax, rcx**                ; RAX = RAX * RCX
+        **ret**
+.END
+`imul` multiplies (signed numbers; `mul` is the unsigned version). `square` takes its number in RCX and leaves the answer in RAX, the same arrangement the firmware uses: arguments in RCX, RDX, R8 and R9, answer in RAX. All the routines in SP-DOS follow the firmware's calling convention, so you only need to learn one set of rules.
+Using it takes one instruction:
+.CODE
+        ; --- 3.8 Calling a subroutine ---------------------------------------
+        **mov     rcx, 12**
+        **call    square**                  ; RAX = 12 * 12
+        **lea     rcx, [t_call]**
+        **mov     rdx, rax**
+        **call    show**                    ; 0000000000000090 (144)
+.END
+`call square` pushes the address of the next instruction (the return address) and jumps to `square`. `ret` pops that address and jumps back to it, so the program continues with the `lea` after the call. The result is 12 × 12 = 144, printed as `0000000000000090`.
+`square` doesn't touch the stack and calls nothing, so it doesn't need to reserve shadow space or line up RSP. Those rules only matter for a routine that makes calls of its own.
+.H2 3.8 How the results get printed
+Now we can read the routines that have been printing every result. `print_str` is Chapter 2's OutputString call turned into a subroutine: give it the address of a string in RCX, and it prints it. The interesting one is `print_hex`, which turns a 64-bit number into sixteen hex digits:
+.CODE
+; ---------------------------------------------------------------------------
+; print_hex: print a 64-bit number as 16 hexadecimal digits.
+;   RCX = the number
+;
+; Each hex digit stands for 4 bits. The routine takes the lowest 4 bits,
+; turns them into a character ('0'-'9' or 'A'-'F'), stores it, shifts the
+; number right by 4 bits, and repeats, filling the text from the right-hand
+; end. The text is built in a buffer on the stack.
+; ---------------------------------------------------------------------------
+**print_hex:**
+        **sub     rsp, 88**                 ; 32 shadow + 48 buffer + 8 to align
+        **lea     r8, [rsp + 32]**          ; R8 = the buffer's address
+        **mov     word [r8 + 32], 0**       ; the 0 that ends the string
+        **mov     r9d, 15**                 ; position of the last digit
+
+**.digit:**
+        **mov     eax, ecx**                ; copy the number...
+        **and     eax, 0x0F**               ; ...and keep only its lowest 4 bits
+        **cmp     eax, 10**                 ; 0-9 or 10-15?
+        **jb      .decimal**
+        **add     eax, 'A' - '0' - 10**     ; 10-15: skip ahead to 'A'-'F'
+**.decimal:**
+        **add     eax, '0'**                ; turn the value into a character
+        **mov     [r8 + r9*2], ax**         ; store it (2 bytes per character)
+        **shr     rcx, 4**                  ; bring the next 4 bits to the bottom
+        **dec     r9**                      ; one position to the left
+        **jns     .digit**                  ; until we've done position 0
+
+        **mov     rcx, r8**                 ; print the buffer
+        **call    print_str**
+        **add     rsp, 88**
+        **ret**
+.END
+It builds the text in a *buffer*, a small area of memory, and the buffer lives on the stack. The routine reserves 88 bytes: 32 for the shadow space, 48 for the buffer (sixteen characters of 2 bytes each, plus the 2-byte zero at the end, is 34 bytes, rounded up), and 8 more to line RSP up. On arrival RSP was 8 past a multiple of 16; 8 + 88 = 96, which is 6 × 16. The buffer starts just above the shadow space, at RSP + 32, and R8 holds its address.
+Then the loop does the work, one hex digit per round, starting from the right-hand end of the text:
+.NL1 `and eax, 0x0F` keeps only the lowest 4 bits of the number: the value of its last hex digit, 0 to 15. (`and` keeps the bits that are 1 in both operands; 0x0F is binary 1111.)
+.NL The digit becomes a character. For 0 to 9, adding the character code of `'0'` gives `'0'` to `'9'`. For 10 to 15, we want `'A'` to `'F'`, which don't follow straight after `'9'` in the character codes, so `jb` sends values below 10 past an extra `add` that makes up the difference.
+.NL `mov [r8 + r9*2], ax` stores the character at position R9 of the buffer. Each character is 2 bytes, hence the scale of 2. AX, the low 16 bits of RAX, holds exactly one character.
+.NL `shr rcx, 4` shifts the whole number right by 4 bits, so its next hex digit becomes the lowest 4 bits. (`shl`, used in example 3.9, shifts the other way. Shifting left one place doubles a number, so shifting 1 left 10 places gives 1024, or 0x400.)
+.NL `dec r9` moves one position left, and `jns` repeats the loop until R9 drops below zero, that is, after position 0 has been filled.
+Finally the buffer is printed with `print_str`.
+`show` puts the three pieces of each result line together:
+.CODE
+; ---------------------------------------------------------------------------
+; show: print a label, then a number in hex, then a new line.
+;   RCX = address of the label (a UCS-2 string)
+;   RDX = the number
+;
+; The number is needed after the first call, but calls may change RDX, so
+; it's kept in RBX, which calls leave alone. RBX belongs to our caller, so
+; we save it on the stack first and put it back at the end.
+; ---------------------------------------------------------------------------
+**show:**
+        **push    rbx**                     ; save the caller's RBX (8 bytes)
+        **sub     rsp, 32**                 ; shadow space; RSP is now lined up
+        **mov     rbx, rdx**                ; keep the number safe
+
+        **call    print_str**               ; the label (already in RCX)
+        **mov     rcx, rbx**
+        **call    print_hex**               ; the number
+        **lea     rcx, [newline]**
+        **call    print_str**               ; and a new line
+
+        **add     rsp, 32**
+        **pop     rbx**                     ; give the caller its RBX back
+        **ret**
+.END
+`show` needs the number after its first call, but a call is allowed to change RDX. So it keeps the number in RBX, which calls must leave alone. RBX belongs to whoever called `show`, though, so `show` saves it with `push` first and restores it with `pop` last.
+That push also explains `sub rsp, 32` instead of the usual 40. The push has already moved RSP down by 8, and 8 + 32 = 40, the same total as always. RSP ends up on a multiple of 16, with 32 bytes of shadow space above it.
+.H2 3.9 Running the examples
+Build and run as usual:
+.CODE
+powershell -ExecutionPolicy Bypass -File tools\run.ps1
+.END
+.FIG images/ch03-examples.png The Chapter 3 examples running in QEMU, each with its result in hexadecimal.
+The first thing `examples` does is clear the screen. The firmware's TianoCore logo stays on the screen until something clears it, and without this it would sit on top of several of the results. Clearing the screen is one more call to a routine in the text output table, ClearScreen, which takes a single argument, the table's own address. Chapter 4 looks at the screen in detail. Because the screen is cleared, the greeting and the firmware's "starting Boot0001" lines don't show here, though they still go out on the serial port.
+Check each result against the explanations above, and try converting a few of them from hex by hand.
+The last example is different. `lea rdx, [start]` gives the address where our program's first instruction is, and in QEMU it prints `0000000000401000`. That number comes from FASM: unless told otherwise, it marks the program to be loaded at address 0x400000, and the code section starts 0x1000 bytes into the program. QEMU's firmware happened to put us exactly there. On another computer the firmware may load the program somewhere else. That is fine, because every address our program uses is worked out relative to the instruction using it (the RIP-relative addressing from Chapter 2), so the program works wherever it lands.
+After the examples, the program returns, and the firmware moves on to its settings menu, writing the two "UiApp" lines you can see at the bottom, as in Chapter 2.
+.H3 The test
+`tests\cases\ch03-crash.test` checks every result. Here are three of its first lines:
+.CODE
+expect Chapter 3: an x64 crash course
+expect 3\.1 mov rax, 0x1234\s+0000000000001234
+expect 3\.1 mov rax, 255\s+00000000000000FF
+.END
+The text after `expect` is a *regular expression*, a pattern rather than exact text, which lets a test say things like "any amount of space here". In a regular expression, `\s+` means "one or more spaces", and a backslash before a character such as `.` or `+` or `(` means "this exact character", since on their own those characters have special meanings in patterns. The test for example 3.10 accepts any address, with `[0-9A-F]{16}`: "sixteen characters, each a digit or a letter from A to F".
+Run all the tests with:
+.CODE
+powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1
+.END
+All three should pass. The greeting is still printed (just before the screen is cleared), and the program still returns, so the Chapter 1 and 2 tests still hold.
+.H2 3.10 Things to try
+.BL Change the numbers in the examples, predict each result in hex before you run them, and check.
+.BL Make the loop add up 1 to 100. (The answer is 5050, which is 0x13BA.)
+.BL Change the decision to keep the smaller of the two numbers. Which jump do you need?
+.BL Write a `cube` subroutine next to `square`, and print cube(5).
+.BL Compare −3 with 1, first with `jl` and then with `jb`, and print which one the program decides is smaller. Signed and unsigned comparisons give different answers for the same bits; can you see why from section 3.2?
+.BL Print the address of `table` and of `t_title`, and compare them with the address of `start`.
+When you change an example's result, the test will fail, as it should; update the test to match.
+.H2 3.11 What's next
+We have been printing to the screen without really looking at it. Chapter 4 takes over the screen and the keyboard: text modes and screen sizes, colors, moving the cursor, and reading what the user types, ending with a routine that reads a whole line of input with editing. That routine is the first real piece of SP-DOS's command line.
+.PB
+.H1 Chapter 4: Talking to the Console
+So far our program has only printed. A DOS has to listen as well: it waits for you to type a command, lets you fix your typing mistakes, and only acts when you press Enter. In this chapter SP-DOS learns to do both halves of that conversation properly. It clears the screen, prints in color, moves the cursor, reads single keys, and finally reads a whole line of typing with editing: Backspace, Delete, the arrow keys, Home, End and Esc.
+The work goes in a new file, `src\console.asm`. It is the first piece of what Chapter 1 called the firmware layer, the part of SP-DOS that talks to the UEFI firmware so that the rest of SP-DOS doesn't have to. Every later chapter prints and reads through it. The chapter's `boot.asm` uses it to give a short tour: a colored title, a row of colored blocks, a key viewer that shows the codes of the keys you press, and a line editor that repeats back each line you type until you enter an empty one.
+.H2 4.1 Eight bits inside, sixteen at the edge
+Chapter 2 showed that the firmware wants its text in 16-bit characters (UCS-2), and we wrote our greeting with FASM's `du` directive to get that form. Writing all of SP-DOS's text that way would be awkward. Every message would take twice the space, and every routine that looks at text, comparing command names, reading numbers, searching files, would have to step through it two bytes at a time.
+So SP-DOS makes a simple rule: **inside SP-DOS, text is 8-bit**, one byte per character, ending in a 0 byte. Only the firmware layer ever sees 16-bit text. It widens each character on the way out to the screen, and narrows each key on the way in. FASM's `db` directive (*define byte*) stores 8-bit text, so the messages in this chapter's `boot.asm` look like this:
+.CODE
+t_prompt   db '> ', 0
+t_typed    db 'You typed: [', 0
+.END
+A second rule comes with the first. In SP-DOS a line feed, character 10, starts a new line on its own. The firmware needs both a carriage return and a line feed (13, 10), as we saw in Chapter 2, but the printing routine adds the carriage return itself, so SP-DOS's text only ever needs the 10.
+.H3 One file, two sections
+`console.asm` needs some variables of its own: the addresses of the screen and keyboard tables, the size of the screen, and so on. They belong with the code that uses them, so the file has its own data section at the bottom:
+.CODE
+section '.data' data readable writeable
+.END
+The top of the file has a matching `section '.text' code executable readable` line. Each source file in SP-DOS works this way: its code goes in a code section and its variables in a data section, in the same file. A UEFI program file (the PE format from Chapter 1) is allowed to have several sections with the same name, so `boot.asm` and `console.asm` can each have a `.text` and a `.data` of their own.
+Why not keep the variables next to the code, in the `.text` section? Because the code section is marked `executable readable` and not `writeable`, and the firmware may protect it: a program that writes into its own code section can crash. Variables that change go in a section marked `writeable`.
+`boot.asm` pulls the file in with `include 'console.asm'`, after its own code, and the routines in it become part of the one program FASM builds.
+.H2 4.2 Printing 8-bit text
+Here is the routine that does most of the printing in SP-DOS, from `src\console.asm`. (Each listing in this book shows the important routines; the full source is in the repository, under the chapter's tag.)
+.CODE
+; ---------------------------------------------------------------------------
+; con_puts: print an 8-bit string. RCX = its address (ending in a 0 byte).
+;
+; The firmware only takes 16-bit text, so the characters are copied into
+; a 16-bit buffer on the stack, up to 64 at a time, and each full buffer is
+; handed to the firmware. A line feed (10) becomes carriage return + line
+; feed (13, 10), so "\n" in SP-DOS always starts a fresh line.
+; ---------------------------------------------------------------------------
+**con_puts:**
+        **push    rsi**
+        **sub     rsp, 32 + 144**           ; shadow space + a 72-character buffer
+        **mov     rsi, rcx**                ; RSI walks along the 8-bit string
+
+**.chunk:**
+        **lea     rdx, [rsp + 32]**         ; RDX = where the next 16-bit char goes
+        **xor     ecx, ecx**                ; ECX = characters in the buffer
+**.next:**
+        **movzx   eax, byte [rsi]**         ; one 8-bit character, widened
+        **test    eax, eax**
+        **jz      .last**                   ; the 0 at the end of the string
+        **inc     rsi**
+        **cmp     eax, 10**                 ; a line feed?
+        **jne     .store**
+        **mov     word [rdx], 13**          ; put a carriage return first
+        **add     rdx, 2**
+        **inc     ecx**
+**.store:**
+        **mov     [rdx], ax**               ; store it as 16 bits
+        **add     rdx, 2**
+        **inc     ecx**
+        **cmp     ecx, 64**                 ; buffer nearly full?
+        **jb      .next**
+        **mov     word [rdx], 0**           ; yes: end it, print it, carry on
+        **lea     rcx, [rsp + 32]**
+        **call    con_out16**
+        **jmp     .chunk**
+
+**.last:**
+        **mov     word [rdx], 0**           ; end the last piece and print it
+        **lea     rcx, [rsp + 32]**
+        **call    con_out16**
+        **add     rsp, 32 + 144**
+        **pop     rsi**
+        **ret**
+.END
+The firmware's OutputString only takes 16-bit text, so `con_puts` copies the string into a 16-bit *buffer* on the stack, one character at a time, and hands the buffer to the firmware. A long string doesn't need a long buffer: after 64 characters, the buffer is printed and filled again from the start, as many times as it takes.
+**`push rsi` and `sub rsp, 32 + 144`** set up the routine. RSI is one of the registers a routine must give back unchanged (the calling convention from Chapter 2), so it's saved first. Then 32 bytes of shadow space and a 144-byte buffer are reserved: room for 72 characters of 2 bytes each. Count the stack as Chapter 3 did: 8 bytes for the return address, 8 for the push and 176 reserved make 192, which is 12 × 16, so RSP is lined up for the calls inside.
+The buffer has room for 72 characters, though the loop only fills it to 64. The extra room is for the carriage return that a line feed adds, and for the 0 at the end, with some to spare.
+**`movzx eax, byte [rsi]`** is new. It reads one byte from memory and puts it in EAX, filling the upper bits with zeros. The name means *move with zero extend*: the 8-bit value is widened to 32 bits. (As Chapter 3 showed, writing EAX also clears the top half of RAX, so all 64 bits end up holding just the character.) It is exactly the conversion we want, because for every character on an English keyboard the 16-bit code is the 8-bit code with a zero byte on top.
+**`cmp eax, 10`** looks for a line feed. If it finds one, it stores a 13 first, then lets the 10 follow, which is how "\n" in SP-DOS becomes a fresh line on the screen.
+**`mov [rdx], ax`** stores the character as 16 bits. RDX walks along the buffer two bytes at a time, and ECX counts the characters in it.
+When the 0 at the end of the string turns up, the routine jumps to `.last`, ends the buffer with a 16-bit 0 and prints what's there. The printing itself is `con_out16`, a short routine that takes a 16-bit string and calls OutputString, exactly as Chapter 2's start routine did. It's still useful on its own for the rare text that needs a character beyond the 8-bit range, as you'll see in section 4.3.
+.H3 Printing one character, and numbers
+`con_putc` prints a single character. It builds a two-byte string on the stack, the character and a 0, and passes it to `con_puts`:
+.CODE
+        mov     [rsp + 40], cl          ; make a one-character string...
+        mov     byte [rsp + 41], 0      ; ...ending in 0
+.END
+`con_hex` is Chapter 3's `print_hex`, rewritten for 8-bit text and with one improvement: RDX says how many digits to print, from 1 to 16. The key viewer in this chapter prints 16-bit key codes, and four hex digits are plenty for those. One line in it is worth a look:
+.CODE
+        lea     r9, [rdx - 1]           ; R9 = position of the last digit
+.END
+`lea` works out an address without reading memory, as Chapter 2 explained. But an "address" is only a number, so `lea` makes a handy calculator: this line sets R9 to RDX minus 1 in one instruction, leaving RDX unchanged. You will see `lea` used this way often.
+.H2 4.3 The screen: modes, colors and the cursor
+The firmware's text output table has more in it than OutputString. Chapter 2 already named its other entries in `include\uefi.inc`, and now `console.asm` gets a routine for each one it needs:
+.TABLE
+| Routine | Firmware entry | What it does |
+| `con_clear` | ClearScreen | Clears the screen and puts the cursor at the top left |
+| `con_color` | SetAttribute | Sets the colors for text printed from now on |
+| `con_goto` | SetCursorPosition | Moves the cursor to a column and row |
+| `con_cursor_on` | EnableCursor | Shows the cursor |
+| `con_init` | QueryMode | Finds out how many columns and rows the screen has |
+.END
+Each is a few lines long, the same pattern as `con_out16`: load the address of the text output table into RAX, and call through one of its entries with the `uefi` macro.
+.H3 Text modes
+The firmware can show text in more than one *text mode*: a choice of how many columns and rows fit on the screen. 80 columns by 25 rows is the classic size, and firmware often offers larger ones too. The modes are numbered, and the firmware keeps a small table describing the screen as it is right now. The text output table's Mode entry points to it, and `uefi.inc` names its parts:
+.CODE
+OUTPUT_MODE.MaxMode             = 0     ; how many text modes there are
+OUTPUT_MODE.Mode                = 4     ; the mode in use
+OUTPUT_MODE.Attribute           = 8     ; the current colors
+OUTPUT_MODE.CursorColumn        = 12    ; where the cursor is
+OUTPUT_MODE.CursorRow           = 16
+OUTPUT_MODE.CursorVisible       = 20    ; one byte: 1 = shown
+.END
+Each entry is a 32-bit number, except the last, which is one byte. SP-DOS keeps whatever mode the firmware chose when it started, and asks how big it is. That's the job of `con_init`, the routine `boot.asm` calls once, before anything else in `console.asm`. First it copies the addresses of the screen table (ConOut), the keyboard table (ConIn) and the boot services table out of the system table into its own variables, so the other routines can reach them in one step. Then it reads the number of the mode in use and asks the firmware for that mode's size:
+.CODE
+        uefi    [rax + TEXT_OUTPUT.QueryMode], rax, rdx, addr ScreenCols, addr ScreenRows
+.END
+QueryMode takes four arguments: the table, the mode number, and the addresses of two variables to fill in with the number of columns and rows. This is a new way of getting answers from the firmware. A routine has only one return register, RAX, and the firmware uses it for the status code. So when a routine has other answers to give, we pass it the *addresses* of our variables, and it writes the answers there.
+If QueryMode fails (its status code is negative, so `jns` doesn't jump), `con_init` assumes 80 by 25. The line editor in section 4.6 needs to know the width of the screen, so this matters.
+Where is the cursor? The firmware keeps it up to date in the same Mode table, so `con_where` doesn't need to call anything. It reads `OUTPUT_MODE.CursorColumn` and `OUTPUT_MODE.CursorRow`, and returns the column in RAX and the row in RDX.
+.H3 Showing the cursor
+The firmware always knows where the cursor is, but you may not be able to see it. A UEFI program may start with the cursor hidden, and in QEMU it does. That's no trouble for a program that only prints. For one that you type into, there should be something on the screen that shows where the next letter will go. EnableCursor takes 1 to show the cursor and 0 to hide it:
+.CODE
+; ---------------------------------------------------------------------------
+; con_cursor_on: show the cursor. The firmware may start a program with the
+; cursor hidden, and QEMU's does.
+; ---------------------------------------------------------------------------
+**con_cursor_on:**
+        **sub     rsp, 40**
+        **mov     rax, [ConOut]**
+        **uefi    [rax + TEXT_OUTPUT.EnableCursor], rax, 1**
+        **add     rsp, 40**
+        **ret**
+.END
+`con_init` calls this once, as its last step.
+.H3 Colors
+SetAttribute takes one number for the colors of text printed from then on: the foreground color, plus 16 times the background color. There are sixteen colors, and `uefi.inc` names them, `COLOR_BLACK` (0) to `COLOR_WHITE` (15). The background can only be one of the first eight. So yellow text on blue is:
+.CODE
+        mov     ecx, COLOR_YELLOW + COLOR_BLUE * 16
+        call    con_color
+.END
+FASM works out `COLOR_YELLOW + COLOR_BLUE * 16` while it assembles the program (0x0E + 0x01 × 16 = 0x1E), so the instruction just loads the number 0x1E.
+.H3 The tour
+Here is the start of the chapter's tour, from `src\boot.asm`. It uses each of the screen routines, and then the keyboard routines from the next sections.
+.CODE
+; ---------------------------------------------------------------------------
+; demo: the chapter 4 tour of the screen and keyboard.
+; ---------------------------------------------------------------------------
+**demo:**
+        **push    rbx**
+        **sub     rsp, 32**
+
+        **call    con_clear**
+        **mov     ecx, COLOR_YELLOW + COLOR_BLUE * 16**
+        **call    con_color**
+        **lea     rcx, [t_title]**
+        **call    con_puts**
+        **mov     ecx, COLOR_LIGHTGRAY + COLOR_BLACK * 16**
+        **call    con_color**
+        **lea     rcx, [t_sub]**
+        **call    con_puts**
+
+        ; The sixteen foreground colors, one block each.
+        **lea     rcx, [t_colors]**
+        **call    con_puts**
+        **xor     ebx, ebx**
+**.color:**
+        **mov     ecx, ebx**                ; foreground = EBX, background black
+        **call    con_color**
+        **lea     rcx, [t_block]**
+        **call    con_out16**               ; 16-bit text: see t_block
+        **inc     ebx**
+        **cmp     ebx, 16**
+        **jb      .color**
+        **mov     ecx, COLOR_LIGHTGRAY**
+        **call    con_color**
+        **lea     rcx, [t_newline]**
+        **call    con_puts**
+
+        ; --- The key viewer ------------------------------------------------
+        **lea     rcx, [t_keys]**
+        **call    con_puts**
+**.key:**
+        **call    con_getkey**
+        **mov     ebx, eax**                ; keep the key
+        **lea     rcx, [t_char]**
+        **call    con_puts**
+        **movzx   ecx, bx**                 ; the character, 4 hex digits
+        **mov     edx, 4**
+        **call    con_hex**
+        **lea     rcx, [t_scan]**
+        **call    con_puts**
+        **mov     ecx, ebx**
+        **shr     ecx, 16**                 ; the scan code, 4 hex digits
+        **mov     edx, 4**
+        **call    con_hex**
+        **cmp     bx, ' '**                 ; a printable character? show it
+        **jb      .no_show**
+        **cmp     bx, '~'**
+        **ja      .no_show**
+        **lea     rcx, [t_quote]**
+        **call    con_puts**
+        **mov     cl, bl**
+        **call    con_putc**
+        **mov     cl, ''''**
+        **call    con_putc**
+**.no_show:**
+        **lea     rcx, [t_newline]**
+        **call    con_puts**
+        **cmp     bx, 13**                  ; Enter ends the key viewer
+        **jne     .key**
+
+        ; --- The line editor -----------------------------------------------
+        **lea     rcx, [t_lines]**
+        **call    con_puts**
+**.line:**
+        **lea     rcx, [t_prompt]**
+        **call    con_puts**
+        **lea     rcx, [LineBuffer]**
+        **mov     edx, 70**                 ; at most 70 characters
+        **call    con_readline**
+        **test    rax, rax**
+        **jz      .done**                   ; an empty line: finish
+        **lea     rcx, [t_typed]**
+        **call    con_puts**
+        **lea     rcx, [LineBuffer]**
+        **call    con_puts**
+        **lea     rcx, [t_close]**
+        **call    con_puts**
+        **jmp     .line**
+
+**.done:**
+        **lea     rcx, [t_bye]**
+        **call    con_puts**
+        **add     rsp, 32**
+        **pop     rbx**
+        **ret**
+.END
+The tour clears the screen, prints the title ` SP-DOS ` in yellow on blue, switches back to light gray on black for the line after it, and then prints the sixteen colors.
+**The color loop** keeps the color number in EBX, from 0 to 15. Each time round it sets that color as the foreground (with a black background, since 0 × 16 is 0) and prints a block. RBX is one of the registers that calls leave alone, which is why the loop counter lives there; `demo` saves RBX with `push rbx` at the start and gives it back at the end, as Chapter 3's `show` did.
+**The blocks** need the one piece of 16-bit text in the program:
+.CODE
+t_block    du 0x2588, 0x2588, 0
+.END
+0x2588 is the code of a *full block* character, a solid rectangle the size of one character. Each color is shown as two of them. If you have used the old PC character set, you may remember the full block as character 219. In the firmware's 16-bit character set, 219 is a different character, `Û`, a capital U with a circumflex, so an 8-bit 219 passed through `con_puts` would print that letter instead of a block. The block can only be reached in 16 bits, so `demo` prints it with `con_out16`.
+The rest of the listing is the key viewer and the line editor, which the next sections explain.
+.H2 4.4 Reading keys
+A keyboard sends two kinds of key. Some keys stand for a character: letters, digits, punctuation, the space bar, and also Enter (13), Backspace (8) and Tab (9), which have character codes of their own. Others don't stand for a character at all: the arrow keys, Home, End, Insert, Delete, Page Up and Down, the function keys and Esc. For those the firmware uses a *scan code*: a number that identifies the key.
+Every key the firmware reports comes as a 4-byte record, called EFI_INPUT_KEY in the UEFI specification:
+.CODE
+INPUT_KEY.ScanCode              = 0     ; 16 bits: a special key, or 0
+INPUT_KEY.UnicodeChar           = 2     ; 16 bits: a character, or 0
+.END
+An ordinary key has a character and a scan code of 0. A special key has a character of 0 and a scan code. `uefi.inc` names the scan codes SP-DOS uses: `SCAN_UP` is 1, `SCAN_DOWN` 2, `SCAN_RIGHT` 3, `SCAN_LEFT` 4, `SCAN_HOME` 5, `SCAN_END` 6, `SCAN_INSERT` 7, `SCAN_DELETE` 8, `SCAN_PAGE_UP` 9, `SCAN_PAGE_DOWN` 0x0A, F1 to F10 are 0x0B to 0x14, and `SCAN_ESC` is 0x17.
+The keyboard has its own table, reached through the system table's ConIn entry, with three entries:
+.CODE
+TEXT_INPUT.Reset                = 0
+TEXT_INPUT.ReadKeyStroke        = 8     ; (This, Key) -> EFI_NOT_READY if none
+TEXT_INPUT.WaitForKey           = 16    ; an event that fires when a key is ready
+.END
+ReadKeyStroke fills in a key record if a key is waiting. If none is, it doesn't wait: it returns straight away with an error status. Something has to do the waiting.
+.H3 Events
+The easy way to wait would be to call ReadKeyStroke again and again until a key turns up. That works, but it keeps the processor busy doing nothing useful, as fast as it can, for as long as you take to type.
+UEFI has a better way, called *events*. An event is something the firmware can signal when a thing happens: a timer running out, or here, a key being pressed. A program can ask the firmware to wait until an event is signaled, and the firmware does the waiting in its own way. The third entry in the keyboard table, WaitForKey, is not a routine like the other two; it holds an event that the firmware signals whenever a key is ready.
+The boot service *WaitForEvent* does the waiting. It takes three arguments: how many events to wait for, the address of a list of events, and the address of a variable where it writes which of the events happened. We only have one event, so our list is one entry long, and the WaitForKey entry of the keyboard table can serve as that list just as it is.
+.H3 con_getkey
+Putting that together, from `src\console.asm`:
+.CODE
+; ---------------------------------------------------------------------------
+; con_getkey: wait for a key and return it.
+;   Returns EAX = the character in the low 16 bits (0 for a special key)
+;               + the scan code in the high 16 bits (0 for an ordinary key)
+;
+; ReadKeyStroke returns at once, with an error, if no key is waiting. So
+; when that happens we ask the firmware to wait for the keyboard's event,
+; WaitForKey, which fires as soon as a key is pressed, and try again.
+; ---------------------------------------------------------------------------
+**con_getkey:**
+        **sub     rsp, 40 + 32**            ; shadow space, the key, an index (+8 to line up)
+**.try:**
+        **mov     rax, [ConIn]**
+        **uefi    [rax + TEXT_INPUT.ReadKeyStroke], rax, addr rsp + 40**
+        **test    rax, rax**
+        **jns     .got**                    ; success: a key was waiting
+
+        ; No key yet. WaitForEvent(1, &ConIn->WaitForKey, &Index)
+        **mov     rdx, [ConIn]**
+        **add     rdx, TEXT_INPUT.WaitForKey**      ; the address of the event
+        **mov     rax, [BootServices]**
+        **uefi    [rax + BOOT_SERVICES.WaitForEvent], 1, rdx, addr rsp + 48**
+        **jmp     .try**
+
+**.got:**
+        **movzx   eax, word [rsp + 40 + INPUT_KEY.ScanCode]**
+        **shl     eax, 16**                 ; scan code to the top half
+        **mov     ax, [rsp + 40 + INPUT_KEY.UnicodeChar]**
+        **add     rsp, 40 + 32**
+        **ret**
+.END
+**`sub rsp, 40 + 32`** reserves the shadow space, plus room for the key record at RSP + 40 and the index variable WaitForEvent fills in at RSP + 48. The total, 72, also lines up the stack: 8 for the return address plus 72 is 80, which is 5 × 16. An early version of this routine reserved 64 bytes instead of 72. The firmware happened to tolerate the misaligned stack, so nothing went wrong, and the mistake was only found later when every routine's stack arithmetic was checked. That's the "works by luck" program Chapter 2 warned about. Always do the arithmetic.
+**`uefi [rax + TEXT_INPUT.ReadKeyStroke], rax, addr rsp + 40`** asks for a key, passing the address of our key record. The `addr` in the macro becomes `lea rdx, [rsp + 40]`: the address of a place on the stack.
+**`test rax, rax` and `jns .got`** check the status. As the comment at the top of `uefi.inc` says, UEFI's error codes all have their top bit set, so read as signed numbers they are negative, and success is zero. `test` sets the flags as if it had worked out RAX AND RAX: the sign flag ends up as the top bit of RAX. So `jns`, "jump if not sign", jumps for success and falls through for any error.
+**The wait.** With no key ready, the routine works out the *address* of the keyboard table's WaitForKey entry:
+.CODE
+        mov     rdx, [ConIn]
+        add     rdx, TEXT_INPUT.WaitForKey      ; the address of the event
+.END
+and passes it to WaitForEvent as a list of one event. When a key arrives, WaitForEvent returns, and `jmp .try` goes back to read it.
+**`.got`** packs the key into one register for the caller: the scan code goes in the upper 16 bits of EAX (`shl eax, 16` shifts it up there), and the character in the lower 16 bits, AX. Returning both together keeps things simple for the caller, who can test either half: `cmp ax, 13` asks "was it Enter?", while shifting EAX right by 16 gives back the scan code.
+The key record holds the character in 16 bits, but SP-DOS works in 8. `con_getkey` returns the full 16 bits and leaves the decision to its callers. The line editor in section 4.6 only accepts characters up to 0xFF.
+.H2 4.5 The key viewer
+The middle part of the tour shows what `con_getkey` returns. For each key you press it prints the character and the scan code, as four hex digits each, and if the character is one you can see, between a space and a `~`, the character itself in quotes:
+.CODE
+  character 0061  scan code 0000  'a'
+  character 0000  scan code 0004
+  character 0000  scan code 0005
+  character 0000  scan code 0008
+  character 000D  scan code 0000
+.END
+These are the keys the test presses: `a` (character 0x61, the code for a lower-case a), then Left (scan code 4), Home (5), Delete (8), and Enter (character 13, 0x0D), which ends the viewer. Try other keys yourself: Shift with a letter, the function keys, Esc.
+Look back at the listing to see how it splits the key: `movzx ecx, bx` takes the lower 16 bits, the character, and `shr ecx, 16` brings the scan code down from the upper 16. The key is kept in EBX the whole time, since each `con_puts` call may change the other registers. One small FASM detail: `mov cl, ''''` loads the quote character itself. Inside quotes, two quote marks in a row stand for one.
+.H2 4.6 A line editor
+Now the real prize of the chapter. Every command SP-DOS ever carries out will start as a line typed at the prompt, and people make typing mistakes. `con_readline` reads a line with the editing keys you'd expect:
+.TABLE
+| Key | What it does |
+| Enter | Finish the line |
+| Backspace | Delete the character left of the cursor |
+| Delete | Delete the character under the cursor |
+| Left, Right | Move along the line |
+| Home, End | Jump to the start or end of the line |
+| Esc | Clear the whole line |
+.END
+New characters are always inserted at the cursor, pushing the rest of the line to the right. (There is no overwrite mode; Insert does nothing.) The caller says how many characters to accept, and once the line is that long, further characters are ignored. The tour passes 70, for a buffer of 72 bytes: 70 characters, the 0 at the end, and one spare.
+The idea behind the routine is to keep two things in step: the line in the buffer, and the line on the screen. Every key changes the buffer first. Then the part of the screen that has changed is printed again, from the point of the change to the end of the line, and the cursor is put back where it belongs. Here it is, from `src\console.asm`:
+.CODE
+; ---------------------------------------------------------------------------
+; con_readline: read a line typed by the user, with editing.
+;   RCX = address of a buffer
+;   RDX = the most characters to accept (the buffer needs one more, for
+;         the 0 at the end)
+;   Returns RAX = the number of characters typed. The text in the buffer
+;   ends with a 0 byte.
+;
+; Keys:  Enter          finish
+;        Backspace      delete the character left of the cursor
+;        Delete         delete the character under the cursor
+;        Left, Right    move along the line
+;        Home, End      jump to the start or end of the line
+;        Esc            clear the whole line
+;
+; The line is kept in the buffer, and the screen is redrawn from the point
+; of each change. Registers kept during the routine:
+;   RBX = buffer    R12 = most characters    R13 = length    R14 = cursor
+; ---------------------------------------------------------------------------
+**con_readline:**
+        **push    rbx**
+        **push    r12**
+        **push    r13**
+        **push    r14**
+        **push    r15**
+        **sub     rsp, 32**                 ; 5 pushes + 32 = 72: lined up again
+        **mov     rbx, rcx**
+        **mov     r12, rdx**
+        **xor     r13d, r13d**              ; nothing typed yet
+        **xor     r14d, r14d**              ; cursor at the start
+        **mov     byte [rbx], 0**
+
+        **call    con_where**               ; where the line starts on screen
+        **mov     [LineCol], rax**
+        **mov     [LineRow], rdx**
+
+**.key:**
+        **call    con_getkey**
+        **mov     r15d, eax**
+        **shr     r15d, 16**                ; R15 = scan code
+        **movzx   eax, ax**                 ; EAX = character
+
+        **cmp     eax, 13**                 ; Enter
+        **je      .enter**
+        **cmp     eax, 8**                  ; Backspace
+        **je      .backspace**
+        **cmp     r15d, SCAN_LEFT**
+        **je      .left**
+        **cmp     r15d, SCAN_RIGHT**
+        **je      .right**
+        **cmp     r15d, SCAN_HOME**
+        **je      .home**
+        **cmp     r15d, SCAN_END**
+        **je      .end**
+        **cmp     r15d, SCAN_DELETE**
+        **je      .delete**
+        **cmp     r15d, SCAN_ESC**
+        **je      .escape**
+        **cmp     eax, ' '**                ; anything else below a space, or
+        **jb      .key**                    ; above the 8-bit range, is ignored
+        **cmp     eax, 0xFF**
+        **ja      .key**
+
+        ; --- an ordinary character: insert it at the cursor ---------------
+        **cmp     r13, r12**
+        **jae     .key**                    ; the line is full
+        **mov     rcx, r13**                ; move the rest of the line right by 1
+**.shift_right:**
+        **cmp     rcx, r14**
+        **jbe     .insert**
+        **mov     dl, [rbx + rcx - 1]**
+        **mov     [rbx + rcx], dl**
+        **dec     rcx**
+        **jmp     .shift_right**
+**.insert:**
+        **mov     [rbx + r14], al**
+        **inc     r13**
+        **mov     byte [rbx + r13], 0**
+        **mov     rcx, r14**                ; redraw from the new character
+        **xor     edx, edx**
+        **call    .redraw**
+        **inc     r14**
+        **call    .place**
+        **jmp     .key**
+
+**.backspace:**
+        **test    r14, r14**
+        **jz      .key**                    ; nothing to the left
+        **dec     r14**                     ; step left, then delete there
+**.delete:**
+        **cmp     r14, r13**
+        **jae     .key**                    ; nothing under the cursor
+        **mov     rcx, r14**                ; move the rest of the line left by 1
+**.shift_left:**
+        **mov     dl, [rbx + rcx + 1]**
+        **mov     [rbx + rcx], dl**
+        **inc     rcx**
+        **cmp     rcx, r13**
+        **jb      .shift_left**
+        **dec     r13**
+        **mov     rcx, r14**
+        **mov     edx, 1**                  ; one blank to cover the old last char
+        **call    .redraw**
+        **call    .place**
+        **jmp     .key**
+
+**.left:**
+        **test    r14, r14**
+        **jz      .key**
+        **dec     r14**
+        **call    .place**
+        **jmp     .key**
+**.right:**
+        **cmp     r14, r13**
+        **jae     .key**
+        **inc     r14**
+        **call    .place**
+        **jmp     .key**
+**.home:**
+        **xor     r14d, r14d**
+        **call    .place**
+        **jmp     .key**
+**.end:**
+        **mov     r14, r13**
+        **call    .place**
+        **jmp     .key**
+
+**.escape:**
+        **mov     rdx, r13**                ; blank out everything that was there
+        **xor     r13d, r13d**
+        **xor     r14d, r14d**
+        **mov     byte [rbx], 0**
+        **xor     ecx, ecx**
+        **call    .redraw**
+        **call    .place**
+        **jmp     .key**
+
+**.enter:**
+        **mov     r14, r13**                ; cursor to the end, then a new line
+        **call    .place**
+        **mov     cl, 10**
+        **call    con_putc**
+        **mov     rax, r13**                ; the answer: the length
+        **add     rsp, 32**
+        **pop     r15**
+        **pop     r14**
+        **pop     r13**
+        **pop     r12**
+        **pop     rbx**
+        **ret**
+.END
+The routine needs to keep several values through all its calls, so it uses registers that calls leave alone, and saves the caller's values first with five pushes:
+.BL **RBX** holds the address of the buffer.
+.BL **R12** holds the most characters to accept.
+.BL **R13** holds the length of the line so far.
+.BL **R14** holds the cursor's position in the line, from 0 (before the first character) to the length (after the last).
+.BL **R15** holds the scan code of the key just pressed.
+Five pushes are 40 bytes, and with the return address that's 48, already a multiple of 16. So `sub rsp, 32` reserves just the shadow space, and the comment does the arithmetic: 5 pushes plus 32 is 72, which with the return address makes 80.
+Before reading any keys, the routine calls `con_where` and keeps the cursor's position in two variables, `LineCol` and `LineRow`. That's where the line starts on the screen; everything else is worked out from there.
+**The key loop** at `.key` reads a key and splits it, as the key viewer did: the scan code into R15D, the character into EAX. Then a row of comparisons sends each editing key to its own piece of code. Characters are checked with `cmp eax`, and special keys with `cmp r15d` against the scan code names from `uefi.inc`.
+Anything else below a space is ignored (Tab, for one), and so is any character above 0xFF, which wouldn't fit in SP-DOS's 8-bit text.
+**Inserting a character.** If the line isn't full, the characters from the cursor to the end move one place right to make room, starting from the end so that nothing is overwritten before it has been moved:
+.CODE
+        mov     dl, [rbx + rcx - 1]
+        mov     [rbx + rcx], dl
+.END
+Each pass copies the character at position RCX − 1 to position RCX, and RCX counts down until it reaches the cursor. Then the new character goes in at the cursor, the length goes up by one, and the 0 at the end moves along with it. The screen is redrawn from the new character onward (with `.redraw`, explained in the next section), the cursor moves one place right, and `.place` puts the screen's cursor there.
+**Backspace and Delete share their code.** Delete removes the character under the cursor. Backspace removes the character to the left of the cursor, which is the same as stepping left and then deleting. So `.backspace` checks there's something to the left, does `dec r14`, and simply carries on into `.delete`. The deletion moves the rest of the line one place left, this time starting from the cursor and working toward the end. The line is now one character shorter, but the screen still shows the old last character, so the redraw prints one blank after the line to cover it.
+**Left, Right, Home and End** only move the cursor. They change R14, after checking it can move (Left stops at 0, Right at the end of the line), and call `.place`. The buffer doesn't change, so nothing is redrawn.
+**Esc** empties the line: the length and cursor go to 0 and the buffer gets a 0 at the start. The old line is still on the screen, so the redraw prints as many blanks as the line had characters (the old length, kept in RDX), starting from position 0.
+**Enter** moves the cursor to the end of the line (in case it was in the middle), prints a line feed so that the next output starts on a fresh line, and returns. RAX holds the length, so a caller can tell an empty line by testing RAX for zero. That's how the tour knows when to stop:
+.CODE
+        call    con_readline
+        test    rax, rax
+        jz      .done                   ; an empty line: finish
+.END
+.H2 4.7 Lines longer than the screen
+The routine has two small helpers inside it, `.redraw` and `.place`, which you can find just after it in `console.asm`. Their names start with a dot, so they are local labels belonging to `con_readline`, and it reaches them with an ordinary `call`. Because they're part of `con_readline`, they use its registers directly: RBX for the buffer, R13 for the length, R14 for the cursor.
+The difficult part is that a line can be longer than the screen is wide. If the line starts at column 2 (after the `> ` prompt), on a screen 80 columns wide, then position 78 in the line is at column 0 of the next row. To place the cursor at any position, `.place_at` works out how many characters it is from the start of the line's first row, and divides by the width of the screen:
+.CODE
+        div     qword [ScreenCols]      ; RAX = rows down, RDX = column
+.END
+This is the first time we've used `div`, the instruction for unsigned division. It divides the 128-bit number made of RDX (the upper 64 bits) and RAX (the lower 64 bits) by the number given, and leaves the whole-number answer, the *quotient*, in RAX and the remainder in RDX. Here the quotient is how many rows down from the line's first row the position is, and the remainder is the column. Because `div` divides RDX and RAX together, RDX has to be cleared first with `xor edx, edx`, or it would count as the top half of the number. Chapter 5 uses `div` again, to print numbers in decimal.
+Adding `LineRow` to the quotient gives the screen row, and `con_goto` moves the cursor there.
+There's one more catch. If the line runs past the bottom of the screen, the firmware *scrolls*: everything moves up a row to make room, and the line now starts one row higher than `LineRow` says. `.redraw` checks for this after printing. It works out which row the cursor should be on if nothing had scrolled, asks `con_where` which row it's really on, and if the real row is higher, takes the difference off `LineRow`. After that, `.place` puts the cursor in the right place again.
+.H2 4.8 Running it
+Build and run as usual:
+.CODE
+powershell -ExecutionPolicy Bypass -File tools\run.ps1
+.END
+.FIG images/ch04-console.png SP-DOS Chapter 4 in QEMU: the title " SP-DOS " in yellow on a blue background, followed by "Chapter 4: the screen and the keyboard"; the word "Colors:" followed by a row of colored blocks; and the line "Press some keys to see their codes. Press Enter to go on."
+The tour clears the screen first, so the firmware's messages and the logo are gone. From the top:
+.BL **The title**, ` SP-DOS ` in yellow on blue, with a space either side so the blue reaches a little past the letters, and the rest of the line in light gray.
+.BL **`Colors:`** and the sixteen colors, two blocks each, in order: black, blue, green, cyan, red, magenta, brown, light gray, dark gray, light blue, light green, light cyan, light red, light magenta, yellow and white. The first pair is black on a black background, so it shows as a gap.
+.BL **The key viewer's invitation**, `Press some keys to see their codes. Press Enter to go on.`, with the cursor waiting on the line below.
+Press a few keys, then Enter, and the line editor starts:
+.CODE
+Now type a line. Try Left, Right, Home, End, Backspace,
+Delete and Esc. An empty line ends.
+> hello world
+You typed: [hello world]
+> 
+.END
+Type a line, edit it, and press Enter, and it comes back between square brackets, so you can see exactly what the buffer holds, spaces and all. An empty line prints `Goodbye!` and returns to the firmware, which moves on to its settings menu as in the earlier chapters.
+The PowerShell window shows the same session, through the serial port, with two differences. Where the screen shows the colored blocks, the serial copy shows question marks. And the serial copy records the characters in the order they were printed, but not the cursor moves between them, so an edited line looks odd there. Typing `abc`, Left, Left and `X` makes the line `aXbc`; on the screen it reads correctly, but the serial copy shows `abcXbc`: first the `abc` as it was typed, then `Xbc` as the line was redrawn from the new character.
+.H3 The test
+Chapter 4's test, `tests\cases\ch04-console.test`, has to press keys that aren't characters. On the serial line there is no Left key, only bytes. QEMU's firmware reads its serial port as if a terminal were connected to it, of a kind it calls "VT100+", and it understands the byte sequences such a terminal sends for its special keys. The arrows are the usual `ESC [ A` to `ESC [ D`, but some of the others were only found by trying them: Home is `ESC h`, End is `ESC k`, Insert `ESC +`, Delete `ESC -`, Page Up `ESC ?` and Page Down `ESC /`. The byte 0x7F also counts as Delete. (A real keyboard is unaffected; this is only how the firmware reads the serial line.)
+The test runner, `tests\run-tests.ps1`, gained three commands for this. `key` presses a special key by name (`key left`, `key home`, `key enter`) by sending its sequence; `wait` pauses for a number of milliseconds; and `sendhex` sends any bytes written in hex, which is how the sequences above were found. Here are the key lines of the test:
+.CODE
+send a
+expect character 0061  scan code 0000  'a'
+key left
+expect character 0000  scan code 0004
+...
+# Insert in the middle: abc, Left, Left, X -> aXbc
+send abc
+key left
+key left
+send X
+key enter
+expect You typed: \[aXbc\]
+...
+# Esc clears the line: junk, Esc, ok -> ok
+send junk
+key esc
+wait 2500
+send ok
+key enter
+expect You typed: \[ok\]
+...
+key enter
+expect Goodbye!
+.END
+The test first checks the key viewer with an ordinary key and four special ones, then checks each editing key in the line editor: plain typing, inserting in the middle, Backspace at the end and in the middle, Delete at the start, Home and End, and Esc. Each line's result is checked between the square brackets, so a stray character anywhere would show. (The `wait` after Esc gives the firmware time to decide that the Esc was a key of its own. Esc is also the first byte of the sequences for the other special keys, so an Esc followed quickly by `ok` could be read as one of them.)
+The tests from Chapters 1 to 3 no longer apply, because they expect the program to return to the firmware without any typing, and this one waits for keys. They have been retired from the live tests; you can still find them with their own chapters' code.
+.H3 Things to try
+.BL Change the title's colors. Try a light gray background (`COLOR_LIGHTGRAY * 16`) with black text, and see what happens if you use a background number above 7.
+.BL Print the screen's size at the start of the tour: `ScreenCols` and `ScreenRows`, with `con_hex` (or count them on the screen). Then make `con_init` report `OUTPUT_MODE.MaxMode` too: how many text modes does QEMU's firmware offer?
+.BL Give `con_readline` an overwrite mode: make Insert switch between inserting and typing over the character under the cursor.
+.BL Make Tab insert spaces up to the next multiple of 8, instead of being ignored.
+.BL In the key viewer, try the keys `uefi.inc` names that the line editor ignores: Up, Down, Page Up, Page Down, F1 to F10. Check their scan codes against the list in section 4.4.
+.BL Make the line editor accept longer lines: in `boot.asm`, change `mov edx, 70` to `mov edx, 200` and `LineBuffer rb 72` to `LineBuffer rb 202`. Then type a line longer than the screen is wide, use Home, End and the arrows to move around it, and delete characters from its first row. Watch the rest of the line flow back.
+.H2 4.9 What's next
+We can now print anything 8-bit, read keys and read a whole edited line. But a typed line is just a row of characters, and the only number we can print is hexadecimal. Chapter 5, Strings and Numbers, builds the library of routines that the rest of SP-DOS uses to work with text: measuring, copying, comparing without regard to upper and lower case, converting between 8-bit and 16-bit text, printing numbers in decimal, and reading numbers out of what the user typed.
+.PB
+.H1 Chapter 5: Strings and Numbers
+At the end of Chapter 4, SP-DOS could read a line of typing. But a line is just a row of characters in a buffer. To do anything with it, SP-DOS has to be able to pick it apart: skip spaces, find words, compare a word with the name of a command whatever mix of capitals the user typed, and turn digits like `250` into a number it can calculate with. Going the other way, it has to turn numbers into digits that people can read. Hexadecimal is fine for us while we learn, but a DOS that reports a file's size as `0000000000003A98` instead of `15,000` isn't much fun to use.
+This chapter writes those routines. They go in a new file, `src\string.asm`, SP-DOS's string and number library. Nothing in it talks to the firmware, so it can be used by every part of SP-DOS, and Chapter 6 gives it a folder of its own for that reason. The chapter's `boot.asm` tries each routine and prints what it gives, then runs a small adding machine: type some numbers, and it prints their total.
+Here is the library's table of contents, from the top of `string.asm`:
+.TABLE
+| Routine | What it does |
+| `str_len` | How many characters a string has |
+| `str_copy` | Copy a string to another place |
+| `char_upper` | One character to upper case |
+| `str_upper` | A whole string to upper case, in place |
+| `str_compare` | Compare two strings, ignoring case |
+| `str_skip_spaces` | Step past spaces |
+| `str_to_utf16` | An 8-bit string to the firmware's 16-bit form |
+| `utf16_to_str` | The firmware's 16-bit form to an 8-bit string |
+| `num_to_dec` | A number to decimal digits, with or without commas |
+| `con_dec` | Print a number in decimal |
+| `str_to_num` | Decimal digits, or hex after `0x`, to a number |
+.END
+Like everything in SP-DOS, they follow the firmware's calling convention: arguments in RCX, RDX, R8 and R9, the answer in RAX, and RBX, RSI, RDI, RBP and R12 to R15 given back unchanged.
+.H2 5.1 What a string is
+In SP-DOS a *string* is a row of 8-bit characters ending in a 0 byte, as Chapter 4 decided. This kind of string is often called a *zero-terminated* string. A string is passed to a routine by its address, the address of its first character, so "RCX = the string" means "RCX holds the address where the string starts".
+The 0 at the end is the only record of where a string stops, so finding a string's length means walking along it until the 0 turns up. That's all `str_len` does:
+.CODE
+str_len:
+        xor     eax, eax
+.next:
+        cmp     byte [rcx + rax], 0
+.END
+RAX starts at 0 and counts up. `[rcx + rax]` is the base-and-index addressing from Chapter 3: the string's address plus the count, which is the character at position RAX. When it's the 0, RAX is the length. The word `byte` tells the processor to compare one byte; without it, FASM couldn't tell how much memory to compare with the 0.
+`str_copy` works the same way, copying each byte from the string in RDX to the place in RCX, including the 0 at the end, and returns the number of characters copied. It carries each byte in R8B, the lowest byte of R8. R8 is one of the registers a routine may change freely, so `str_copy` doesn't need to save anything.
+One thing these routines can't do is check that the place you copy to is big enough. The string carries no record of the space around it, so the caller has to make sure. That's a real weakness of zero-terminated strings, and a common source of bugs in every language that uses them. The conversion routines later in this chapter take a limit for that reason.
+.H2 5.2 Upper case
+The character codes for letters were chosen with care. `A` is 65 and `Z` is 90; `a` is 97 and `z` is 122. Each lower-case letter is exactly 32 more than its capital. So to change a letter to upper case, take 32 off it, and leave everything that isn't a lower-case letter alone. Here it is, from `src\string.asm`:
+.CODE
+; ---------------------------------------------------------------------------
+; char_upper: CL = a character. Returns AL = the same, in upper case.
+; Lower-case letters are 32 more than their capitals ('a' = 97, 'A' = 65),
+; so a letter from 'a' to 'z' just has 32 taken off.
+; ---------------------------------------------------------------------------
+**char_upper:**
+        **mov     al, cl**
+        **cmp     al, 'a'**
+        **jb      .done**
+        **cmp     al, 'z'**
+        **ja      .done**
+        **sub     al, 32**
+**.done:**
+        **ret**
+.END
+Two comparisons check the range: below `'a'` or above `'z'`, the character is left as it is. FASM turns a character in single quotes into its code, so `'a'` is simply 97.
+`char_upper` takes its character in CL and gives the answer in AL, and it changes nothing else. That makes it easy to use inside other routines. `str_upper`, just after it in the file, walks along a string with RDX, passes each character to `char_upper` in CL, and stores the answer back in the same place, so the string is changed *in place*.
+You may notice that `str_upper` calls `char_upper` without reserving shadow space or lining up the stack. Those rules are for the routine being called: it's allowed to use the shadow space, and it may rely on the alignment. `char_upper` uses neither, since it never touches the stack or calls anything, so the routines inside `string.asm` can call it, and each other's small helpers, directly. If `char_upper` ever grew a call to the firmware, every caller would need the usual setup. The firmware's own routines are a different matter: we don't know what they do inside, so we always give them both.
+.H2 5.3 Comparing without regard to case
+A DOS compares strings all the time. Is the word the user typed the name of a command? Is this the file they asked for? People don't think of `catalog`, `Catalog` and `CATALOG` as different words, and SP-DOS shouldn't either. So its comparison routine treats upper and lower case as the same:
+.CODE
+; ---------------------------------------------------------------------------
+; str_compare: compare two strings, ignoring upper and lower case.
+;   RCX = first string, RDX = second string.
+;   Returns EAX = 0 if they match, negative if the first comes earlier in
+;   alphabetical order, positive if it comes later.
+; ---------------------------------------------------------------------------
+**str_compare:**
+        **push    rsi**
+        **push    rdi**
+        **mov     rsi, rcx**
+        **mov     rdi, rdx**
+**.next:**
+        **mov     cl, [rsi]**
+        **call    char_upper**
+        **mov     r8b, al**                 ; R8B = first string's character
+        **mov     cl, [rdi]**
+        **call    char_upper**              ; AL = second string's character
+        **cmp     r8b, al**
+        **jne     .differ**
+        **test    al, al**                  ; both ended together: a match
+        **jz      .same**
+        **inc     rsi**
+        **inc     rdi**
+        **jmp     .next**
+**.differ:**
+        **movzx   eax, al**
+        **movzx   ecx, r8b**
+        **sub     ecx, eax**                ; first minus second
+        **mov     eax, ecx**
+        **jmp     .done**
+**.same:**
+        **xor     eax, eax**
+**.done:**
+        **pop     rdi**
+        **pop     rsi**
+        **ret**
+.END
+The routine walks along both strings at once, RSI in the first and RDI in the second. It changes each pair of characters to upper case with `char_upper` and compares them. If they're the same and not the end of the strings, it moves on to the next pair. If they're both the 0 at the end, the strings match, and it returns 0.
+When a pair differs, the answer is the first character minus the second. That gives more than "different": the answer is negative if the first string comes earlier in alphabetical order, and positive if it comes later. So `str_compare` can be used for sorting as well as for matching. Comparing `apple` with `banana`, the first characters already differ: `A` (65) minus `B` (66) is −1, so `apple` comes first.
+This also handles strings of different lengths. Comparing `app` with `apple`, the first three pairs match, and then the 0 at the end of `app` meets the `L` of `apple`. 0 minus 76 is negative, so the shorter string comes first, as it does in a dictionary.
+**`movzx eax, al` and `movzx ecx, r8b`** widen the two characters to 32 bits before subtracting. A byte can only hold 0 to 255, and the difference of two characters may be negative, so the subtraction is done in 32 bits, where −1 can be represented. The answer is in EAX, and the caller tests it with `test eax, eax`, then `jz` for "the same" or `js` for "the first comes earlier".
+RSI and RDI belong to the caller, so they're pushed at the start and popped at the end. Here, two pushes plus the return address leave the stack out of line, but that's fine for the same reason as before: the only routine called is `char_upper`.
+.H2 5.4 Eight bits and sixteen
+Chapter 4's `con_puts` converts 8-bit text to 16-bit as it prints, a piece at a time. Sometimes SP-DOS will need a whole 16-bit copy of a string to keep, or will get 16-bit text from the firmware and need it in SP-DOS's form. The library has a routine for each direction.
+`str_to_utf16` takes the place to put the 16-bit string in RCX, the 8-bit string in RDX, and the most characters there's room for in R8. Its heart is two instructions:
+.CODE
+        movzx   r9d, byte [rdx + rax]
+        mov     [rcx + rax*2], r9w      ; each 8-bit character becomes 16 bits
+.END
+RAX counts the characters. Reading uses `[rdx + rax]`, since 8-bit characters are one byte apart, and writing uses `[rcx + rax*2]`, since 16-bit characters are two bytes apart: the scale in an address, from Chapter 3, does the doubling. The loop stops at the 0 at the end of the string or at the limit in R8, whichever comes first, and the result always ends with a 16-bit 0, so it's always a proper string even if it had to be cut short. That's the reason for the limit: the routine can't write past the end of the space it was given.
+`utf16_to_str` goes the other way, and it has a problem to solve. Most 16-bit characters have no 8-bit equivalent: the full block from Chapter 4 is 0x2588, far above 255. Such a character is replaced by a question mark, which at least shows that something was there:
+.CODE
+        cmp     r9d, 0xFF
+        jbe     .fits
+        mov     r9d, '?'
+.END
+The chapter's test tries the round trip, converting `Round trip` to 16 bits and back, and checks that it comes back unchanged.
+.H2 5.5 Printing in decimal
+Printing a number in hex, as Chapter 3 did, is easy because each hex digit is four bits of the number: shift and mask, and out comes the next digit. Decimal digits don't line up with the bits like that. Instead, we divide.
+Take 1234. Divided by 10, it's 123 remainder 4, and 4 is the last digit. Divide 123 by 10: 12 remainder 3, the digit before. Keep going until nothing is left, and the remainders are the digits, last one first. The digits come out backwards, so they have to be collected and then turned around.
+Here is the routine, from `src\string.asm`:
+.CODE
+; ---------------------------------------------------------------------------
+; num_to_dec: write a number as decimal digits.
+;   RCX = the number (treated as never negative)
+;   RDX = where to write the digits (at least 27 bytes: 20 digits,
+;         6 commas and the 0)
+;   R8  = 1 to put commas between thousands (1,234,567), 0 for none
+;   Returns RAX = the number of characters written (not counting the 0).
+;
+; Dividing by 10 gives the last digit as the remainder, so the digits come
+; out backwards. They are collected on the stack, then copied out in the
+; right order.
+; ---------------------------------------------------------------------------
+**num_to_dec:**
+        **push    rdi**
+        **sub     rsp, 32**                 ; room for up to 26 characters
+        **mov     rdi, rdx**                ; RDI = where the answer goes
+        **mov     rax, rcx**                ; RAX = what's left of the number
+        **mov     r10, 10**
+        **xor     r9d, r9d**                ; R9 = characters collected
+        **xor     r11d, r11d**              ; R11 = digits since the last comma
+**.digit:**
+        **test    r8, r8**                  ; commas wanted?
+        **jz      .no_comma**
+        **cmp     r11, 3**                  ; three digits since the last one?
+        **jne     .no_comma**
+        **mov     byte [rsp + r9], ','**
+        **inc     r9**
+        **xor     r11d, r11d**
+**.no_comma:**
+        **xor     edx, edx**
+        **div     r10**                     ; RAX = number / 10, RDX = remainder
+        **add     dl, '0'**                 ; the remainder is the next digit
+        **mov     [rsp + r9], dl**
+        **inc     r9**
+        **inc     r11**
+        **test    rax, rax**
+        **jnz     .digit**                  ; until nothing is left
+
+        **xor     eax, eax**                ; copy them out, last collected first
+**.copy:**
+        **dec     r9**
+        **mov     dl, [rsp + r9]**
+        **mov     [rdi + rax], dl**
+        **inc     rax**
+        **test    r9, r9**
+        **jnz     .copy**
+        **mov     byte [rdi + rax], 0**
+        **add     rsp, 32**
+        **pop     rdi**
+        **ret**
+.END
+It takes the number in RCX, the place to write the digits in RDX, and in R8 a choice: 1 for commas between the thousands, 0 for none.
+**`sub rsp, 32`** makes room on the stack for the digits as they come out backwards. The largest 64-bit number has 20 digits, and with commas there can be six of those, so 26 characters at most, and 32 bytes is plenty. `num_to_dec` calls nothing, so this space is just for its own use.
+**`mov r10, 10`** puts the divisor in a register. `div` can't divide by a number written into the instruction; it needs a register or memory.
+**The division** is the `div` instruction from Chapter 4:
+.CODE
+        xor     edx, edx
+        div     r10                     ; RAX = number / 10, RDX = remainder
+.END
+Remember that `div` divides the 128-bit number made from RDX and RAX together. Our number is in RAX alone, so RDX must be zero first, every time round the loop. Forgetting the `xor edx, edx` is a classic mistake. Whatever was left in RDX, the caller's address on the first round or the last digit's character after that, would become the top half of a huge number, and the answer would be too big to fit in RAX. When that happens the processor stops the program with a *divide error*, just as it does for a division by zero.
+**`add dl, '0'`** turns the remainder, 0 to 9, into the character `'0'` to `'9'`, as `print_hex` did in Chapter 3. DL is the lowest byte of RDX, where the remainder is.
+**Commas.** R11 counts the digits since the last comma. Before each digit, if commas are wanted and three digits have gone by, a comma goes in and the count starts again. Because the digits are collected from the right, the commas land in the right places: 1234567890 collects as `098,765,432,1` and comes out as `1,234,567,890`.
+The loop runs until RAX, what's left of the number, is zero. It always runs at least once, so the number 0 prints as `0` and not as nothing.
+**The copy** at `.copy` turns the digits around: it takes them from the stack starting with the last one collected, which is the first digit of the number, and writes them to the place in RDI, then ends the result with a 0.
+.H3 con_dec
+`num_to_dec` only writes digits into memory. Printing them is a separate job, done by `con_dec`, which takes the number in RCX and the commas choice in RDX:
+.CODE
+        lea     rdx, [rsp + 40]
+        call    num_to_dec
+        lea     rcx, [rsp + 40]
+        call    con_puts
+.END
+It reserves a 32-byte buffer on the stack above the shadow space, has `num_to_dec` write the digits there, and prints them with `con_puts`. Keeping the two jobs apart is useful: later chapters will need decimal digits inside a longer piece of text, such as a line of a file listing, where printing them straight away wouldn't do.
+.H2 5.6 Reading numbers
+The last routine is the hardest, and the most useful: it reads a number out of a string. Users type numbers in commands, and they make mistakes, so the routine has to say clearly when there's no number to read, or when the number is too big.
+It reads decimal, and hexadecimal too when the digits start with `0x`, the same way FASM does. Here it is, from `src\string.asm`:
+.CODE
+; ---------------------------------------------------------------------------
+; str_to_num: read a number from a string.
+;   RCX = the string. Leading spaces are skipped. Digits are decimal, or
+;         hexadecimal if they start with 0x.
+;   Returns RAX = the number, RDX = the first character after it.
+;   The carry flag is set if there was no number there, or it was too big
+;   for 64 bits.
+; ---------------------------------------------------------------------------
+**str_to_num:**
+        **push    rbx**
+        **call    str_skip_spaces**
+        **mov     rdx, rax**                ; RDX walks along the digits
+        **xor     eax, eax**                ; RAX = the number so far
+        **mov     ebx, 10**                 ; RBX = the base: 10, or 16 for 0x
+        **cmp     byte [rdx], '0'**
+        **jne     .first**
+        **mov     cl, [rdx + 1]**
+        **or      cl, 0x20**                ; 'X' or 'x' -> 'x'
+        **cmp     cl, 'x'**
+        **jne     .first**
+        **add     rdx, 2**
+        **mov     ebx, 16**
+**.first:**
+        **mov     r9, rdx**                 ; to check that we saw a digit
+**.next:**
+        **movzx   ecx, byte [rdx]**
+        **sub     ecx, '0'**
+        **cmp     ecx, 9**
+        **jbe     .have**                   ; '0'-'9'
+        **cmp     ebx, 16**
+        **jne     .end**
+        **movzx   ecx, byte [rdx]**
+        **or      ecx, 0x20**               ; 'A'-'F' -> 'a'-'f'
+        **sub     ecx, 'a'**
+        **cmp     ecx, 5**
+        **ja      .end**
+        **add     ecx, 10**                 ; 'a'-'f' are 10 to 15
+**.have:**
+        **mov     r8, rdx**                 ; (MUL changes RDX; keep our place)
+        **mul     rbx**                     ; number = number * base + digit
+        **jc      .too_big**                ; (MUL sets carry if it overflowed)
+        **mov     rdx, r8**
+        **add     rax, rcx**
+        **jc      .too_big**
+        **inc     rdx**
+        **jmp     .next**
+**.end:**
+        **cmp     rdx, r9**                 ; no digits at all?
+        **je      .none**
+        **clc**
+        **pop     rbx**
+        **ret**
+**.too_big:**
+        **mov     rdx, r8**
+**.none:**
+        **stc**
+        **pop     rbx**
+        **ret**
+.END
+It takes the string in RCX and gives back two things: the number in RAX, and in RDX the address of the first character after the number. That second answer is what makes the routine useful for reading a typed line. After reading one number, the caller knows exactly where to carry on looking for the next.
+**Finding the start.** First `str_skip_spaces` steps past any spaces. It returns the address of the first character that isn't a space, and RDX takes it from there. RBX holds the *base*, 10 for decimal, and if the string starts with `0` followed by `x` or `X`, those two characters are skipped and the base becomes 16.
+**`or cl, 0x20`** is a neat trick that deals with `x` and `X` in one comparison. In binary, a capital letter and its lower-case partner differ only in one bit, the bit worth 32, which is 0x20: that's the difference of 32 from section 5.2. Lower-case letters have the bit set, capitals don't. `or` sets it, whatever it was, so `X` becomes `x` and `x` stays `x`. The same trick turns `A` to `F` into `a` to `f` further down.
+**Checking a digit.** Each character is tested like this:
+.CODE
+        sub     ecx, '0'
+        cmp     ecx, 9
+        jbe     .have                   ; '0'-'9'
+.END
+Taking off `'0'` turns `'0'` to `'9'` into 0 to 9. Anything that isn't a digit gives some other value. A character below `'0'`, a space say, gives a negative result, and read as an unsigned number a negative is enormous (remember the long row of Fs in Chapter 3). So one unsigned comparison, `jbe` against 9, catches characters on both sides of the digits at once. The hex letters are checked the same way: lower-case them, take off `'a'`, and anything above 5 isn't `a` to `f`.
+**Building the number.** For each digit, the number so far is multiplied by the base and the digit is added: reading `1234` goes 1, then 12, then 123, then 1234. The multiplication is done by `mul rbx`, which multiplies RAX by RBX. Like `div`, `mul` works with 128 bits: the full answer goes in RDX (the upper 64 bits) and RAX (the lower 64 bits). That's why the routine copies its place in the string from RDX to R8 before the `mul` and back after it.
+**Too big.** If the answer needed any of the upper 64 bits, it won't fit in RAX, and `mul` sets the carry flag to say so. Adding the digit can go past the top too, and `add` also sets the carry flag when that happens. So after each of them, `jc .too_big` catches a number that has grown too big for 64 bits. That's what happens with the twenty nines in the chapter's test: 99,999,999,999,999,999,999 is bigger than the largest 64-bit number, 18,446,744,073,709,551,615.
+**No digits.** R9 holds the address where the digits should have started. If RDX is still there when the loop ends, there were none: the string was `abc`, say, or just `0x`.
+.H3 The carry flag as an answer
+The routine has two answers to give besides the number: "it worked" or "it didn't". It gives them in the carry flag. **`clc`** (*clear carry*) clears the flag for success, and **`stc`** (*set carry*) sets it for failure. The `pop rbx` and `ret` after them don't change the flags, so the carry flag arrives at the caller as it was set, and the caller tests it straight after the call:
+.CODE
+        call    str_to_num
+        jc      .bad
+.END
+This is the same signal MS-DOS used: its services set the carry flag when they failed. SP-DOS's own services will do the same, starting in Chapter 7, so `str_to_num` is a first taste of how every SP-DOS call reports an error.
+Notice what counts as success: a number followed by something else. Reading `12abc` gives 12 with the carry flag clear, and RDX pointing at `abc`. It's up to the caller to decide whether the rest of the string is acceptable. A command that expects a number on its own would check that only spaces or the end of the line follow it. The adding machine in the next section doesn't check, as you'll see.
+.H2 5.7 Trying them out
+The chapter's `boot.asm` puts every routine to work. Its `demo` routine calls each one with a known string or number and prints the result with a label, using two small helpers in the same file: `say`, which prints a label and a string in quotes, and `saynum`, which prints a label and a number in decimal.
+Two more helpers handle the comparisons and the number reading. `compare_and_say` calls `str_compare` and picks one of three words to print from the answer:
+.CODE
+        lea     rsi, [w_same]           ; RSI, not RDX: it must survive a call
+        test    eax, eax
+        jz      .say
+        lea     rsi, [w_earlier]
+        js      .say
+        lea     rsi, [w_later]
+.END
+The comment is worth taking to heart. The chosen message is needed after the next call, to `con_puts`, so it has to be in a register that calls leave alone. RDX would be lost.
+.H3 The adding machine
+After the tests, `demo` runs the adding machine. It reads a line with `con_readline` from Chapter 4, then reads numbers out of it one after another until it reaches the end of the line:
+.CODE
+.number:
+        mov     rcx, rsi
+        call    str_skip_spaces
+        cmp     byte [rax], 0
+        je      .total                  ; end of the line
+        mov     rcx, rax
+        mov     rdi, rax                ; remember where this number began
+        call    str_to_num
+        jc      .bad
+        add     rbx, rax
+        mov     rsi, rdx
+        jmp     .number
+.END
+RSI keeps its place in the line and RBX keeps the total. Each time round, it skips spaces; if that reaches the 0 at the end of the line, the total is printed. Otherwise it reads a number, adds it to the total, and moves RSI on to the address `str_to_num` gave back in RDX, just after the number.
+If `str_to_num` sets the carry flag, the machine prints `Not a number, or too big:` and the rest of the line from where the bad number began (that's why RDI remembers the place), and waits for the next line.
+This is a small version of what the command interpreter in Chapter 10 will do with every command line: walk along it, skip the spaces, and pick out one piece at a time. It isn't perfect, though. `str_to_num` stops at the first character that isn't a digit, and the loop doesn't check what that character is, so `12abc` would count as 12 and then fail on `abc`. And nothing checks the total itself for going past the top of 64 bits. The things to try at the end of the chapter fix both.
+.H2 5.8 Running it
+Build and run as usual:
+.CODE
+powershell -ExecutionPolicy Bypass -File tools\run.ps1
+.END
+The screen clears, and the results appear:
+.CODE
+Chapter 5: strings and numbers
+
+Decimal: 0                    -> 0
+Decimal: 1234567890           -> 1234567890
+With commas: 1234567890       -> 1,234,567,890
+Largest 64-bit number         -> 18,446,744,073,709,551,615
+Length of "SP-DOS"            -> 6
+Upper case of "Hello, World"  -> "HELLO, WORLD"
+Compare "apple" and "APPLE"   -> the same
+Compare "apple" and "banana"  -> the first comes earlier
+Compare "banana" and "apple"  -> the first comes later
+Read "  1234"                 -> 1234
+Read "0x1F"                   -> 31
+Read "12abc"                  -> 12, then "abc"
+Read "abc"                    -> not a number
+Read 20 nines                 -> not a number
+8 bits to 16 and back         -> "Round trip"
+.END
+Each line says what was tried, and the result follows the arrow. A few are worth a second look:
+.BL **The largest 64-bit number** is all 64 bits set, the value Chapter 3 showed as `FFFFFFFFFFFFFFFF`. Read as an unsigned number it is 18,446,744,073,709,551,615. The program loads it with `mov rdx, -1`: the same bits.
+.BL **Upper case** works on a copy. `str_upper` changes a string in place, so the program first copies `Hello, World` into a work buffer with `str_copy`, and upper-cases the copy. The comma, space and capitals are left alone.
+.BL **`Read "12abc"`** shows the second answer of `str_to_num`: the number 12, and the place after it, which still holds `abc`.
+.BL **`Read 20 nines`** fails because the number is too big, which `str_to_num` reports the same way as no number at all.
+Then the adding machine starts:
+.CODE
+Adding machine: type numbers with spaces between them
+(decimal, or hex starting 0x). An empty line ends.
+> 10 20 0x10
+  = 46  (hex 000000000000002E)
+> 1000000 2000000
+  = 3,000,000  (hex 00000000002DC6C0)
+> 5 six 7
+  Not a number, or too big: six 7
+> 0xFFFFFFFFFFFFFFFF
+  = 18,446,744,073,709,551,615  (hex FFFFFFFFFFFFFFFF)
+> 
+Goodbye!
+.END
+Each total is printed in decimal with commas, and again in hex with `con_hex` from Chapter 4. You can mix the two kinds of number on one line: 10 + 20 + 0x10 (16) is 46. In `5 six 7`, the 5 was read, then `six` wasn't a number, so the message shows the line from `six` on. An empty line prints `Goodbye!` and the program returns to the firmware.
+.H3 The test
+`tests\cases\ch05-strings.test` checks every line of the results, then types four lines into the adding machine. A few of its lines:
+.CODE
+expect Decimal: 0\s+-> 0\r?\n
+expect With commas: 1234567890\s+-> 1,234,567,890
+expect Read "12abc"\s+-> 12, then "abc"
+expect Read 20 nines\s+-> not a number
+expect Adding machine
+sendline 10 20 0x10
+expect = 46  \(hex 000000000000002E\)
+sendline 5 six 7
+expect Not a number, or too big: six 7
+key enter
+expect Goodbye!
+.END
+The first line ends with `\r?\n`: an optional carriage return, then a line feed. Without it, the pattern `-> 0` would also match the start of a longer, wrong answer such as `-> 05`. Requiring the end of the line straight after the `0` makes sure the 0 is the whole answer. `Read "  1234"` and `Read "0x1F"` are checked the same way.
+Chapter 4's test is retired along with Chapter 4's tour, which this chapter's program replaces. Each chapter's demonstration test lasts until the next chapter's program takes its place; from Chapter 12, when SP-DOS gets volumes and prefixes, the tests start to pile up instead.
+.H3 Things to try
+.BL Make the adding machine check what follows each number: if it isn't a space or the end of the line, report the number as bad. Then `12abc` is refused as a whole.
+.BL Make the adding machine catch a total that goes past the top: `add rbx, rax` sets the carry flag when it does, so a `jc` after it can print a message. Try `0xFFFFFFFFFFFFFFFF 1` before and after.
+.BL Write `char_lower` and `str_lower`, the opposites of `char_upper` and `str_upper`, and print a string in lower case.
+.BL Teach `str_to_num` to read binary numbers that start with `0b`, such as `0b1010` (10).
+.BL Change `num_to_dec`'s separator to a period, as many countries use, or make the separator a fourth argument in R9.
+.BL Make the adding machine keep its total from one line to the next, by moving `xor ebx, ebx` to just above `.line:`. Then use `str_compare` to make it understand a word: if the line is `clear` (in any case), set the total back to zero.
+.H2 5.9 What's next
+SP-DOS now has a console layer and a string library, and the chapter programs have all lived in one folder with `boot.asm` doing everything else. That's fine for a demonstration, but SP-DOS is about to grow quickly: a kernel with its own services, memory management, a clock, and later a command interpreter and file system. Before it does, Chapter 6, The Shape of a DOS, steps back to look at how a DOS is organized. It compares the way MS-DOS divided its work between IO.SYS, MSDOS.SYS and COMMAND.COM, and splits SP-DOS's source into layers in the same spirit.
+.PB
+.H1 The Rest of the Book
+Chapter 6 puts these pieces together in the shape of a DOS. These are the chapters that follow:
+.TABLE
+Chapter | Title
+6 | The Shape of a DOS
+7 | The SP-DOS Call Table
+8 | Memory
+9 | Time and Date
+10 | A Prompt That Listens
+11 | The Environment
+12 | Volumes, Paths and Prefixes
+13 | Files Through the Firmware
+14 | Catalogs and Folders
+15 | Working with Files
+16 | Redirection and Pipes
+17 | The SP-DOS Program Format
+18 | Writing Loadable Commands
+19 | Batch Files
+20 | A Line Editor
+21 | A Full-Screen Editor
+22 | Disks Are Just Blocks
+23 | Our Own FAT Driver
+24 | FORMAT
+25 | Booting a Real PC
+26 | Making MS-DOS Type Commands from Our Commands
+27 | Where Next
+28 | Adding a Few Small Tweaks
+29 | SP-DOS Builds Itself
+30 | Letters of Our Own
+.END
+*SP-DOS: Building a 64-Bit Operating System from Scratch* is a printed book: the link will be here as soon as the book is out.

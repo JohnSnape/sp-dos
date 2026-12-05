@@ -5,9 +5,10 @@
 ; ===========================================================================
 
 ; The version, shown by the start-up banner (and later by VERSION).
-; The minor number follows the book's chapters while SP-DOS is being built.
+; Up to 0.29 the minor number is the book's chapter; what came after the
+; book's last chapter starts at 0.30.
 SPDOS_MAJOR     = 0
-SPDOS_MINOR     = 29
+SPDOS_MINOR     = 30
 
 ; The longest command line COMMAND accepts.
 LINE_MAX        = 250

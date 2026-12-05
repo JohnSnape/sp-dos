@@ -1,0 +1,182 @@
+.H1 SP-DOS Files
+For SP-DOS version 0.30. Copyright © 2026 John Snape. This file comes with SP-DOS, and you may copy it along with SP-DOS. It may not be printed for sale or sold without permission.
+FILES shows two folders side by side. You move a bar through their names with the arrow keys, and one key copies, moves, deletes or opens what the bar is on. Everything it does can also be done by typing commands at the prompt. With FILES you see what's there while you do it.
+To read this manual in SP-DOS, type `SPWRITE -V */DOCS/FILES`. Page Down goes on, Ctrl-F finds a word, and Esc leaves.
+.H2 What you can do with it
+.BL Look through the folders of every disk, and read what's in the files
+.BL Copy or move files and whole folders, one at a time or many together
+.BL Delete them, rename them, and make new folders
+.BL Open a file in EDIT or SP-Write
+.BL Run programs, batch files and commands, and come back
+.PB
+.H1 A First Look
+.H2 Starting
+Type:
+.CODE
+FILES
+.END
+The left panel shows the folder you were in. The right panel shows the volumes, which are the disks SP-DOS can use. If you name one folder, the left panel starts there. If you name two, each panel gets one:
+.CODE
+FILES */EXAMPLES
+FILES /SYSTEM/DOCS /DATADISK/LETTERS
+.END
+.H2 What's on the screen
+Each panel has the path of its folder at the top. Below it are the names: the folders first, with a `/` after them, and then the files with their sizes in bytes. If the screen is wide enough, about 120 characters, the date and time of the last change are there too. The last row of the panel says how many items there are and how much room is free on the volume.
+One panel is the **active** one. Its path has a colored background, and the bar is in it. The keys work on that panel.
+The row under the panels tells you more about what the bar is on, such as the exact size and date. Questions and messages appear there too. The bottom row is a reminder of the function keys.
+.H2 Moving around
+.TABLE
+Key | What it does
+Up, Down | Moves the bar
+Page Up, Page Down | Moves it a whole panel up or down
+Home, End | Goes to the first or the last name
+Tab | Makes the other panel the active one
+Left, Right | Makes the left or the right panel the active one
+Enter | Opens the folder the bar is on
+Backspace | Goes back to the folder above
+Letters and digits | Go to the next name that starts with them
+.END
+The first line of every folder is `..`, which stands for the folder above. Pressing Enter on it does the same as Backspace.
+Above the top folder of a volume is the list of all the volumes. It shows how much room is free on each. Press Enter on one to look inside it.
+To find a name, type its first letters. `EX` goes to EXAMPLES. To go to the next name with the same first letter, type that letter again.
+.H2 Leaving
+Esc or F10 leaves FILES. The prompt is then in the folder of the active panel, so FILES is also a quick way to get to a folder.
+.PB
+.H1 Copying and Moving
+.H2 From one panel to the other
+Copying takes three steps:
+.NL1 Open the folder the files are in, in one panel.
+.NL Press Tab, and open the folder they should go to, in the other panel. Press Tab again to go back.
+.NL Put the bar on the file and press F5.
+FILES asks where the copy should go, and suggests the folder in the other panel:
+.CODE
+Copy LETTER.TXT to: /DATADISK/LETTERS
+.END
+Press Enter, and it's done. F6 works the same way, but moves the file, so that it's gone from where it was.
+A folder is copied or moved with everything in it, including the folders inside it. The copies get the date and time they were made.
+.H2 To somewhere else
+You can type another place over the one FILES suggests. The first character you type replaces it all. To change only a part of it, press an arrow key, Home or End first.
+.TABLE
+If you type | The file goes
+The path of a folder, such as `/DATADISK/OLD` | Into that folder
+A folder's name alone, such as `OLD` | Into the folder OLD in the active panel's folder
+A name that isn't there yet, such as `LETTER2.TXT` | Into the active panel's folder, under that name
+.END
+The last one is how to make a copy of a file beside the original.
+.H2 Several at once: tagging
+Press Space on each file or folder you want. It gets a `*` in front and another color, and the bar goes down to the next one. Pressing Space again takes the tag off. The last row of the panel counts what's tagged and adds up the sizes of the files.
+When anything is tagged, F5, F6 and F8 work on everything that's tagged, and it doesn't matter where the bar is.
+.TABLE
+Key | What it does
+Space or Insert | Tags the one the bar is on, or takes its tag off
+`+` | Asks for a pattern, and tags the files that fit
+`-` | Asks for a pattern, and takes the tag off the files that fit
+`*` | Tags every file that isn't tagged, and takes the tags off the rest
+.END
+In a pattern, `*` stands for any characters and `?` for any one character. `*.TXT` fits every name that ends in .TXT, and `*.*` fits every file. The three pattern keys leave folders alone. Tag those with Space.
+Several things can only go to a folder. If it doesn't exist, FILES asks whether to make it.
+Opening another folder takes all the tags off.
+.H2 When there's already a file with that name
+FILES doesn't replace a file without asking:
+.CODE
+/DATADISK/LETTERS/LETTER.TXT exists. Replace it? Y, N, A all, S skip all, Esc stop
+.END
+.TABLE
+Key | What it does
+Y | Replaces this one
+N | Leaves this one as it is, and goes on with the next
+A | Replaces this one and all the others, without asking again
+S | Leaves this one and all the others as they are, without asking again
+Esc | Stops
+.END
+If there's already a folder with that name, the files are added to the ones in it.
+.H2 Stopping
+Esc stops copying, even in the middle of a big file. The file it was copying isn't left half finished: FILES deletes the part that was there. The files that were copied before it stay.
+Moving to another volume is copying and then deleting. Nothing is deleted until everything in it has been copied. If you stop, or leave a file out, the original stays where it was.
+.PB
+.H1 The Other Jobs
+.H2 Deleting
+F8 or the Delete key deletes what's tagged, or else what the bar is on. FILES asks first, and Y means yes. Every other key means no.
+A folder is deleted with everything in it, and the question says so. SP-DOS has no wastebasket. What's deleted can't be brought back.
+A locked file isn't deleted. At the prompt, `UNLOCK` and its name unlocks it.
+.H2 Renaming
+F9 asks for a new name for the file or folder the bar is on. In the list of volumes, it renames the volume.
+.H2 A new folder
+F7 asks for a name and makes a folder. The bar goes to it.
+.H2 When something goes wrong
+If a file can't be copied, moved or deleted, FILES shows its name and the reason. Esc stops there. Any other key goes on with the rest. At the end, a message says how many problems there were.
+The message `Protected (one of this PC's own disks; see GUARD)` means that the volume is on one of the PC's own disks. SP-DOS protects those. The SP-DOS User's Guide explains how, and what `GUARD OFF` does.
+.H2 The order of the names
+Ctrl-O changes how the files are sorted, in both panels. Each press goes to the next one:
+.TABLE
+Order | What comes first
+By name | A, B, C
+By type | The ones with no ending, then by their endings: .ASM, .BAT, .TXT
+By size | The biggest
+By date | The one changed last
+.END
+Folders always come before files. FILES starts with the order by name.
+.H2 A disk you've just put in
+Ctrl-R reads the folders again. In the list of volumes, it first looks for disks that were plugged in or taken out.
+.PB
+.H1 Looking Inside Files
+.H2 Enter and F3
+F3 shows the file the bar is on. Enter does the same for every file that isn't a program, a batch file, a procedure or a folder.
+A manuscript, with a name that ends in .SPW, opens formatted in SP-Write. That's how to read the manuals: go to the folder DOCS, put the bar on one, and press Enter.
+Any other file opens in FILES's own viewer. Nothing you do there can change the file.
+.TABLE
+Key | What it does
+Up, Down, Page Up, Page Down | Moves through the file. Space is the same as Page Down
+Home, End | The start and the end
+F | Finds some text. Capitals and small letters are the same
+N or F3 | Finds the next one
+H | Shows the file as hexadecimal numbers, or as text again
+Esc or Q | Back to the panels
+.END
+The bottom row says how far into the file you are. Lines that are too long for the screen go on in the next row.
+.H2 Hexadecimal
+A program or a picture isn't text, and looks like a jumble when it's shown that way. FILES shows such a file in hexadecimal. Each row has 16 bytes: first where they are in the file, then the number of each byte, and then the same bytes as characters, with a dot for the ones that can't be shown.
+.CODE
+00000000  48 65 6C 6C 6F 20 66 72  6F 6D 20 74 68 65 20 44  Hello from the D
+.END
+FILES chooses hexadecimal when there's a byte with the value 0 near the start, because text doesn't have those. H changes to the other way.
+.H2 Changing a file
+F4 opens the file in `EDIT`, or a manuscript in `SPWRITE`. When you leave the editor, you're back in FILES.
+To start a new file, press F2 and type `EDIT` and its name.
+.PB
+.H1 Running Things
+.H2 Programs and batch files
+Press Enter on a program (.SPX), a batch file (.BAT) or a procedure (.SPP) to run it. Its folder is the working one while it runs. When it ends, press a key to go back to FILES.
+.H2 Commands
+F2 asks for a command, and runs it in the folder of the active panel. It can be anything you could type at the prompt, with `>` and `|` too:
+.CODE
+Command: FASM GREET.ASM
+Command: CATALOG > LIST.TXT
+.END
+A `PREFIX` command there only counts until it ends, because FILES goes by its panels. To open another folder, use the panels.
+.PB
+.H1 All the Keys
+F1 shows most of this list on the screen.
+.TABLE
+Key | What it does
+F1 | Help
+F2 | Runs a command
+F3 | Views a file
+F4 | Opens a file in EDIT or SPWRITE
+F5 | Copies
+F6 | Moves
+F7 | Makes a folder
+F8, Delete | Deletes
+F9 | Renames
+F10, Esc | Leaves
+Enter | Opens a folder, runs a program, or views a file
+Backspace | The folder above
+Tab, Left, Right | Changes panels
+Space, Insert | Tags
+`+`, `-`, `*` | Tags by pattern, untags by pattern, swaps the tags
+Ctrl-O | Changes the order
+Ctrl-R | Reads the folders again
+Letters and digits | Go to a name
+.END
+.H2 If a function key doesn't work
+On many laptops the function keys change the sound and the brightness, unless the key marked Fn is held down with them. If F5 does nothing in FILES, try Fn and F5 together.

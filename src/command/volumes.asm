@@ -105,7 +105,7 @@ cmd_online:
         push    rdi
         push    r12
         sub     rsp, 40
-        dos     DOS_RESCAN
+        dos     DOS_CONNECT
         dos     DOS_PUTS, addr t_volumes
         xor     ebx, ebx                ; RBX = which volume
 .volume:

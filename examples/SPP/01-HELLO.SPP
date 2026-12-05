@@ -1,0 +1,21 @@
+PROCEDURE  01-HELLO: variables, and asking a question
+* ==========================================================================
+* Run it by typing its name:   */EXAMPLES/SPP/01-HELLO
+* ==========================================================================
+
+DECLARE &NAME AS STRING (30)
+DECLARE &TODAY, &WEEKDAY AS STRING (10)
+
+EXTRACT &TODAY = DATE, &WEEKDAY = WEEKDAY
+
+PROMPT CENTER BRIGHT "HELLO";;
+       CENTER "What's your name?", UPLOW &NAME;;
+       CENTER "Type it, and press", BRIGHT "Enter"
+
+IF &NAME EQ "" ASSIGN &NAME = "whoever you are"
+
+WRITE "Hello, " !! &NAME !! "!"
+WRITE "Today is " !! &WEEKDAY !! ", " !! &TODAY !! "."
+WRITE "Your name has " !! LENGTH(&NAME) !! " characters."
+
+* Try this: ask for a second name, and show both with a blank between them.

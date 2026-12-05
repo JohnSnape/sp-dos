@@ -669,8 +669,9 @@ h_echo     db 'ECHO [text]', 10
            db '  OFF (the start) doesn''t. @ before a line keeps it quiet.', 10, 0
 h_exec     db 'EXEC file [parameters]', 10
            db '  Runs a batch file: a text file of commands, one per line.', 10
-           db '  Typing a batch file''s name does the same (NAME.BAT is looked', 10
-           db '  for after NAME.SPX). In the file, %1 to %9 are the parameters.', 10
+           db '  Typing a batch file''s name does the same (NAME.SPX is looked', 10
+           db '  for first, then NAME.BAT, then NAME.SPP).', 10
+           db '  In the file, %1 to %9 are the parameters.', 10
            db '  Example: EXEC BACKUP.BAT /DATA', 10, 0
 h_exit     db 'EXIT [number]', 10
            db '  In a batch file: stops it; the number becomes the RESULT.', 10

@@ -6,6 +6,7 @@ program, and FASM, the assembler that does the building.
 | File | What it does |
 |---|---|
 | `BUILD.BAT` | The whole build, or only the programs you name |
+| `DONE.BAT` | Puts the variable `INCLUDE` back as it was |
 | `ONE.BAT` | Builds one program: assembles it at two origins, then runs `same.asm` |
 | `same.asm` | Checks that the two are the same, and puts out the finished program |
 
@@ -16,16 +17,17 @@ for the date and checksum FASM writes into `BOOTX64.EFI`'s header.
 ## The source disk
 
 Building on Windows also makes `build\srcdisk`: the folders `src`, `include`,
-`fasm` and `selfbuild`, and nothing else. Copy them to a USB stick or any
+`fasm`, `selfbuild` and `examples`, the manuals from `docs/spw`, and nothing else. A stick made with
+`tools\mkusb.ps1` has them already, in its folder SRC. Or copy them to any
 other disk SP-DOS can write to. (If it's one of the PC's own disks, type
 `GUARD OFF` first.)
 
 ## Building
 
-With the source on a volume named SRC:
+On a stick made with `mkusb.ps1`:
 
 ```
-PREFIX /SRC
+PREFIX */SRC
 selfbuild/BUILD
 ```
 

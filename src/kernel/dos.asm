@@ -108,6 +108,17 @@ DosTable:
         dq      dos_textmode            ; 0x57 DOS_TEXTMODE
         dq      dos_setmode             ; 0x58 DOS_SETMODE
         dq      dos_guard               ; 0x59 DOS_GUARD
+        dq      fw_wait                 ; 0x5A DOS_WAIT
+        dq      dos_gfxinfo             ; 0x5B DOS_GFXINFO
+        dq      dos_blt                 ; 0x5C DOS_BLT
+        dq      dos_diskname            ; 0x5D DOS_DISKNAME
+        dq      dos_partinfo            ; 0x5E DOS_PARTINFO
+        dq      dos_bootadd             ; 0x5F DOS_BOOTADD
+        dq      dos_connect             ; 0x60 DOS_CONNECT
+        dq      3 dup (dos_bad)         ; 0x61-0x63 (unused)
+        dq      dos_gfxmode             ; 0x64 DOS_GFXMODE
+        dq      dos_setgfx              ; 0x65 DOS_SETGFX
+        dq      dos_setfont             ; 0x66 DOS_SETFONT
 ; @book-end
 
 section '.text' code executable readable
@@ -147,6 +158,15 @@ wrapc   dos_sysinfo, fw_sysinfo
 wrapc   dos_textmode, con_mode_info
 wrapc   dos_setmode, con_set_mode
 wrapc   dos_guard, disk_guard
+wrapc   dos_gfxinfo, gfx_info
+wrapc   dos_blt, gfx_draw
+wrapc   dos_gfxmode, gfx_mode_info
+wrapc   dos_setgfx, px_start
+wrapc   dos_setfont, px_font
+wrapc   dos_diskname, disk_name
+wrapc   dos_partinfo, disk_part
+wrapc   dos_bootadd, disk_boot_add
+wrapc   dos_connect, disk_connect
 wrap    dos_clear, con_clear
 wrap    dos_color, con_color
 wrap    dos_goto, con_goto

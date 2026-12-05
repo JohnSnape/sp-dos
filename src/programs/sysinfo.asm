@@ -102,15 +102,35 @@ main:
         dos     DOS_PUTDEC, rax, 0
         dos     DOS_PUTS, addr t_by
         dos     DOS_PUTDEC, rbx, 0
-        dos     DOS_PUTS, addr t_mode
-        dos     DOS_TEXTMODE, -1
+        dos     DOS_GFXMODE, -1         ; its pixels, if it has any
+        jc      .text
+        dos     DOS_GFXMODE, rax
+        jc      .text
+        mov     rsi, rax
         mov     rbx, rdx
+        dos     DOS_PUTS, addr t_pixels
+        dos     DOS_PUTDEC, rsi, 0
+        dos     DOS_PUTS, addr t_by
+        dos     DOS_PUTDEC, rbx, 0
+        dos     DOS_PUTS, addr t_px
+.text:
+        dos     DOS_TEXTMODE, -1
+        cmp     rax, -1                 ; -1: a resolution from MODE -G
+        je      .own
+        mov     rbx, rdx
+        mov     rsi, rax
+        dos     DOS_PUTS, addr t_mode
+        mov     rax, rsi
         dos     DOS_PUTDEC, rax, 0
         dos     DOS_PUTS, addr t_of
         dos     DOS_PUTDEC, rbx, 0
         dos     DOS_PUTS, addr t_see_mode
+        jmp     .started
+.own:
+        dos     DOS_PUTS, addr t_own
 
         ; Where SP-DOS started from.
+.started:
         dos     DOS_PUTS, addr t_from
         lea     rcx, [Info + SI.BootDevice]
         call    put_known
@@ -217,51 +237,6 @@ show_secure_boot:
         ret
 ; @book-end
 
-; @book-begin cpuid
-; ---------------------------------------------------------------------------
-; cpu_name: fills CpuName with the processor's name, from the CPUID
-; instruction. CPUID takes a question in EAX and answers in EAX, EBX, ECX
-; and EDX. Question 0x80000000 asks how many "extended" questions this
-; processor answers; 0x80000002, 0x80000003 and 0x80000004 each give 16
-; characters of its name, 48 in all. A processor too old for those gives
-; only its maker's name, from question 0, in EBX, EDX, ECX (in that order).
-; CPUID changes RBX, which a routine must keep, so it's saved first.
-; ---------------------------------------------------------------------------
-cpu_name:
-        push    rbx
-        push    rdi
-        lea     rdi, [CpuName]
-        mov     eax, 0x80000000
-        cpuid
-        cmp     eax, 0x80000004
-        jb      .maker
-        mov     r8d, 0x80000002
-.part:
-        mov     eax, r8d
-        cpuid
-        mov     [rdi], eax
-        mov     [rdi + 4], ebx
-        mov     [rdi + 8], ecx
-        mov     [rdi + 12], edx
-        add     rdi, 16
-        inc     r8d
-        cmp     r8d, 0x80000004
-        jbe     .part
-        mov     byte [rdi], 0
-        jmp     .out
-.maker:
-        xor     eax, eax
-        cpuid
-        mov     [rdi], ebx
-        mov     [rdi + 4], edx
-        mov     [rdi + 8], ecx
-        mov     byte [rdi + 12], 0
-.out:
-        pop     rdi
-        pop     rbx
-        ret
-; @book-end
-
 t_help          db      'SYSINFO shows what SP-DOS knows about this computer:', 10
                 db      'its firmware, Secure Boot, processor, memory, screen,', 10
                 db      'and the device SP-DOS started from.', 10, 0
@@ -281,6 +256,9 @@ t_screen        db      'Screen:       ', 0
 t_by            db      ' x ', 0
 t_mode          db      ', text mode ', 0
 t_of            db      ' of ', 0
+t_pixels        db      ' letters, ', 0
+t_px            db      ' pixels', 0
+t_own           db      ' (see MODE -G)', 10, 0
 t_see_mode      db      ' (see MODE)', 10, 0
 t_from          db      'Started from: ', 0
 t_file          db      'SP-DOS file:  ', 0
@@ -288,6 +266,7 @@ t_spdos         db      'SP-DOS:       version ', 0
 t_not_known     db      '(not known)', 0
 
 include 'lib\proglib.asm'
+include '..\lib\cpuname.asm'
 include '..\lib\string.asm'
 
 ; Buffers (reserved at the end: no room in the file).

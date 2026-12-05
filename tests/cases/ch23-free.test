@@ -1,0 +1,107 @@
+# Free space (after the book): SP-DOS counts a volume's free clusters once
+# and keeps the number right from then on. On each type of FAT: the count on
+# an empty volume, after copying files and making a folder, after writing
+# over one and deleting another, and then once more counted afresh (renaming
+# a volume makes SP-DOS read it all again), which has to give the same.
+image F12 2 fat12
+image F16 16
+image F32 40 fat32
+disk text TEXT
+disk docs DOCS
+disk testprogs PROGS
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
+
+# --- F12 ---
+sendline /progs/free F12
+expect \b2077184 bytes free
+expect /SYSTEM/>
+sendline copy /TEXT/*.TXT /F12
+expect 3 files copied
+expect /SYSTEM/>
+sendline create /F12/FOLDER
+expect /SYSTEM/>
+sendline copy /DOCS/BIG.TXT /F12/FOLDER
+expect /SYSTEM/>
+sendline /progs/free F12
+expect \b2062848 bytes free
+expect /SYSTEM/>
+sendline delete /F12/FOLDER/BIG.TXT
+expect /SYSTEM/>
+sendline echo short now > /F12/POEM.TXT
+expect /SYSTEM/>
+sendline /progs/free F12
+expect \b2073600 bytes free
+expect /SYSTEM/>
+sendline rename /F12 /N12
+expect /SYSTEM/>
+sendline /progs/free N12
+expect \b2073600 bytes free
+expect /SYSTEM/>
+sendline checkdisk /N12
+expect No problems found\.
+expect /SYSTEM/>
+
+# --- F16 ---
+sendline /progs/free F16
+expect \b16726016 bytes free
+expect /SYSTEM/>
+sendline copy /TEXT/*.TXT /F16
+expect 3 files copied
+expect /SYSTEM/>
+sendline create /F16/FOLDER
+expect /SYSTEM/>
+sendline copy /DOCS/BIG.TXT /F16/FOLDER
+expect /SYSTEM/>
+sendline /progs/free F16
+expect \b16705536 bytes free
+expect /SYSTEM/>
+sendline delete /F16/FOLDER/BIG.TXT
+expect /SYSTEM/>
+sendline echo short now > /F16/POEM.TXT
+expect /SYSTEM/>
+sendline /progs/free F16
+expect \b16717824 bytes free
+expect /SYSTEM/>
+sendline rename /F16 /N16
+expect /SYSTEM/>
+sendline /progs/free N16
+expect \b16717824 bytes free
+expect /SYSTEM/>
+sendline checkdisk /N16
+expect No problems found\.
+expect /SYSTEM/>
+
+# --- F32 ---
+sendline /progs/free F32
+expect \b41270784 bytes free
+expect /SYSTEM/>
+sendline copy /TEXT/*.TXT /F32
+expect 3 files copied
+expect /SYSTEM/>
+sendline create /F32/FOLDER
+expect /SYSTEM/>
+sendline copy /DOCS/BIG.TXT /F32/FOLDER
+expect /SYSTEM/>
+sendline /progs/free F32
+expect \b41256448 bytes free
+expect /SYSTEM/>
+sendline delete /F32/FOLDER/BIG.TXT
+expect /SYSTEM/>
+sendline echo short now > /F32/POEM.TXT
+expect /SYSTEM/>
+sendline /progs/free F32
+expect \b41267200 bytes free
+expect /SYSTEM/>
+sendline rename /F32 /N32
+expect /SYSTEM/>
+sendline /progs/free N32
+expect \b41267200 bytes free
+expect /SYSTEM/>
+sendline checkdisk /N32
+expect No problems found\.
+expect /SYSTEM/>

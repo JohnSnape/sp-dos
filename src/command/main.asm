@@ -22,4 +22,13 @@ include 'filecmds.asm'                  ; COPY, DELETE, RENAME...
 include 'redirect.asm'                  ; >, >>, < and |
 include 'programs.asm'                  ; running programs
 include 'batch.asm'                     ; batch files
+include 'startup.asm'                   ; what's shown at the start
 include '..\lib\string.asm'             ; strings and numbers
+
+; Buffers for startup.asm (at the end: they take no room in the file).
+CpuName         rb      52
+StartupInfo     rb      SI_SIZE
+StartupText     rb      32
+align 8
+StartupVol      rq      1
+StartupMem      rq      6

@@ -38,8 +38,8 @@ expect \*
 sendline s SPDOS_MINOR
 expect \d+:\*SPDOS_MINOR +=
 expect \*
-sendline 10
-expect 10:\*SPDOS_MINOR +=.*\r?\n +10:\*
+sendline 11
+expect 11:\*SPDOS_MINOR +=.*\r?\n +11:\*
 sendline SPDOS_MINOR = 99
 expect \*
 sendline e

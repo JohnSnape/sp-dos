@@ -1,0 +1,60 @@
+.# Odd cases: what SPWRITE exports for these must be what SP-Write for Windows does.
+.H1 Odd & <Unusual> "Things" with 'quotes' — and dashes – in a *heading*
+Arrows → and ←, Greek αβγ, an emoji 😀, math ≤ ≠, café, “curly”, €5, a no-break space.
+One * alone, two ** alone, 3 * 4 * 5, a**b**c, *un closed and **also not.
+***All three*** then **bold *with italic* inside** and *italic **with bold** inside*.
+`code with * and ** and \\` and` then `unclosed
+Escapes: \* \` \[ \] \| \. \# \^ \{ \} \\ \x \
+\.H1 This isn't a heading.
+   Leading spaces, and trailing ones.
+	A tab	in the middle.
+[#Animals; Cats; Siamese]Indexed[#Animals; Dogs][#animals; cats][#Animals][#Zebra;][#;;][# Space ; Out ].
+Nested [^a footnote with **bold**, `code`, {red:red} and {link:a link|HERE}.] note.[^Second [brackets] inside.]
+{anchor:HERE}Here is {link:a **bold** link|HERE} and {link:plain|HERE}, {link:nowhere|NOWHERE}.
+{red:red **bold** and {blue:blue inside} again} after.
+.BL
+.BL	A tab after the command
+.bl lower case works
+.BQ
+The quote's text is on the next line.
+.PB
+.TABLE
+One | Two | Three
+**a** | b `c` | d \| e
+only one
+1 | 2 | 3 | 4
+ | empty first |
+.# a comment in a table
+[^note in a cell] x | {red:y} | *z*[#Cells]
+.END
+.TABLE
+.END
+.TABLE
+Single row | here
+.END
+.CODE
+plain < & > "text"
+  **bold code** and * a star ** two
+\.END
+	.END after a tab isn't
+.# not a comment here
+
+.END
+.BOX Text on the BOX line
+In the box.
+.CODE
+code in a box
+.END
+.TABLE
+t | in box
+.END
+.BL bullet in the box
+.END
+.FIG picture.png
+.FIG picture2.png  With a *caption*
+.FH A figure header
+.NL Starts a list without NL1
+.NL1 one
+.NL two
+.H2 Last & Least
+The end, with no line end

@@ -75,6 +75,9 @@ include 'fw\time.asm'                   ; firmware layer: the clock
 include 'fw\files.asm'                  ; firmware layer: volumes and files
 include 'fw\disk.asm'                   ; firmware layer: raw blocks
 include 'fw\firmware.asm'               ; firmware layer: facts about it
+include 'fw\bootlist.asm'               ; firmware layer: a disk's name, the boot list
+include 'fw\graphics.asm'               ; firmware layer: pixels, waiting
+include 'fw\pixtext.asm'                ; firmware layer: text as pixels
 include 'lib\string.asm'                ; shared: strings and numbers
 include 'kernel\kernel.asm'             ; kernel: start-up, restart, shutdown
 include 'kernel\dos.asm'                ; kernel: the SP-DOS call table

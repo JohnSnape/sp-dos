@@ -165,7 +165,81 @@ dp_length:
         sub     rax, rcx
         ret
 
+; ---------------------------------------------------------------------------
+; fw_connect_disks: to start quickly, many PCs' firmware starts the drivers
+; only for the disk the PC starts from, and then the others aren't there. This
+; asks it to start them for every controller that can have disks: those of PCI
+; class 1 (disk controllers, NVMe among them), USB, and SD cards.
+; ---------------------------------------------------------------------------
+CONNECT_MAX     = 256
+PCI_IO.PciRead  = 48                    ; (This, Width, Offset, Count, Buffer)
+
+fw_connect_disks:
+        push    rbx
+        push    rsi
+        sub     rsp, 56
+        ; The PCI buses first: only then is there a handle for each controller.
+        lea     rcx, [PciRootGuid]
+        lea     rdx, [PciHandles]
+        mov     r8d, CONNECT_MAX
+        call    fw_find_handles
+        mov     rsi, rax
+.bus:
+        test    rsi, rsi
+        jz      .controllers
+        dec     rsi
+        lea     rax, [PciHandles]
+        mov     rbx, [rax + rsi * 8]
+        mov     rax, [BootServices]
+        uefi    [rax + BOOT_SERVICES.ConnectController], rbx, 0, 0, 0
+        jmp     .bus
+.controllers:
+        lea     rcx, [PciIoGuid]
+        lea     rdx, [PciHandles]
+        mov     r8d, CONNECT_MAX
+        call    fw_find_handles
+        mov     rsi, rax
+.next:
+        test    rsi, rsi
+        jz      .done
+        dec     rsi
+        lea     rax, [PciHandles]
+        mov     rbx, [rax + rsi * 8]
+        mov     rcx, rbx
+        lea     rdx, [PciIoGuid]
+        call    fw_protocol
+        jc      .next
+        mov     dword [rsp + 40], 0     ; 32 bits from offset 8: the revision,
+        uefi    [rax + PCI_IO.PciRead], rax, 2, 8, 1, addr rsp + 40    ; then the
+        test    rax, rax                ; class in the upper three bytes
+        js      .next
+        mov     eax, [rsp + 40]
+        shr     eax, 16
+        cmp     ah, 1                   ; disks
+        je      .connect
+        cmp     eax, 0x0C03             ; USB
+        je      .connect
+        cmp     eax, 0x0805             ; SD cards
+        jne     .next
+.connect:
+        mov     rax, [BootServices]
+        uefi    [rax + BOOT_SERVICES.ConnectController], rbx, 0, 0, 1
+        jmp     .next
+.done:
+        add     rsp, 56
+        pop     rsi
+        pop     rbx
+        ret
+
 section '.data' data readable writeable
+
+PciRootGuid     dd 0x2F707EBB
+                dw 0x4A1A, 0x11D4
+                db 0x9A, 0x38, 0x00, 0x90, 0x27, 0x3F, 0xC1, 0x4D
+PciIoGuid       dd 0x4CF5B200
+                dw 0x68B8, 0x4CA5
+                db 0x9E, 0xEC, 0xB2, 0x3E, 0x3F, 0x50, 0x02, 0x9A
+PciHandles      dq CONNECT_MAX dup 0
 
 BlockIoGuid     dd 0x964E5B21
                 dw 0x6459, 0x11D2

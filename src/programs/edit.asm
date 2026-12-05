@@ -25,7 +25,9 @@
 ;
 ; Keys: the arrows, Home, End, Page Up, Page Down, Backspace, Delete,
 ; Enter, Tab; Ctrl-S or F2 saves; F1 shows the keys; Esc leaves (asking
-; first if there are changes that haven't been saved).
+; first if there are changes that haven't been saved). For a program's source
+; (.ASM), F5 saves it and assembles it, and goes to the line with the mistake
+; if there is one; F6 also runs the program.
 ; ===========================================================================
 
 include 'program.inc'
@@ -49,6 +51,8 @@ K_PAGE_UP       = 0x09
 K_PAGE_DOWN     = 0x0A
 K_F1            = 0x0B
 K_F2            = 0x0C
+K_F5            = 0x0F
+K_F6            = 0x10
 K_ESC           = 0x17
 
 main:
@@ -157,6 +161,10 @@ main:
         je      .help
         cmp     r13d, K_F2
         je      .save
+        cmp     r13d, K_F5
+        je      .assemble
+        cmp     r13d, K_F6
+        je      .run
         cmp     r13d, K_ESC
         je      .leave
         jmp     .done
@@ -255,6 +263,14 @@ main:
 .help:
         call    show_help
         jmp     .kept
+.assemble:
+        call    assemble
+        jmp     .done
+.run:
+        call    assemble
+        jc      .done                   ; (it has a mistake in it)
+        call    run_it
+        jmp     .done
 .full:
         lea     rax, [t_full]
         mov     [Msg], rax
@@ -733,6 +749,9 @@ draw_status:
         mov     rcx, [Msg]
         test    rcx, rcx
         jnz     .message
+        call    is_asm
+        lea     rcx, [t_asmhints]
+        jnc     .message
         lea     rcx, [t_hints]
 .message:
         call    sb_add
@@ -960,6 +979,406 @@ save_file:
         lea     rsp, [rsp + 40]
         ret
 
+; ---------------------------------------------------------------------------
+; is_asm: carry clear if FileName ends in .ASM. Returns RAX = where its .ASM
+; starts.
+; ---------------------------------------------------------------------------
+is_asm:
+        sub     rsp, 40
+        lea     rcx, [FileName]
+        call    str_len
+        cmp     rax, 5
+        jb      .no
+        lea     rcx, [FileName]
+        lea     rcx, [rcx + rax - 4]
+        mov     [rsp + 32], rcx
+        lea     rdx, [t_asm]
+        call    str_compare
+        test    eax, eax
+        jnz     .no
+        mov     rax, [rsp + 32]
+        clc
+        jmp     .out
+.no:
+        stc
+.out:
+        lea     rsp, [rsp + 40]
+        ret
+
+; ---------------------------------------------------------------------------
+; assemble: save the text if it has changed, and run FASM on the file. What
+; FASM says goes to two small files beside the source, which are read and
+; deleted again: one for what it says when all is well, and one for its error
+; messages. Sets the message for the status bar, and moves the cursor to the
+; line with the mistake. Carry set if there's no new program.
+; ---------------------------------------------------------------------------
+assemble:
+        push    rbx
+        push    rsi
+        push    rdi
+        push    r12
+        push    r13
+        sub     rsp, 32
+        call    is_asm
+        jnc     .asm
+        lea     rax, [t_notasm]
+        mov     [Msg], rax
+        jmp     .failed
+.asm:
+        cmp     byte [Modified], 0
+        je      .saved
+        call    save_file
+        jc      .failed
+.saved:
+        lea     rax, [t_busy]
+        mov     [Msg], rax
+        call    draw_status
+        lea     rcx, [OutName]          ; the two files' names
+        lea     rdx, [t_outtmp]
+        call    beside
+        lea     rcx, [ErrName]
+        lea     rdx, [t_errtmp]
+        call    beside
+        lea     rcx, [AsmLine]          ; FASM's command line: "name"
+        lea     rdx, [t_quote]
+        call    str_copy
+        lea     rcx, [AsmLine + 1]
+        lea     rdx, [FileName]
+        call    str_copy
+        lea     rcx, [AsmLine + 1]
+        add     rcx, rax
+        lea     rdx, [t_quote]
+        call    str_copy
+
+        dos     DOS_CREATE, addr OutName
+        jc      .dos_error
+        dos     DOS_REDIRECT, STDOUT, rax
+        dos     DOS_CREATE, addr ErrName
+        jc      .no_errfile
+        dos     DOS_REDIRECT, STDERR, rax
+        dos     DOS_EXEC, addr t_fasm, addr AsmLine
+        mov     rbx, rax                ; RBX = its exit code, or an error
+        setc    r12b                    ; R12B = 1: it couldn't be run
+        dos     DOS_RESTORE, STDERR
+        dos     DOS_RESTORE, STDOUT
+        mov     qword [ErrLine], 0
+        test    r12b, r12b
+        jnz     .not_run
+        test    rbx, rbx
+        jnz     .mistake
+
+        ; --- All's well: show the last line FASM printed ------------------
+        lea     rcx, [OutName]
+        call    read_small
+        lea     rsi, [ReadBuf]          ; RSI = the start of the last line
+        mov     rdi, rsi
+.last:
+        mov     al, [rdi]
+        test    al, al
+        jz      .have_last
+        inc     rdi
+        cmp     al, 10
+        jne     .last
+        cmp     byte [rdi], 0
+        je      .have_last
+        mov     rsi, rdi
+        jmp     .last
+.have_last:
+        call    msg_start
+        lea     rcx, [t_good]
+        call    msg_add
+        mov     rcx, rsi
+        call    msg_add
+        xor     r12d, r12d
+        jmp     .clean
+
+        ; --- A mistake. FASM says where, then why: -------------------------
+        ;       greet.asm [12]:
+        ;               mov     eax, nosuch
+        ;       error: undefined symbol 'nosuch'.
+        ; If the line used a macro, there's a "name [line]:" for the macro
+        ; too, after the one for this file. If the mistake is in a file this
+        ; one includes, that file's name is the only one.
+.mistake:
+        lea     rcx, [ErrName]
+        call    read_small
+        call    msg_start
+        lea     rsi, [ReadBuf]
+        xor     r12d, r12d              ; R12 = another file's name and line
+.line:
+        cmp     byte [rsi], 0
+        je      .explained
+        mov     rcx, rsi
+        lea     rdx, [t_error]
+        call    starts_with
+        jnc     .why
+        cmp     qword [ErrLine], 0
+        jne     .next_line
+        mov     rcx, rsi
+        lea     rdx, [FileName]
+        call    starts_with             ; RAX = after the name
+        jc      .other
+        cmp     word [rax], ' ['
+        jne     .other
+        lea     rcx, [rax + 2]
+        call    str_to_num
+        jc      .next_line
+        mov     [ErrLine], rax
+        jmp     .next_line
+.other:
+        test    r12, r12                ; the first line, if it's "name [n]:"
+        jnz     .next_line
+        mov     rdi, rsi
+.colon:
+        mov     al, [rdi]
+        cmp     al, 13
+        jbe     .next_line              ; (no: the line ended, or has a tab)
+        inc     rdi
+        cmp     word [rdi - 1], ']:'
+        jne     .colon
+        mov     r12, rsi
+        mov     r13, rdi                ; R13 = its end
+.next_line:
+        mov     al, [rsi]
+        test    al, al
+        jz      .line
+        inc     rsi
+        cmp     al, 10
+        jne     .next_line
+        jmp     .line
+.why:
+        mov     rcx, rsi                ; "error: ..."
+        call    msg_add
+        cmp     qword [ErrLine], 0
+        jne     .explained
+        test    r12, r12
+        jz      .explained
+        mov     byte [r13], 0           ; " in proglib.asm [30]"
+        lea     rcx, [t_in]
+        call    msg_add
+        mov     rcx, r12
+        call    msg_add
+.explained:
+        cmp     byte [MsgBuf], 0
+        jne     .said
+        lea     rcx, [t_stopped]
+        call    msg_add
+.said:
+        mov     rcx, [ErrLine]
+        test    rcx, rcx
+        jz      .no_line
+        call    go_to_line
+.no_line:
+        mov     r12d, 1
+        jmp     .clean
+.not_run:
+        call    msg_start
+        lea     rcx, [t_fasm]
+        call    msg_add
+        lea     rcx, [t_colon]
+        call    msg_add
+        dos     DOS_ERRMSG, rbx
+        mov     rcx, rax
+        call    msg_add
+        mov     r12d, 1
+.clean:
+        dos     DOS_DELETE, addr OutName
+        dos     DOS_DELETE, addr ErrName
+        test    r12d, r12d
+        jz      .out                    ; (TEST clears the carry flag)
+.failed:
+        stc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     r13
+        pop     r12
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+.no_errfile:
+        mov     rbx, rax
+        dos     DOS_RESTORE, STDOUT
+        dos     DOS_DELETE, addr OutName
+        mov     rax, rbx
+.dos_error:
+        dos     DOS_ERRMSG, rax
+        mov     [Msg], rax
+        jmp     .failed
+
+; ---------------------------------------------------------------------------
+; run_it: run the program assemble has made: the source's name, with .SPX.
+; ---------------------------------------------------------------------------
+run_it:
+        push    rbx
+        push    rsi
+        sub     rsp, 40
+        lea     rcx, [SpxName]
+        lea     rdx, [FileName]
+        call    str_copy
+        lea     rcx, [SpxName]
+        lea     rcx, [rcx + rax - 4]
+        lea     rdx, [t_spx]
+        call    str_copy
+        dos     DOS_COLOR, COLOR_TEXT
+        dos     DOS_CLEAR
+        dos     DOS_EXEC, addr SpxName, 0
+        mov     rbx, rax
+        setc    sil
+        dos     DOS_COLOR, COLOR_TEXT   ; (whatever the program left)
+        test    sil, sil
+        jnz     .not_run
+        dos     DOS_PUTS, addr t_ended
+        dos     DOS_PUTDEC, rbx, 0
+        jmp     .wait
+.not_run:
+        dos     DOS_PUTS, addr t_notrun
+        dos     DOS_ERRMSG, rbx
+        dos     DOS_PUTS, rax
+.wait:
+        dos     DOS_PUTS, addr t_again
+        dos     DOS_GETKEY
+        dos     DOS_CLEAR
+        mov     byte [Redraw], 2
+        add     rsp, 40
+        pop     rsi
+        pop     rbx
+        ret
+
+; go_to_line: RCX = a line's number, from 1. Put the cursor at its start.
+go_to_line:
+        push    rbx
+        push    rsi
+        sub     rsp, 40
+        mov     rbx, rcx
+        xor     esi, esi                ; RSI = where we are
+.line:
+        dec     rbx
+        jz      .here
+        mov     rcx, rsi
+        call    line_end
+        mov     rsi, rax
+        call    text_len
+        cmp     rsi, rax
+        jae     .here                   ; (the last line)
+        inc     rsi
+        jmp     .line
+.here:
+        mov     rcx, rsi
+        call    move_gap
+        add     rsp, 40
+        pop     rsi
+        pop     rbx
+        ret
+
+; beside: RCX = a buffer, RDX = a name. Makes a pathname in the same folder as
+; FileName.
+beside:
+        push    rbx
+        push    rsi
+        sub     rsp, 40
+        mov     rbx, rcx
+        mov     rsi, rdx
+        lea     rdx, [FileName]
+        call    str_copy
+        mov     rcx, rbx                ; RCX = after the last /, or the start
+        mov     rdx, rbx
+.next:
+        mov     al, [rdx]
+        test    al, al
+        jz      .found
+        inc     rdx
+        cmp     al, '/'
+        jne     .next
+        mov     rcx, rdx
+        jmp     .next
+.found:
+        mov     rdx, rsi
+        call    str_copy
+        add     rsp, 40
+        pop     rsi
+        pop     rbx
+        ret
+
+; starts_with: does the text at RCX start with the string RDX (upper and lower
+; case don't matter)? Carry clear if so, with RAX = what comes after it.
+starts_with:
+        push    rbx
+        sub     rsp, 32
+        mov     r8, rcx
+.next:
+        mov     cl, [rdx]
+        test    cl, cl
+        jz      .yes
+        call    char_upper
+        mov     bl, al
+        mov     cl, [r8]
+        call    char_upper
+        cmp     al, bl
+        jne     .no
+        inc     rdx
+        inc     r8
+        jmp     .next
+.yes:
+        mov     rax, r8
+        clc
+        jmp     .out
+.no:
+        stc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     rbx
+        ret
+
+; read_small: RCX = a file's name. Reads it into ReadBuf (as much as fits) and
+; puts a 0 after it.
+read_small:
+        push    rbx
+        push    rsi
+        sub     rsp, 40
+        xor     esi, esi
+        dos     DOS_OPEN, rcx, OPEN_READ
+        jc      .out
+        mov     rbx, rax
+        dos     DOS_READ, rbx, addr ReadBuf, READ_SIZE - 1
+        jc      .close
+        mov     rsi, rax
+.close:
+        dos     DOS_CLOSE, rbx
+.out:
+        lea     rax, [ReadBuf]
+        mov     byte [rax + rsi], 0
+        add     rsp, 40
+        pop     rsi
+        pop     rbx
+        ret
+
+; msg_start: start a message in MsgBuf. msg_add: RCX = text to add to it, up to
+; the end of the line.
+msg_start:
+        lea     rax, [MsgBuf]
+        mov     byte [rax], 0
+        mov     [MsgEnd], rax
+        mov     [Msg], rax
+        ret
+msg_add:
+        mov     rdx, [MsgEnd]
+        lea     r8, [MsgBuf + COLS_MAX]
+.next:
+        mov     al, [rcx]
+        cmp     al, 13
+        jbe     .done                   ; (0, 10 or 13)
+        cmp     rdx, r8
+        jae     .done
+        mov     [rdx], al
+        inc     rcx
+        inc     rdx
+        jmp     .next
+.done:
+        mov     byte [rdx], 0
+        mov     [MsgEnd], rdx
+        ret
+
 READ_SIZE       = 4096
 WRITE_SIZE      = 4096
 
@@ -970,6 +1389,8 @@ t_keys  db      'EDIT keys:', 10
         db      '  Backspace, Delete     delete before or at the cursor', 10
         db      '  Enter, Tab            a new line; spaces to the next tab stop', 10
         db      '  Ctrl-S or F2          save the file', 10
+        db      '  F5                    save and assemble (a file named .ASM)', 10
+        db      '  F6                    the same, and run the program', 10
         db      '  F1                    these keys', 10
         db      '  Esc                   leave (asks first if there are changes)', 10, 0
 t_back  db      10, 'Press a key to go back to the text.', 0
@@ -983,6 +1404,23 @@ t_hints db      'F1 Keys  Ctrl-S Save  Esc Leave', 0
 t_new   db      'New file', 0
 t_saved db      'Saved', 0
 t_full  db      'Not enough memory for more text', 0
+t_asmhints db   'F1 Keys  F2 Save  F5 Assemble  F6 Run  Esc Exit', 0
+t_asm   db      '.ASM', 0
+t_spx   db      '.SPX', 0
+t_notasm db     'F5 and F6 are for .ASM files', 0
+t_busy  db      'Assembling...', 0
+t_fasm  db      '0/FASM.SPX', 0
+t_outtmp db     'EDIT-OUT.TMP', 0
+t_errtmp db     'EDIT-ERR.TMP', 0
+t_quote db      '"', 0
+t_good  db      'Assembled: ', 0
+t_error db      'error: ', 0
+t_in    db      ' in ', 0
+t_colon db      ': ', 0
+t_stopped db    'FASM stopped, and didn''t say why', 0
+t_ended db      10, 'It ended with exit code ', 0
+t_notrun db     'It couldn''t be run: ', 0
+t_again db      '. Press a key to go back to the text.', 0
 t_ask   db      'Save the changes? (Y/N, any other key: back)', 0
 
 include 'lib\proglib.asm'
@@ -1010,5 +1448,13 @@ FileName  rb    LINE_MAX + 1
 RowBuf    rb    COLS_MAX + 8
 StatusBuf rb    COLS_MAX + 8
 NumBuf    rb    32
+ErrLine   dq    ?               ; the line FASM complains about, or 0
+Result    dq    ?               ; a program's exit code
+MsgEnd    dq    ?
+MsgBuf    rb    COLS_MAX + 8
+SpxName   rb    LINE_MAX + 1
+OutName   rb    LINE_MAX + 16
+ErrName   rb    LINE_MAX + 16
+AsmLine   rb    LINE_MAX + 8
 ReadBuf   rb    READ_SIZE
 WriteBuf  rb    WRITE_SIZE

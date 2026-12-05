@@ -1,0 +1,110 @@
+# A stick made by tools/mkusb.ps1 has the manuals in DOCS and the source in
+# SRC. The manuals have no mistakes in them, a program assembles on the stick
+# and runs, and SP-DOS builds from the stick.
+usbboot
+disk greet GREET
+timeout 120
+expect /SYSTEM/>
+sendline spwrite -c */docs/guide
+expect No problems
+expect /SYSTEM/>
+sendline spwrite -c */docs/spwrite
+expect No problems
+expect /SYSTEM/>
+sendline spwrite -c */docs/files
+expect No problems
+expect /SYSTEM/>
+sendline spwrite -c */docs/install
+expect No problems
+expect /SYSTEM/>
+sendline spwrite -c */docs/fontedit
+expect No problems
+expect /SYSTEM/>
+sendline spwrite -c */docs/basic
+expect No problems
+expect /SYSTEM/>
+sendline spwrite -c */docs/spp
+expect No problems
+expect /SYSTEM/>
+sendline spp -c */examples/spp/01-HELLO
+expect no mistakes found
+expect /SYSTEM/>
+sendline spp -c */examples/spp/02-MENU
+expect no mistakes found
+expect /SYSTEM/>
+sendline spp -c */examples/spp/03-BACKUP
+expect no mistakes found
+expect /SYSTEM/>
+sendline spp -c */examples/spp/04-ORDERS
+expect no mistakes found
+expect /SYSTEM/>
+sendline spp -c */examples/spp/05-REPORT
+expect no mistakes found
+expect /SYSTEM/>
+sendline spp -c */examples/spp/RIGHT
+expect no mistakes found
+expect /SYSTEM/>
+# The example programs in BASIC have no mistakes in them.
+sendline basic -c */examples/basic/01-HELLO
+expect No mistakes
+expect /SYSTEM/>
+sendline basic -c */examples/basic/02-TABLE
+expect No mistakes
+expect /SYSTEM/>
+sendline basic -c */examples/basic/03-GUESS
+expect No mistakes
+expect /SYSTEM/>
+sendline basic -c */examples/basic/04-PHONE
+expect No mistakes
+expect /SYSTEM/>
+sendline basic -c */examples/basic/05-CLOCK
+expect No mistakes
+expect /SYSTEM/>
+sendline basic -c */examples/basic/06-SHAPES
+expect No mistakes
+expect /SYSTEM/>
+sendline basic -c */examples/basic/07-TUNE
+expect No mistakes
+expect /SYSTEM/>
+sendline basic -c */examples/basic/08-LIFE
+expect No mistakes
+expect /SYSTEM/>
+sendline basic -c */examples/basic/09-FRACTAL
+expect No mistakes
+expect /SYSTEM/>
+sendline basic -c */examples/basic/10-SNAKE
+expect No mistakes
+expect /SYSTEM/>
+sendline basic -c */examples/basic/11-MAZE
+expect No mistakes
+expect /SYSTEM/>
+sendline copy /GREET/GREET.ASM */
+expect 1 file copied
+expect /SYSTEM/>
+# (INCLUDE isn't set: FASM looks in SRC by itself.)
+sendline fasm greet.asm
+expect passes, .*\d+ bytes
+expect /SYSTEM/>
+sendline greet Margaret
+expect \nHello, Margaret\r?\n
+expect /SYSTEM/>
+# The template too, away from its own folder.
+sendline copy */SRC/src/programs/template/template.asm */mine.asm
+expect 1 file copied
+expect /SYSTEM/>
+sendline fasm mine.asm
+expect passes, .*\d+ bytes
+expect /SYSTEM/>
+sendline mine -?
+expect /SYSTEM/>
+sendline prefix */SRC
+expect /SYSTEM/SRC/>
+sendline selfbuild/build HELLO
+expect HELLO\r?\nBuilt\.
+expect /SYSTEM/SRC/>
+sendline checkdisk /system
+expect No problems found
+expect /SYSTEM/SRC/>
+sendline bye
+exited
+reject X64 Exception

@@ -1,0 +1,40 @@
+PROCEDURE  03-BACKUP: copies a folder into a new one with today's date
+* ==========================================================================
+*   03-BACKUP /SYSTEM/LETTERS /STICK2      copies to /STICK2/2026-12-03
+*   03-BACKUP                              asks which folders
+* ==========================================================================
+USING &FROM AS STRING (60), &TO AS STRING (60)
+
+DECLARE &DATE AS STRING (10), &KEY AS INTEGER
+DECLARE &NEW AS STRING (80), &PROBLEM AS STRING (70)
+
+EXTRACT &DATE = DATE
+IF &FROM NE "" AND &TO NE "" GOTO CHECK
+
+ASK:
+PROMPT PFKEY = &KEY,
+   CENTER BRIGHT "BACKUP";;
+   "Copy the files in", UPLOW &FROM;
+   "To a new folder in", UPLOW &TO;;
+   BRIGHT &PROBLEM;;
+   CENTER BRIGHT "Enter", "Copy them  ", BRIGHT "F10", "Leave"
+IF &KEY EQ 10 RETURN CODE = 1
+
+CHECK:
+ASSIGN &PROBLEM = ""
+IF &FROM EQ "" OR NOT EXISTS FOLDER &FROM
+   ASSIGN &PROBLEM = "There's no folder " !! &FROM
+IF &TO EQ "" OR NOT EXISTS FOLDER &TO
+   ASSIGN &PROBLEM = "There's no folder " !! &TO
+IF &PROBLEM NE "" GOTO ASK
+
+ASSIGN &NEW = &TO !! "/" !! &DATE
+IF EXISTS FOLDER &NEW ASSIGN &PROBLEM = "Today's is already there: " !! &NEW
+IF &PROBLEM NE "" GOTO ASK
+
+COMMAND "CREATE """ !! &NEW !! """"
+COMMAND "COPY """ !! &FROM !! "/*"" """ !! &NEW !! """"
+WRITE "The backup is in " !! &NEW
+
+* Try this: leave out the question about the second folder, and always copy
+* to the same stick.

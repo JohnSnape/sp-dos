@@ -1,0 +1,493 @@
+.H1 SP Procedure
+For SP-DOS version 0.30. Copyright © 2026 John Snape. This file comes with SP-DOS, and you may copy it along with SP-DOS. It may not be printed for sale or sold without permission.
+A **procedure** is a text file that tells the computer what to do, step by step. It can run programs one after another, look at how each one went, ask you questions on a tidy screen, and keep files in order. Procedures are written in a small language called SP Procedure, and their names end in .SPP.
+To read this manual in SP-DOS, type `SPWRITE -V */DOCS/SPP`. Page Down goes on, Ctrl-F finds a word, and Esc leaves.
+.H2 When to use it
+SP-DOS has three ways to write something that runs.
+.TABLE
+You write | Good for
+A batch file, .BAT | A few commands that you would otherwise type
+A procedure, .SPP | Jobs with questions, menus and forms, and jobs where the next step depends on the last one
+A BASIC program, .BAS | Everything else: calculations, pictures, games, large programs
+.END
+.H2 Where it comes from
+In the 1980s many offices had a Wang VS computer. Its operators ran the day's work with procedures: text files with statements such as RUN, IF and PROMPT. SP Procedure follows that language. The words and the way a procedure is written are the same wherever SP-DOS has the same things to offer. Where the two machines differ, so do the languages, and the last chapter says how. SP Procedure was written for SP-DOS from the ground up, and it *is not* a product of Wang.
+.PB
+.H1 Your First Procedure
+.H2 Writing it
+Type this at the prompt:
+.CODE
+EDIT HELLO.SPP
+.END
+Then type these three lines:
+.CODE
+PROCEDURE my first one
+DECLARE &NAME AS STRING (20) INITIAL "world"
+WRITE "Hello, " !! &NAME !! "!"
+.END
+Save it with Ctrl-S and leave with Esc.
+.H2 Running it
+Type its name, like any command:
+.CODE
+HELLO
+.END
+It shows:
+.CODE
+Hello, world!
+.END
+COMMAND looks for a program called HELLO.SPX first, then for a batch file HELLO.BAT, and then for the procedure HELLO.SPP. It looks in the folder you're in, and then in the folders of PATH. In FILES, put the bar on the procedure and press Enter.
+If there's another program with the same name, type the whole name, HELLO.SPP.
+.H2 What the lines mean
+Every procedure starts with the word PROCEDURE, or PROC for short. The rest of that line is for people: the computer doesn't read it.
+DECLARE makes a **variable**, a place to keep something. A variable's name starts with `&`. This one holds text of up to 20 characters, and it starts as *world*.
+WRITE shows a line on the screen. `!!` joins two pieces of text into one.
+.H2 When there's a mistake
+Change the last line so that it says `&NAM`, and run it again:
+.CODE
+/SYSTEM/HELLO.SPP, line 3: &NAM isn't declared.
+    WRITE "Hello, " !! &NAM !! "!"
+.END
+SP-DOS reads a procedure from start to end before it does anything. It finds a name that isn't declared, a label that isn't there, a missing quotation mark or a statement that isn't one. So such a mistake on the last line doesn't stop a job that's half done.
+Other mistakes can only be found when the line is carried out, such as text where a number is needed.
+To check a procedure without running it, type `SPP -C HELLO`. To see each statement as it's carried out, type `SPP -T HELLO`.
+.PB
+.H1 A Course in Six Lessons
+Type in the procedures of this chapter and try them. The folder EXAMPLES/SPP has longer ones of the same kinds, and each ends with something to try. This runs the first:
+.CODE
+*/EXAMPLES/SPP/01-HELLO
+.END
+.H2 Lesson 1: Asking
+PROMPT clears the screen, shows what you tell it to, and waits until Enter is pressed. A variable marked UPLOW becomes a field to fill in:
+.CODE
+PROCEDURE lesson 1
+DECLARE &NAME AS STRING (30)
+PROMPT CENTER BRIGHT "HELLO";;
+       CENTER "What's your name?", UPLOW &NAME;;
+       CENTER "Type it, and press", BRIGHT "Enter"
+IF &NAME EQ "" ASSIGN &NAME = "whoever you are"
+WRITE "Hello, " !! &NAME !! "!"
+.END
+A `,` goes to the next item on the same line, and a `;` starts a new line. Two of them leave an empty line between. CENTER centers the line, and BRIGHT makes one item bright. You don't have to count columns or lines. The whole text is put in the middle of the screen, from top to bottom.
+A statement can go on over as many lines as you like. It ends where the next one starts.
+ASSIGN gives a variable a new value. IF looks whether something is so, and only then carries out the statement after it.
+.H2 Lesson 2: A menu
+A menu is a PROMPT with function keys. PFKEY names a variable for the key's number: 0 for Enter, 1 for F1, up to 12 for F12.
+.CODE
+PROCEDURE lesson 2
+DECLARE &KEY AS INTEGER
+MENU:
+PROMPT PFKEY = &KEY,
+   CENTER BRIGHT "MY MENU";;
+   CENTER BRIGHT "F1", "Look at files";
+   CENTER BRIGHT "F2", "Write in BASIC";;
+   CENTER BRIGHT "F10", "Leave"
+IF &KEY EQ 1  RUN FILES
+IF &KEY EQ 2  RUN BASIC
+IF &KEY NE 10 GOTO MENU
+.END
+An INTEGER is a whole number. `MENU:` is a **label**, a name for a place in the procedure. GOTO goes there. So this menu comes back after each program, until you press F10.
+RUN runs a program. When the program ends, the procedure goes on with the next statement.
+To see your menu as soon as SP-DOS starts, put its name in the file `*/STARTUP.BAT`.
+.H2 Lesson 3: Passing values
+A procedure can be given values when it's started, like a command. USING, right after the first line, names the variables they go to:
+.CODE
+PROCEDURE lesson 3: GREET name times
+USING &NAME AS STRING (30), &TIMES AS INTEGER
+DECLARE &N AS INTEGER
+AGAIN:
+IF &N GE &TIMES RETURN
+ASSIGN &N = &N + 1
+WRITE &N !! ". Hello, " !! &NAME !! "!"
+GOTO AGAIN
+.END
+If it's saved as GREET.SPP, then
+.CODE
+GREET "Mary Ann" 2
+.END
+shows
+.CODE
+1. Hello, Mary Ann!
+2. Hello, Mary Ann!
+.END
+A value with a blank in it goes in quotes. A value you leave out is empty, or 0 for an INTEGER. Giving more than there are variables is a mistake.
+RETURN ends the procedure. At the end of the text it ends by itself.
+.H2 Lesson 4: How did it go?
+Every program ends with a number, its **return code**. Usually 0 means that all went well. Put a label in front of RUN, and the label keeps the number:
+.CODE
+PROCEDURE lesson 4
+LOOK: RUN FIND USING "apples", "ORDERS.TXT"
+IF LOOK EQ 0 WRITE "There are orders for apples."
+IF LOOK EQ 1 WRITE "Nobody wants apples."
+IF LOOK GT 1 WRITE "FIND couldn't look."
+.END
+The values after USING are the words you would type after the program's name.
+If a program can't be started at all, the label gets a number below 0. Without a label, the procedure stops there and says what's wrong. The same goes for the statements that rename and delete files. So the rule is: if you want to deal with a problem yourself, put a label in front and look at it afterwards.
+.H2 Lesson 5: Files
+A file can be named in one piece, or in parts:
+.CODE
+SCRATCH /DISK2/WORK/OLD.TXT
+SCRATCH OLD.TXT IN WORK ON DISK2
+.END
+Both lines delete the same file. IN is the folder, and ON is the volume. That's handy when the parts are in variables.
+WRITE with TO adds a line to the end of a file, and makes the file if it isn't there yet. EXTRACT finds things out, such as how many lines a file has, or what's in one of them:
+.CODE
+PROCEDURE lesson 5
+DECLARE &N, &LAST AS INTEGER, &LINE AS STRING (80)
+WRITE "Buy apples" TO LIST.TXT
+WRITE "Call Sam" TO LIST.TXT
+EXTRACT &LAST = RECORDS USED BY LIST.TXT
+NEXT:
+ASSIGN &N = &N + 1
+IF &N GT &LAST RETURN
+EXTRACT &LINE = RECORD &N OF LIST.TXT
+WRITE &N !! ". " !! &LINE
+GOTO NEXT
+.END
+The example 04-ORDERS uses this to keep orders in a file, with a form to fill in. 05-REPORT reads them, and adds them up.
+.H2 Lesson 6: Procedures that run procedures
+RUN also runs procedures. A procedure can use the variable it's given as if it were its own, and change it:
+.CODE
+PROCEDURE DOUBLE
+USING &X AS INTEGER
+ASSIGN &X = &X * 2
+.END
+.CODE
+PROCEDURE lesson 6
+DECLARE &NUMBER AS INTEGER INITIAL 21
+RUN DOUBLE USING &NUMBER
+WRITE &NUMBER
+.END
+This shows 42. To keep your variable as it is, pass a calculation instead, such as `&NUMBER + 0`.
+That way you can write a job once, and use it from many procedures. Keep such procedures in the same folder. RUN looks there, too.
+.PB
+.H1 The Rules of Writing
+.H2 Text and blanks
+Capitals and small letters are the same, except in text in quotes. Where one blank may be, there may be many, and the end of a line counts as a blank. So you can spread a statement over several lines, and put two short ones on the same line.
+.H2 Remarks
+A line that starts with `*` is a remark. The `*` has to be the first character of the line, with no blanks before it.
+Anything between `[` and `]` is a remark, too. Such a remark can be in the middle of a statement, go on over several lines, and have other ones inside it. That makes it easy to switch off a part of a procedure for a while.
+.CODE
+* This line does nothing.
+WRITE "One"   [ and this is a remark ]
+[ WRITE "Two"
+  WRITE "Three" ]
+.END
+.H2 Names
+A name has up to 31 letters, digits, and the characters `@ $ # _`. A variable's name has `&` in front, everywhere. A label has a `:` after it, where it is, and no `:` where it's used. The same label can't be there twice.
+.H2 Text and numbers
+Text goes in quotes, either "these" or 'these'. To have the same quotation mark inside the text, write it twice: `"Say ""hello"""`. A text can't go on over the end of a line. Join two with `!!` instead.
+Numbers are whole numbers.
+.H2 Variables
+.TABLE
+Type | What it holds
+STRING (n) | Text of up to n characters. n is from 1 to 256. Without (n), it's 256
+INTEGER | A whole number, up to more than 9 million million million
+.END
+A text that's too long for its variable is cut off. Blanks at the end of a variable don't count, so `&A !! "X"` puts the X right after the text.
+The two types can be mixed. A number becomes text where text is needed. A text with digits in it becomes a number where a number is needed. Empty text is 0 then, and any other text is a mistake.
+.H2 Parts of a variable
+`&A(3, 5)` is the part of &A that starts at character 3 and is 5 characters long. It's always exactly that long. If there isn't enough text, there are blanks. Without the length, or with `*` for it, it's everything from there on.
+A part can be given a new value, too. This keeps a date and a name in fixed places in one line:
+.CODE
+ASSIGN &LINE(1, 10) = &DATE
+ASSIGN &LINE(12, 30) = &NAME
+.END
+The part has to be within the length the variable was declared with.
+.H2 Calculations
+.TABLE
+Written | Means
+`+ - * /` | Add, subtract, multiply and divide. Division leaves out what's after the point: 7 / 2 is 3
+`!!` | Join as text
+`( )` | Do this first
+`LENGTH(&A)` | How many characters are in &A
+`INDEX(&A, "x")` | Where *x* is in &A: 1 is the first character, and 0 means it isn't there. Capitals and small letters are the same
+`LOOK` | The return code of the statement with the label LOOK. It's 0 if that statement hasn't been carried out yet
+.END
+Multiplying and dividing come before adding and subtracting, and joining comes last. So `"Total: " !! &A + &B` needs no parentheses.
+A line can't start with a `*` that means multiply, because then it's a remark.
+.H2 Conditions
+.TABLE
+Written | Or | Is so if
+EQ | = | They're the same
+NE, NEQ | <> | They're different
+LT | < | The first is less
+GT | > | The first is more
+LE, NGT | <= | The first is less, or the same
+GE, NLT | >= | The first is more, or the same
+.END
+Two texts are compared by the alphabet. Capitals and small letters are the same, and blanks at the end don't count. If one side is a number, both are compared as numbers.
+EXISTS looks whether something is there:
+.CODE
+IF EXISTS FILE ORDERS.TXT IN WORK ...
+IF NOT EXISTS FOLDER /DISK2/BACKUP ...
+IF EXISTS VOLUME DISK2 ...
+.END
+Conditions can be put together with AND and OR. AND comes before OR. NOT in front of a condition turns it around.
+.H2 Names of files
+Where a statement needs the name of a file, folder, volume or program, you can write it as it is, or in quotes, or as a variable or several pieces joined:
+.CODE
+SCRATCH OLD.TXT
+SCRATCH "Old letters.txt"
+SCRATCH &NAME !! ".TXT"
+.END
+A name with a blank, a comma, an `=` or a `[` in it needs the quotes. So does one that starts with a dot or another sign, such as `".."`. A `/` or `*/` at the start needs none.
+IN gives the folder and ON the volume, in this order. Both can be left out. If they are, and the name has no `/` in it, the folder and volume are the ones that SET INLIB and SET INVOL gave. If there are none, it's the folder you're in.
+.PB
+.H1 The Statements
+In this chapter, `[ ]` around something means that it can be left out, and `|` means one or the other. Don't type those characters.
+.H2 ASSIGN
+.CODE
+ASSIGN &A = value
+ASSIGN &A(start, length) = value
+.END
+Gives a variable, or a part of a STRING, a new value.
+.H2 COMMAND
+.CODE
+COMMAND text [ENTER line, line ...]
+.END
+Has COMMAND carry out a line, as if it were typed at the prompt. Use it for the commands that aren't programs, such as COPY, CATALOG and CREATE, and for lines with `|`, `<` and `>`.
+.CODE
+COMMAND "COPY *.TXT /DISK2/BACKUP"
+COMMAND "CATALOG | FIND " !! &NAME !! " > FOUND.TXT"
+.END
+A label in front gets the return code of the last program the line ran. COMMAND's own commands have none, so after COPY it's 0, even if COPY couldn't find the file. Look with IF EXISTS before or after.
+The line can have 246 characters.
+.H2 DECLARE
+.CODE
+DECLARE &A [, &B ...] [AS] STRING (n) | INTEGER [INITIAL value] [, ...]
+.END
+Makes variables. Without INITIAL, a STRING is empty and an INTEGER is 0. Different types can be in one DECLARE:
+.CODE
+DECLARE &KEY, &COUNT AS INTEGER,
+        &CITY AS STRING (25) INITIAL "Springfield"
+.END
+DECLARE is carried out when the procedure comes to it. If it comes by again, the variables start afresh.
+.H2 ENTER
+ENTER is a part of RUN and COMMAND. See RUN.
+.H2 EXTRACT
+.CODE
+EXTRACT &A = something [, &B = something ...]
+.END
+Finds something out and puts it into a variable.
+.TABLE
+Something | What it gives
+DATE | Today's date, such as 2026-12-03
+TIME | The time, such as 14:05:09
+WEEKDAY | The day of the week, such as Thursday
+PREFIX | The folder you're in
+BOOTVOL | The volume SP-DOS started from
+PROCEDURE | The pathname of this procedure
+VERSION | SP-DOS's version, such as 0.30
+COLUMNS, ROWS | The size of the screen, in characters
+MEMORY | How many bytes of memory are free
+INLIB, INVOL, RUNLIB, RUNVOL | What SET gave them
+VARIABLE name | One of SP-DOS's own variables, such as PATH. Empty if there's no such variable
+RECORDS USED BY file | How many lines are in a file. -1 if there's no such file
+BYTES USED BY file | Its size in bytes, or -1
+RECORD n OF file | Line n of a file. Empty after its end
+.END
+.H2 GOTO
+.CODE
+GOTO label
+.END
+Goes on at the label, further on or further back.
+.H2 IF
+.CODE
+IF condition [THEN] statement
+.END
+Carries out the statement only if the condition is so. It's always one statement. For more, use GOTO:
+.CODE
+IF &COUNT EQ 0 GOTO EMPTY
+WRITE "There are " !! &COUNT
+RUN REPORT
+EMPTY:
+.END
+.H2 MESSAGE
+.CODE
+MESSAGE item, item; item ...
+.END
+Shows a screen like PROMPT does, without fields or waiting. It's for saying what's going on while a program runs. What's written to the screen next comes below it.
+.CODE
+MESSAGE CENTER "Copying the files. Please leave the stick in."
+.END
+.H2 PROCEDURE
+.CODE
+PROCEDURE a remark
+PROC a remark
+.END
+The start of every procedure. Only remarks can come before it.
+.H2 PROMPT
+.CODE
+PROMPT [PFKEY = &N] item, item; item ...
+.END
+Clears the screen, shows the items and waits for Enter or a function key. The items are text, numbers, variables or calculations. A calculation that starts with LENGTH, INDEX, a label or a minus sign goes in parentheses: `(LENGTH(&A))`. A `;` starts a new line.
+The whole is in the middle of the screen from top to bottom. A line starts at the left edge, unless the word CENTER is in front of its first item.
+These words can be in front of an item:
+.TABLE
+Word | What it does
+CENTER | Centers this line
+BRIGHT | Bright
+DIM | Dark gray
+UPLOW | A variable: a field to fill in
+UPPER | The same, and what's typed becomes capitals
+NUMERIC | The same, for a whole number
+BLANK | What's in it isn't shown. `BLANK UPLOW &P` is a field for a password
+.END
+Two items follow each other without a blank, unless one of them has one of these words other than CENTER. Then there's one blank between them.
+An INTEGER in a field is always NUMERIC. If it's 0, its field starts empty. A field is as long as its variable. If that's longer than the rest of the line, the text moves along as you type.
+The keys in a form:
+.TABLE
+Key | What it does
+Tab, Down | To the next field
+Up | To the field before
+Left, Right, Home, End | Along the text
+Backspace, Delete | Delete a character
+Enter | Ready. &N is 0
+F1 to F12 | Ready. &N is 1 to 12
+Esc | Stops the procedure
+.END
+If there's no whole number in a NUMERIC field, PROMPT says so and goes to that field.
+Some keyboards need the Fn key for F1 to F12.
+.H2 PROTECT
+.CODE
+PROTECT file [IN folder] [ON volume] TO LOCKED | UNLOCKED
+.END
+Locks a file, so that it can't be changed or deleted, or unlocks it.
+.H2 RENAME
+.CODE
+RENAME [FILE | FOLDER] name [IN folder] [ON volume] TO newname [IN folder]
+.END
+Gives a file or folder another name. With IN after the new name, it moves to that folder. The folder is on the volume that ON gave, or else it's looked for from the folder you're in. It has to be on the same volume as the file.
+.H2 RETURN
+.CODE
+RETURN [CODE = number]
+.END
+Ends this procedure. The number is its return code, and it's 0 without CODE. If another procedure ran it, that one goes on, and the label in front of its RUN gets the number. If you started it, a batch file can look at the number with `IF RESULT`.
+.H2 RUN
+.CODE
+RUN name [IN folder] [ON volume] [USING value, value ...]
+    [ENTER line, line ...]
+.END
+Runs a program, a batch file or another procedure, and goes on when it has ended. The name doesn't need its ending: .SPX is tried first, then .BAT, then .SPP. If it has a `/` in it, or if there's an IN or ON, it's only looked for there. Otherwise it's looked for
+.NL1 where SET RUNLIB and SET RUNVOL say, if they were given,
+.NL in the folder you're in,
+.NL in the folder this procedure is in, and
+.NL in the folders of PATH.
+**USING** passes values. A program or a batch file gets each one as a word on its command line. If there's a blank in it, quotes are put around it, so each value stays one word. Options are values, too:
+.CODE
+RUN FIND USING "-I", "Smith", "ORDERS.TXT"
+.END
+A procedure gets them in the variables of its own USING. There have to be as many. A variable is passed itself, and then its type has to be the same. Anything else is passed as a value.
+**ENTER** is for programs that read lines from the keyboard. The program gets these lines, one after another, and then the end of its input:
+.CODE
+RUN SORT ENTER "pears", "apples", "figs"
+.END
+Programs that use the whole screen, such as EDIT and FILES, read keys and not lines, so ENTER does nothing for them. The lines are kept for that time in a small file, in the folder of the variable TEMP, or in the folder you're in. So that folder must be on a volume that can be written to.
+A label in front of RUN gets the return code. If the program couldn't be started, it's a number below 0. For instance, -2 means it wasn't found.
+.H2 SCRATCH
+.CODE
+SCRATCH [FILE | FOLDER] name [IN folder] [ON volume]
+.END
+Deletes a file or an empty folder. It doesn't ask first.
+.H2 SET
+.CODE
+SET INLIB = folder, INVOL = volume, RUNLIB = folder, RUNVOL = volume
+SET PREFIX = folder
+SET VARIABLE name = value
+.END
+INLIB and INVOL are for the files in statements without IN and ON. RUNLIB and RUNVOL are for RUN. They stay as they are until the first procedure ends, also in the procedures it runs. Give them the empty text `""` to have none again.
+PREFIX changes the folder you're in. It stays changed when the procedure has ended.
+VARIABLE changes one of SP-DOS's variables, such as PATH. It stays changed, too.
+.H2 STOP
+.CODE
+STOP [CODE = number]
+.END
+Ends this procedure and the ones that ran it, all at once.
+.H2 USING
+.CODE
+USING &A [AS] STRING (n) | INTEGER [, ...]
+.END
+Names the variables for the values the procedure is given. It can only come right after the PROCEDURE line. See Lesson 3 and RUN.
+.H2 WAIT
+.CODE
+WAIT seconds
+.END
+Waits so many seconds.
+.H2 WRITE
+.CODE
+WRITE text [TO file [IN folder] [ON volume]]
+.END
+Shows a line on the screen. With TO, it adds the line to the end of the file instead, and makes the file if it isn't there.
+.PB
+.H1 Running and Stopping
+.H2 The SPP command
+Typing a procedure's name starts the program SPP. You only need to type SPP yourself for its options.
+.TABLE
+Command | What it does
+`SPP name values` | Runs the procedure
+`SPP -C name` | Only looks for mistakes
+`SPP -T name values` | Shows each statement's line before it's carried out
+`SPP -?` | Says this in short
+.END
+.H2 Stopping
+Esc stops a procedure, between two statements or in a PROMPT. While a program runs, the keys belong to that program.
+.H2 Return codes
+A procedure's return code is the one after RETURN or STOP, or 0. It's 2 if the procedure stopped because of a mistake or Esc.
+When a label gets an error from SCRATCH, RENAME, PROTECT or WRITE, it's one of these numbers. After RUN they're below 0.
+.TABLE
+Number | Meaning
+0 | All went well
+2 | There's no such file, or a folder in the pathname isn't there
+3 | There's no volume with that name
+5 | That isn't allowed
+9 | The name isn't written correctly
+10 | Something with that name is already there
+11 | The folder isn't empty
+12 | The file is locked
+13 | The volume is full
+16 | It's a folder, and a file is needed
+24 | The volume can't be written to
+25 | Too many programs are running inside each other
+26 | It can only move within its own volume
+28 | It's one of the PC's own disks, and GUARD is on
+.END
+.H2 Limits
+.TABLE
+What | How many
+Variables in a procedure | 150
+Labels in a procedure | 300
+Characters in a STRING | 256
+Characters in a calculation | 1,024
+Values after USING | 32
+Procedures running inside each other | 16. One more stops them all, even if there's a label
+Lines in a PROMPT | 128, and no more than the screen has
+.END
+.PB
+.H1 Messages
+A message says which file and line it's about, and shows the line. The ones that need a little more than that:
+.TABLE
+Message | What to look for
+A procedure starts with the word PROCEDURE. | The first line that isn't a remark has to start with PROCEDURE or PROC
+A value belongs here. Found: X | Something is missing before X. Often it's the end of the line before
+X is missing here. | X was expected, and something else was there
+X isn't a label here. | X was written without quotes and without &. Text needs quotes
+X isn't a statement. | A spelling mistake, or the statement before it has more in it than it can have
+X isn't a whole number. | A calculation, a comparison or an INTEGER got this text
+That part isn't inside &X. | The start or the length of &X(start, length) is more than X was declared with
+The quotation mark at the end is missing. | A text has to end on the line it starts on
+The number of values is wrong: this procedure takes N. | The RUN, or what was typed, gave another number of values than USING has
+.END
+.PB
+.H1 For Those Who Knew the VS
+If you wrote procedures on a Wang VS, you'll feel at home, with these differences.
+.BL A library is a folder, and IN and ON work as you remember. You can write FOLDER or LIBRARY.
+.BL ENTER gives a program lines of input. On the VS it filled in a program's request screens by keyword. SP-DOS programs have no such requests, so there's no DISPLAY and there are no references to another step's keywords.
+.BL RUN passes values to a program as the words of its command line.
+.BL After IF there can be any statement.
+.BL `*` and `/` calculate, and LENGTH and INDEX are there. An INTEGER has 64 bits.
+.BL Blanks at the end of a STRING aren't joined along. Use `&A(1, 20)` where you want a fixed length.
+.BL A label can only be there once, and all 31 characters of its name count.
+.BL An error in a statement without a label stops the procedure.
+.BL PROTECT knows LOCKED and UNLOCKED. There are no file classes or owners.
+.BL COMMAND, STOP, WAIT and WRITE are new, and so are the facts about lines of a file in EXTRACT.
+.BL There's no PRINT, SUBMIT, MOUNT, DISMOUNT or LOGOFF, because SP-DOS has no print queue, no background jobs, no mounting and no users. BLINK and LINE aren't there either, because a PC's firmware can't show them.

@@ -1,0 +1,164 @@
+.H1 SP-DOS Letters
+For SP-DOS version 0.30. Copyright © 2026 John Snape. This file comes with SP-DOS, and you may copy it along with SP-DOS. It may not be printed for sale or sold without permission.
+FONTEDIT is a program for drawing letters. You fill in the dots of one letter at a time on a grid, and save all of them in a file. SP Basic can use that file for a program's text, and SP-DOS can use it for everything on the screen.
+A letter doesn't have to look like one. If the letter `A` is a picture of a spaceship, then `PRINT "A"` puts a spaceship on the screen. Many games for the home computers of the 1980s were made that way.
+To read this manual in SP-DOS, type `SPWRITE -V */DOCS/FONTEDIT`. Page Down goes on, Ctrl-F finds a word, and Esc leaves.
+.H2 What you can do with it
+.BL Draw your own letters for SP-DOS's screen
+.BL Draw the pictures of a game, and have a program in SP Basic print them
+.BL Change a typeface that came from somewhere else
+.BL See the letters at their real size before you use them
+.PB
+.H1 Your First Letter
+.H2 Starting
+Type the name the new file should have:
+.CODE
+FONTEDIT MINE
+.END
+FONTEDIT adds .PSF to a name without an ending. There's no such file yet, so it asks what the letters are for:
+.TABLE
+Key | The letters | What they're for
+1 | 8 x 8 | SP Basic, in the modes 1, 2, 7, 8 and 13 of SCREEN
+2 | 8 x 16 | SP Basic, in the modes 0, 9, 10, 11 and 12
+3 | 8 x 16 | SP-DOS's screen, with MODE -F
+4 | 16 x 32 | The same, for screens with many pixels
+.END
+The first number is how many dots a letter is wide, and the second how many it's high. Press 1 for now.
+The new letters look like ordinary ones. You only have to change the ones you want to be different.
+.H2 What's on the screen
+On the left is the letter you're drawing, with a square for every dot. On the right is a table of all 256 letters. The row above the last one has messages and questions, and the last row is a reminder of the function keys.
+If the letter is too high for the screen, the grid shows a part of it. It moves along when you get to the edge.
+.H2 Drawing
+The arrow keys move through the grid. Space turns the dot there on, or off if it was on.
+For lines, put the pen down:
+.NL1 Press Enter. The dot under the pen is on now, and so is every dot you move to.
+.NL Press Enter again. Now the pen erases.
+.NL Press Enter a third time to lift the pen.
+Every change can be undone with Ctrl-Z, up to the last 63 of them.
+.H2 Going to another letter
+Type the letter. If you press `b`, you get the `b`. Page Up and Page Down go to the one before and the one after.
+Tab goes to the table. The arrows choose a letter there, and Enter or Tab goes back to the grid to draw it. That's the way to the letters that aren't on the keyboard.
+.H2 Saving
+F2 saves the file. If it has no name yet, FONTEDIT asks for one. It also asks if you press F2 when nothing has changed since the last time, so that's how to save the same letters under another name. If there's already a file with that name, it asks before replacing it.
+A `*` after the file's name at the top means that there are changes that aren't saved.
+.H2 Leaving
+F10 or Esc leaves FONTEDIT. If there are changes, it asks first: S saves them, Y leaves without them, and Esc goes back to drawing.
+.PB
+.H1 Quicker Ways
+.H2 Copying a letter
+F4 copies the letter. Go to another one, and F5 puts the copy there. An `É` starts as a copy of the `E`, for example.
+The copy stays until the next F4, also when you open another file with F3. So you can take letters from one file to another, if they have the same size.
+.H2 Turning it around
+.TABLE
+Key | What it does to the letter
+F6 | Turns it a quarter to the right
+F7 | Mirrors it, so that left becomes right
+F8 | Turns it upside down
+Insert | The arrows move the whole letter by a dot. Insert again ends that
+Delete | Makes it empty
+Ctrl-R | Turns the dots that are on off, and the others on
+.END
+F6 only works with square letters, such as 8 x 8.
+A figure that walks to the right needs a second picture that walks to the left. Copy it, paste it and press F7.
+When you move a letter with Insert, the dots that go over one edge come back at the other.
+.H2 The real size
+F9 shows the letters as they'll look, as pixels: all of them, two lines of text, and many copies of the one you're drawing side by side. The last shows whether the pieces of a wall or a floor fit together. Any key goes back.
+F9 needs firmware that can draw pixels. If yours can't, FONTEDIT says so.
+The table on the right shows SP-DOS's usual letters, because the firmware draws them. After a `MODE -G` command SP-DOS draws its text itself. Then the table has your own letters, and they change as you draw. Leave FONTEDIT, type this, and start it again:
+.CODE
+MODE -G
+MODE -G 2
+.END
+The first command lists the resolutions of your screen. Use the number of one you like in the second.
+.PB
+.H1 Letters for SP-DOS's Screen
+.H2 Using them
+Choose 3 or 4 when you start the file. Then type:
+.CODE
+MODE -G 2
+MODE -F MINE.PSF
+.END
+SP-DOS uses your letters now, at the prompt and in every program, until it restarts. `MODE -F` alone goes back to its own ones. To have yours every time, put both commands in the file STARTUP.BAT. The SP-DOS User's Guide says how, under "MODE".
+Letters of 8 x 16 are small on a screen with many pixels, so MODE draws each dot as a block there. Letters of 16 x 32 have finer shapes in the same room.
+.H2 If you can't read anything
+That happens if the letters are empty or too strange. Type `MODE -F` and press Enter, even if you can't see it. Restarting the PC always brings back the usual letters, unless your STARTUP.BAT changes them.
+.H2 Starting from another typeface
+The folder EXAMPLES/FONTS has some typefaces. Copy one to a folder of your own, and change the copy:
+.CODE
+COPY */EXAMPLES/FONTS/BOLD.PSF MINE.PSF
+FONTEDIT MINE
+.END
+FONTEDIT opens the same files as `MODE -F`: PSF files from Linux, and old ones made for MS-DOS that are 8 dots wide. It always saves a PSF file. It keeps the 256 characters SP-DOS uses, and leaves out any others.
+Most typefaces belong to someone. Look at the license before you give a changed one to others.
+.PB
+.H1 Letters for Games
+.H2 In a program
+Choose 1 or 2 when you start the file. In SP Basic, the statement `FONT` uses it:
+.CODE
+SCREEN 13
+FONT "MINE.PSF"
+LOCATE 10, 20
+PRINT "A"
+.END
+From there on, everything the program prints in that mode has your letters.
+Keep the ordinary letters if the game has to print words, and draw your pictures in the places from 128 on. `CHR$(128)` is the first of them:
+.CODE
+COLOR 14
+LOCATE 10, 20
+PRINT CHR$(128)
+.END
+FONTEDIT shows the number of each letter above the grid.
+A letter has one color, which is the one `COLOR` sets. A picture of 16 x 16 dots is four letters, two above two others, and each can have its own color.
+.H2 Pictures that move
+To move a picture, print a space where it was and the picture where it goes. Printing two pictures in turn at the same place makes a wheel turn or a flag wave.
+The program can also change a letter while it runs. The SP Basic manual shows that, under "Letters of your own".
+.H2 An example
+GAME.PSF in EXAMPLES/FONTS has SP Basic's letters and 16 pictures: a wall, a figure that looks to the left and to the right, a coin, a ghost, a heart, a key, a door and more. Look at them, and play the game that uses them:
+.CODE
+FONTEDIT */EXAMPLES/FONTS/GAME.PSF
+BASIC */EXAMPLES/BASIC/11-MAZE
+.END
+In FONTEDIT, press Tab and go down to 128. Copy GAME.PSF to a folder of your own before you change it, so that the game stays as it is.
+.H2 Which characters are which
+SP-DOS and SP Basic number the characters from 128 on in different ways. SP Basic has the numbers of the old PC with MS-DOS, because old programs expect them. SP-DOS has those of Windows.
+A file that's made for one works in the other, as far as the two have the same characters. But a picture at 128 is only sure to be `CHR$(128)` if the file was made with 1 or 2. For a game, always choose one of those.
+.PB
+.H1 All the Keys
+F1 shows most of this list on the screen.
+.TABLE
+Key | What it does
+Arrows | Move the pen, or choose a letter in the table
+Space | The dot under the pen, on or off
+Enter | Pen down, then erase, then pen up. In the table, goes to the grid
+A character | Goes to that letter
+Page Up, Page Down | The letter before, the letter after
+Tab | To the table and back
+Home, End | The start and the end of the row
+Insert | The arrows move the whole letter, until Insert again
+Delete | Makes the letter empty
+F1 | Help
+F2 | Saves
+F3 | Opens another file
+F4 | Copies the letter
+F5 | Puts the copy here
+F6 | Turns the letter a quarter
+F7 | Mirrors it
+F8 | Turns it upside down
+F9 | Shows the letters at their real size
+F10, Esc | Leaves
+Ctrl-N | Starts new letters
+Ctrl-R | Turns the dots that are on off, and the others on
+Ctrl-Z | Undoes the last change
+.END
+.H2 If a function key doesn't work
+On many laptops the function keys change the sound and the brightness, unless the key marked Fn is held down with them. If F2 does nothing in FONTEDIT, try Fn and F2 together.
+.H2 Messages
+.TABLE
+Message | What it means
+`isn't a typeface` | The file is something else, or it's damaged
+`The copied letter has another size.` | Copies only fit letters of the same size
+`Only a square letter can be turned.` | F6 needs letters that are as wide as they're high
+`Nothing has been copied yet (F4).` | F5 has nothing to put here
+`This PC's firmware can't draw pixels.` | F9 doesn't work on this PC. Everything else does
+`Protected (one of this PC's own disks; see GUARD)` | The file is on a disk inside the PC. SP-DOS protects those. The SP-DOS User's Guide explains how
+.END
