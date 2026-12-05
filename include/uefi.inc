@@ -119,6 +119,8 @@ BOOT_SERVICES.FreePages         = 48    ; (Memory, Pages)
 BOOT_SERVICES.GetMemoryMap      = 56    ; (&Size, Map, &Key, &DescSize, &DescVersion)
 BOOT_SERVICES.WaitForEvent      = 96    ; (NumberOfEvents, Events, Index)
 BOOT_SERVICES.SetWatchdogTimer  = 256   ; (Timeout, Code, DataSize, Data)
+BOOT_SERVICES.ConnectController = 264  ; (Handle, Driver, RemainingPath, Recursive)
+BOOT_SERVICES.DisconnectController = 272 ; (Handle, Driver, Child)
 
 ; AllocatePages: how to choose the pages, and what they'll be used for.
 ALLOCATE_ANY_PAGES      = 0

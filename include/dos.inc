@@ -127,6 +127,11 @@ DOS_DISKINFO    = 0x52  ; RCX = device 0, 1, 2... (0 looks again), RDX = a
                         ;       DI_SIZE record (below); carry: no such device
 DOS_READBLOCK   = 0x53  ; RCX = device, RDX = first block, R8 = buffer,
                         ;       R9 = how many blocks (64 KB at most)
+DOS_WRITEBLOCK  = 0x54  ; the same, writing (chapter 24). Refused for the
+                        ;       device SP-DOS started from, and its disk
+DOS_REMOUNT     = 0x55  ; RCX = device: after writing its blocks, have the
+                        ;       firmware and SP-DOS look at it afresh
+                        ;       -> RAX = its number now (it may change)
 ; DOS_DISKINFO's record (chapter 22).
 DI.Blocks       = 0     ; how many blocks
 DI.BlockSize    = 8     ; bytes in each
@@ -139,7 +144,7 @@ DISK_READ_ONLY  = 2
 DISK_PARTITION  = 4
 DISK_NO_MEDIA   = 8
 
-DOS_FUNCTIONS   = 0x54  ; one more than the highest number so far
+DOS_FUNCTIONS   = 0x56  ; one more than the highest number so far
 
 ; ---------------------------------------------------------------------------
 ; dos: make an SP-DOS call in one line, like the uefi macro.

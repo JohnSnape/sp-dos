@@ -22,7 +22,8 @@
 #   image <label> [MB] [mbr|gpt]
 #                       attach a fresh, blank, writable FAT16 disk image
 #                       (in a partition, with an MBR or GPT, if asked;
-#                       FAT12 or FAT32 with fat12 / fat32 at the end)
+#                       FAT12 or FAT32 with fat12 / fat32 at the end;
+#                       all zeros, no volume, with blank)
 #                       (tools\mkfat.ps1) with that volume label
 #   timeout 30          seconds allowed for each following expect (default 30)
 #   expect <regex>      wait until the output matches <regex>
@@ -105,7 +106,7 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
             }
             $disks += @{ Dir = $dir; Label = $label; Writable = $rw }
         }
-        elseif ($dl -match '^\s*image\s+(\S+)(?:\s+(\d+))?(?:\s+(mbr|gpt))?(?:\s+fat(12|16|32))?\s*$') {
+        elseif ($dl -match '^\s*image\s+(\S+)(?:\s+(\d+))?(?:\s+(mbr|gpt))?(?:\s+fat(12|16|32))?(?:\s+(blank))?\s*$') {
             # "image <label> [MB]": a fresh, blank, writable FAT16 disk image.
             $img = Join-Path $outDir "$name-$($Matches[1]).img"
             $mb = if ($Matches[2]) { [int]$Matches[2] } else { 16 }
@@ -113,6 +114,7 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
             if ($Matches[3] -eq 'mbr') { $table = @('-Mbr') }
             if ($Matches[3] -eq 'gpt') { $table = @('-Gpt') }
             if ($Matches[4]) { $table += @('-Fat', $Matches[4]) }
+            if ($Matches[5]) { $table = @('-Blank') }
             & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '..\tools\mkfat.ps1') -Path $img -Label $Matches[1] -SizeMB $mb @table | Out-Null
             $disks += @{ Image = $img }
         }

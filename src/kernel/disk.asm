@@ -278,6 +278,171 @@ disk_read:
         ret
 ; @book-end
 
+; @book-begin write
+; ---------------------------------------------------------------------------
+; disk_write: DOS_WRITEBLOCK. RCX = a device number, RDX = the first block,
+; R8 = the blocks to write, R9 = how many (up to 64 KB in all).
+; Carry set: ERR_NO_DISK, ERR_BAD_NUMBER, ERR_WRITE_PROTECTED (a read-only
+; device), ERR_ACCESS_DENIED (the device SP-DOS started from, or the disk
+; it's on: the one write SP-DOS never lets a program make), or the
+; firmware's error.
+; ---------------------------------------------------------------------------
+disk_write:
+        push    rbx
+        push    rsi
+        push    rdi
+        push    r12
+        push    r13
+        push    r14
+        sub     rsp, 40
+        mov     r14, rcx                ; R14 = the device's number
+        mov     r12, rdx                ; R12 = the first block
+        mov     rsi, r8                 ; RSI = the blocks
+        mov     r13, r9                 ; R13 = how many
+        call    is_boot_device
+        jc      .out
+        mov     rcx, r14
+        call    disk_io
+        jc      .out
+        mov     rbx, rax                ; RBX = the Block I/O protocol
+        test    r13, r13
+        jz      .done
+        mov     rdi, [rbx + BLOCK_IO.Media]
+        cmp     byte [rdi + MEDIA.ReadOnly], 0
+        je      .writable
+        mov     eax, ERR_WRITE_PROTECTED
+        stc
+        jmp     .out
+.writable:
+        mov     rax, r12                ; inside the device?
+        add     rax, r13
+        jc      .bad
+        dec     rax
+        cmp     rax, [rdi + MEDIA.LastBlock]
+        ja      .bad
+        mov     eax, [rdi + MEDIA.BlockSize]
+        mul     r13
+        test    rdx, rdx
+        jnz     .bad
+        cmp     rax, BOUNCE_PAGES * PAGE_SIZE
+        ja      .bad
+        mov     r13, rax                ; R13 = bytes
+        cmp     qword [Bounce], 0
+        jne     .copy
+        mov     ecx, BOUNCE_PAGES
+        call    fw_alloc_pages
+        jc      .out
+        mov     [Bounce], rax
+.copy:
+        mov     rdi, [Bounce]           ; into our buffer (on a page boundary)
+        mov     rcx, r13
+        rep     movsb
+        mov     rcx, rbx
+        mov     rdx, r12
+        mov     r8, r13
+        mov     r9, [Bounce]
+        call    fw_write_blocks
+        jc      .out
+        call    cache_forget_all        ; (the FAT driver's copies are old now)
+.done:
+        clc
+        jmp     .out
+.bad:
+        mov     eax, ERR_BAD_NUMBER
+        stc
+.out:
+        lea     rsp, [rsp + 40]
+        pop     r14
+        pop     r13
+        pop     r12
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
+; ---------------------------------------------------------------------------
+; is_boot_device: RCX = a device number. Carry set (ERR_ACCESS_DENIED) if
+; it's the volume SP-DOS started from, or the whole disk that's on.
+; ---------------------------------------------------------------------------
+is_boot_device:
+        push    rbx
+        push    rsi
+        sub     rsp, 40
+        mov     rsi, rcx
+        xor     ebx, ebx                ; the boot volume's handle
+.volume:
+        mov     rcx, rbx
+        call    vol_entry
+        jc      .fine                   ; (none marked: nothing to protect)
+        inc     rbx
+        test    rdx, VOL_BOOT
+        jz      .volume
+        mov     rbx, [rax + VOL.Handle]
+        mov     rcx, rsi
+        call    disk_io
+        jc      .fine
+        cmp     rdx, rbx                ; the boot volume itself?
+        je      .denied
+        mov     rcx, rbx                ; or the disk it's a partition of?
+        call    disk_parent
+        cmp     rax, rsi
+        je      .denied
+.fine:
+        clc
+        jmp     .out
+.denied:
+        mov     eax, ERR_ACCESS_DENIED
+        stc
+.out:
+        lea     rsp, [rsp + 40]
+        pop     rsi
+        pop     rbx
+        ret
+
+; @book-begin remount
+; ---------------------------------------------------------------------------
+; disk_remount: DOS_REMOUNT. RCX = a device number. After its blocks have
+; been rewritten (a new FAT volume, say), tell the firmware to let go of
+; it and look again ("disconnect" and "connect" its drivers: the firmware's
+; FAT driver finds the new volume, or a new partition table), then list
+; the devices and the volumes again. The firmware may list the device in
+; a different place now, so this returns RAX = its new number.
+; ---------------------------------------------------------------------------
+disk_remount:
+        push    rbx
+        sub     rsp, 32
+        call    disk_io
+        jc      .out
+        mov     rbx, rdx                ; RBX = its handle
+        mov     rax, [BootServices]
+        uefi    [rax + BOOT_SERVICES.DisconnectController], rbx, 0, 0
+        mov     rax, [BootServices]
+        uefi    [rax + BOOT_SERVICES.ConnectController], rbx, 0, 0, 1
+        call    cache_forget_all
+        call    disk_scan
+        call    vol_scan
+        lea     rcx, [DiskHandles]      ; where is it now?
+        xor     eax, eax
+.find:
+        cmp     rax, [DiskCount]
+        jae     .gone
+        cmp     [rcx + rax * 8], rbx
+        je      .found
+        inc     rax
+        jmp     .find
+.gone:
+        mov     eax, ERR_NO_DISK
+        stc
+        jmp     .out
+.found:
+        clc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     rbx
+        ret
+; @book-end
+
 section '.data' data readable writeable
 
 DiskCount       dq      0

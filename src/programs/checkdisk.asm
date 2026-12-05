@@ -659,7 +659,7 @@ walk_folders:
 .done:
         clc
 .out:
-        add     rsp, 48
+        lea     rsp, [rsp + 48]
         pop     r15
         pop     r14
         pop     r13

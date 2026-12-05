@@ -31,7 +31,7 @@
 ;   dir_create_entry    a new name in a folder (8.3 + long-name entries)
 ; ===========================================================================
 
-FAT_VOLS        = 8
+FAT_VOLS        = 16
 SECTOR          = 512
 CACHE_N         = 32                    ; blocks kept in memory
 EOC             = 0x0FFFFFFF            ; "the end of the chain", any type
@@ -114,7 +114,7 @@ fat_mount_volume:
         xor     ebx, ebx                ; else an empty one
 .empty:
         cmp     rbx, FAT_VOLS
-        jae     .no
+        jae     .reuse
         imul    rsi, rbx, FV_SIZE
         lea     rax, [FatVols]
         add     rsi, rax
@@ -122,6 +122,31 @@ fat_mount_volume:
         je      .found
         inc     rbx
         jmp     .empty
+        jmp     .found
+.reuse:
+        xor     ebx, ebx                ; or one no open file still uses
+.unused:                                ; (devices come and go: chapter 24)
+        cmp     rbx, FAT_VOLS
+        jae     .no
+        imul    rsi, rbx, FV_SIZE
+        lea     rax, [FatVols]
+        add     rsi, rax
+        lea     rcx, [OpenFiles]
+        xor     edx, edx
+.used:
+        cmp     edx, OF_MAX
+        jae     .found
+        cmp     qword [rcx + OF.InUse], 0
+        je      .not_using
+        cmp     [rcx + OF.Vol], rsi
+        je      .in_use
+.not_using:
+        add     rcx, OF_SIZE
+        inc     edx
+        jmp     .used
+.in_use:
+        inc     rbx
+        jmp     .unused
 .found:
         mov     rcx, rsi                ; forget what the cache holds for it
         call    cache_forget
@@ -227,6 +252,23 @@ fat_mount_volume:
         pop     rbx
         ret
 ; @book-end
+
+; ---------------------------------------------------------------------------
+; cache_forget_all: empty the whole cache (after raw blocks were written,
+; chapter 24: what it holds may no longer be what's on the disk).
+; ---------------------------------------------------------------------------
+cache_forget_all:
+        lea     rdx, [Cache]
+        xor     eax, eax
+.next:
+        cmp     eax, CACHE_N
+        jae     .done
+        imul    r8, rax, CE_SIZE
+        mov     qword [rdx + r8 + CE.Vol], 0
+        inc     eax
+        jmp     .next
+.done:
+        ret
 
 ; ---------------------------------------------------------------------------
 ; cache_forget: RCX = an FV. Empty every cache entry that belongs to it.

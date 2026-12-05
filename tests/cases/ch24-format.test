@@ -1,0 +1,125 @@
+# Chapter 24: FORMAT. Its refusals (the boot volume and its disk, a
+# read-only device, a whole disk with partitions, an empty drive, the volume
+# you're in, a wrong answer); formatting blank disks (FAT32 and FAT16), an
+# existing volume (its files go), and an MBR partition (FAT12); each new
+# volume is mounted at once, takes files, and passes CHECKDISK.
+image BLANKDISK 16 blank
+image BIG 40 blank
+image OLD 16
+image MBRDISK 16 mbr
+disk text TEXT
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+
+# --- Refusals ----------------------------------------------------------------
+sendline format /SYSTEM
+expect That's where SP-DOS started from: FORMAT will never touch it\.
+expect /SYSTEM/>
+sendline format 0
+expect That's where SP-DOS started from
+expect /SYSTEM/>
+sendline format /TEXT
+expect That device can't be written to\.
+expect /SYSTEM/>
+sendline format 5
+expect That disk has partitions: FORMAT one of them instead\.
+expect /SYSTEM/>
+sendline format 9
+expect There's no disk in that drive\.
+expect /SYSTEM/>
+sendline format /NOPE
+expect No such disk: /NOPE
+expect /SYSTEM/>
+sendline format 3 BAD.NAME
+expect A volume's name: 1 to 11 letters
+expect /SYSTEM/>
+sendline format 3 -F 15
+expect -F needs 12, 16 or 32\.
+expect /SYSTEM/>
+sendline format /OLD FRESH -F 32
+expect The device is too small for that type of FAT\.
+expect /SYSTEM/>
+
+# --- Blank disks --------------------------------------------------------------
+sendline format 3 BIG32 -F 32
+expect Everything on device 3 \(40 MB\) will be lost\.
+expect It will become a FAT32 volume: 80,\d+ clusters of 512 bytes, named BIG32\.
+expect Type FORMAT to go on
+sendline FORMAT
+expect Formatted: /BIG32, FAT32
+expect /SYSTEM/>
+sendline format 2 NEWONE
+expect FAT16 volume
+expect Type FORMAT to go on
+sendline format
+expect Formatted: /NEWONE, FAT16, 32,479 clusters of 512 bytes\.
+expect /SYSTEM/>
+
+# --- An existing volume, with a file on it --------------------------------------
+sendline echo goodbye > /OLD/OLDFILE.TXT
+expect /SYSTEM/>
+sendline format /OLD FRESH
+expect \(16 MB, now /OLD\) will be lost
+expect Type OLD to go on
+sendline nope
+expect Nothing was changed\.
+expect /SYSTEM/>
+sendline prefix /OLD
+expect /OLD/>
+sendline format /OLD FRESH
+expect You're in that volume: change the working prefix first
+expect /OLD/>
+sendline prefix */
+expect /SYSTEM/>
+sendline format /OLD FRESH
+expect Type OLD to go on
+sendline old
+expect Formatted: /FRESH, FAT16
+expect /SYSTEM/>
+sendline cat /FRESH
+expect \(empty\)
+expect /SYSTEM/>
+
+# --- A partition, as FAT12 ---------------------------------------------------------
+sendline format /MBRDISK PART -F 12
+expect It will become a FAT12 volume: 2,045 clusters of 8,192 bytes, named PART\.
+sendline mbrdisk
+expect Formatted: /PART, FAT12
+expect /SYSTEM/>
+sendline diskview /PART -p
+expect 0x06 FAT16\s+2,048\s+32,768
+expect /SYSTEM/>
+
+# --- The new volumes work ----------------------------------------------------------
+sendline online
+expect /BIG32/\s+39 MB free of 39 MB
+expect /SYSTEM/>
+sendline create /BIG32/LETTERS
+sendline copy /TEXT/*.TXT /BIG32/LETTERS
+expect 3 files copied
+expect /SYSTEM/>
+sendline copy /TEXT/*.TXT /NEWONE
+expect 3 files copied
+sendline copy /TEXT/*.TXT /PART
+expect 3 files copied
+sendline type /PART/NAMES.TXT
+expect carol
+expect /SYSTEM/>
+sendline checkdisk /BIG32
+expect Checked /BIG32: FAT32
+expect 3 files in 2 folders
+expect No problems found\.
+expect /SYSTEM/>
+sendline checkdisk /NEWONE
+expect 3 files in 1 folders
+expect No problems found\.
+expect /SYSTEM/>
+sendline checkdisk /FRESH
+expect 0 files in 1 folders
+expect No problems found\.
+expect /SYSTEM/>
+sendline checkdisk /PART
+expect Checked /PART: FAT12, 2,045 clusters of 8,192 bytes\.
+expect No problems found\.
+expect /SYSTEM/>

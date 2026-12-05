@@ -101,6 +101,8 @@ DosTable:
         dq      dos_keypeek             ; 0x51 DOS_KEYPEEK
         dq      dos_diskinfo            ; 0x52 DOS_DISKINFO
         dq      dos_readblock           ; 0x53 DOS_READBLOCK
+        dq      dos_writeblock          ; 0x54 DOS_WRITEBLOCK
+        dq      dos_remount             ; 0x55 DOS_REMOUNT
 ; @book-end
 
 section '.text' code executable readable
@@ -134,6 +136,8 @@ wrap    dos_getkey, con_getkey
 wrapc   dos_keypeek, con_peekkey
 wrapc   dos_diskinfo, disk_info
 wrapc   dos_readblock, disk_read
+wrapc   dos_writeblock, disk_write
+wrapc   dos_remount, disk_remount
 wrap    dos_clear, con_clear
 wrap    dos_color, con_color
 wrap    dos_goto, con_goto

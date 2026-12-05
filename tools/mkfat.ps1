@@ -18,6 +18,9 @@
 # FAT16; more: FAT32), so the sizes are chosen to land in the right range:
 # FAT12 uses 1-block clusters and needs 2 MB at most; FAT32 uses 1-block
 # clusters too, and needs at least 34 MB.
+#
+# Chapter 24: -Blank makes a disk of nothing but zeros (no volume at all),
+# for FORMAT to work on.
 
 param(
     [Parameter(Mandatory)] [string]$Path,
@@ -25,9 +28,16 @@ param(
     [ValidateRange(1, 1024)] [int]$SizeMB = 16,
     [ValidateSet('12', '16', '32')] [string]$Fat = '16',
     [switch]$Mbr,
-    [switch]$Gpt
+    [switch]$Gpt,
+    [switch]$Blank
 )
 $ErrorActionPreference = 'Stop'
+
+if ($Blank) {
+    [IO.File]::WriteAllBytes($Path, (New-Object byte[] ($SizeMB * 1MB)))
+    Write-Host ("Made {0}: {1} MB of zeros" -f $Path, $SizeMB)
+    return
+}
 
 $bps        = 512                       # bytes per sector
 $total      = $SizeMB * 2048            # sectors (1 MB = 2048 sectors)
