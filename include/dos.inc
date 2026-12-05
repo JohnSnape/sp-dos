@@ -77,9 +77,17 @@ DOS_SEEK        = 0x35  ; RCX = handle, RDX = distance, R8 = 0 start, 1 here, 2 
 DOS_FILEINFO    = 0x36  ; RCX = pathname, RDX = 32-byte record: size, attributes,
                         ;       created date/time, modified date/time
 DOS_FLUSH       = 0x37  ; write out everything waiting in memory
+DOS_OPENDIR     = 0x38  ; RCX = folder's pathname -> RAX = handle
+DOS_READDIR     = 0x39  ; RCX = handle, RDX = record (288 bytes): the 32-byte
+                        ;       file information, then the name (carry: no more)
+DOS_MKDIR       = 0x3A  ; RCX = pathname: make a folder
 STDIN           = 0
 STDOUT          = 1
 STDERR          = 2
+OPEN_READ       = 1
+OPEN_WRITE      = 2
+DIRENT_SIZE     = 288
+FI_SIZE         = 32
 
 ; --- 0x48 Environment -------------------------------------------------------
 DOS_GETENV      = 0x48  ; RCX = name -> RAX = value (carry: not set)

@@ -14,6 +14,8 @@
 #                       with that label (- for QEMU's default, BLANK for
 #                       an all-spaces label: no label); rw lets SP-DOS write
 #                       to a fresh copy
+#   image <label> [MB]  attach a fresh, blank, writable FAT16 disk image
+#                       (tools\mkfat.ps1) with that volume label
 #   timeout 30          seconds allowed for each following expect (default 30)
 #   expect <regex>      wait until the output matches <regex>
 #   reject <regex>      fail if anything seen so far matches <regex>
@@ -81,6 +83,13 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
             }
             $disks += @{ Dir = $dir; Label = $label; Writable = $rw }
         }
+        elseif ($dl -match '^\s*image\s+(\S+)(?:\s+(\d+))?\s*$') {
+            # "image <label> [MB]": a fresh, blank, writable FAT16 disk image.
+            $img = Join-Path $outDir "$name-$($Matches[1]).img"
+            $mb = if ($Matches[2]) { [int]$Matches[2] } else { 16 }
+            & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '..\tools\mkfat.ps1') -Path $img -Label $Matches[1] -SizeMB $mb | Out-Null
+            $disks += @{ Image = $img }
+        }
     }
     $qemuArgs = Get-SpQemuArgs -Headless -Serial "tcp:127.0.0.1:$port,server=on,wait=on" -Disks $disks
     $errLog = Join-Path $outDir "$name.qemu.txt"
@@ -125,6 +134,7 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
         switch ($cmd) {
             'timeout'  { $timeout = [int]$arg }
             'disk'     { }                       # (handled before QEMU starts)
+            'image'    { }
             'expect'   {
                 $until = (Get-Date).AddSeconds($timeout)
                 $found = $false

@@ -1,7 +1,7 @@
 ; ===========================================================================
 ; SP-DOS - boot.asm
 ;
-; Chapter 13: Files Through the Firmware.
+; Chapter 14: Catalogs and Folders.
 ;
 ; This is the file FASM assembles. It holds very little itself: the
 ; program's starting point, and the list of every other source file, layer
@@ -62,6 +62,7 @@ include 'command\command.asm'           ; COMMAND: the main loop
 include 'command\builtins.asm'          ; COMMAND: the built-in commands
 include 'command\volumes.asm'           ; COMMAND: PREFIX and ONLINE
 include 'command\files.asm'             ; COMMAND: TYPE and FLUSH
+include 'command\catalog.asm'           ; COMMAND: CAT, CATALOG, CREATE
 
 section '.data' data readable writeable
 

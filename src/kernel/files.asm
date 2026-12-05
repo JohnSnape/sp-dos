@@ -43,11 +43,9 @@ FI.CTime        = 20                    ;          packed time
 FI.MDate        = 24                    ; modified
 FI.MTime        = 28
 FI.Name         = 32                    ; (folder entries only)
-FI_SIZE         = 32
-DIRENT_SIZE     = 32 + 256
-
-OPEN_READ       = 1                     ; DOS_OPEN modes
-OPEN_WRITE      = 2
+                                        ; (FI_SIZE = 32 and DIRENT_SIZE =
+                                        ; 288, OPEN_READ = 1, OPEN_WRITE = 2:
+                                        ; see dos.inc)
 
 section '.text' code executable readable
 
@@ -527,3 +525,156 @@ OpenFull        rb      PATH_MAX + 1
 OpenFw          rw      PATH_MAX + 1
 FILEINFO_MAX    = 1024
 FileInfoRec     rb      FILEINFO_MAX
+
+section '.text' code executable readable
+
+; @book-begin readdir
+; ---------------------------------------------------------------------------
+; file_opendir: RCX = a folder's pathname. Returns RAX = a handle for
+; reading its entries with file_readdir. Carry set (ERR_NOT_FOLDER, ...)
+; ---------------------------------------------------------------------------
+file_opendir:
+        push    rbx
+        push    rsi
+        push    rdi
+        sub     rsp, 32
+        mov     rsi, rcx
+        call    handle_free
+        jc      .out
+        mov     rdi, rax
+        mov     rcx, rsi
+        mov     edx, FILE_MODE_READ
+        xor     r8d, r8d
+        call    open_path
+        jnc     .opened
+        cmp     eax, ERR_NOT_FOUND      ; a missing folder is a path problem
+        jne     .error
+        mov     eax, ERR_PATH_NOT_FOUND
+.error:
+        stc
+        jmp     .out
+.opened:
+        mov     rsi, rax
+        mov     rcx, rsi
+        call    is_folder
+        jc      .fail
+        test    eax, eax
+        jnz     .folder
+        mov     eax, ERR_NOT_FOLDER
+.fail:
+        mov     rbx, rax
+        mov     rcx, rsi
+        call    fw_close
+        mov     rax, rbx
+        stc
+        jmp     .out
+.folder:
+        imul    rax, rdi, H_SIZE
+        lea     rcx, [FileHandles]
+        mov     qword [rcx + rax + H.Kind], KIND_FOLDER
+        mov     [rcx + rax + H.File], rsi
+        mov     rax, rdi
+        clc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+
+; ---------------------------------------------------------------------------
+; file_readdir: RCX = a folder handle, RDX = a DIRENT_SIZE record to fill:
+; the 32-byte file information, then the name (8-bit, up to 255
+; characters). Carry set with ERR_END_OF_FILE after the last entry.
+;
+; Reading a folder through the firmware gives one EFI_FILE_INFO at a time;
+; a read of 0 bytes means there are no more. The "." and ".." entries FAT
+; keeps in every folder are skipped.
+; ---------------------------------------------------------------------------
+file_readdir:
+        push    rbx
+        push    rsi
+        sub     rsp, 40
+        mov     rsi, rdx                ; RSI = the record to fill
+        call    handle_addr
+        jc      .out
+        cmp     qword [rax + H.Kind], KIND_FOLDER
+        jne     .bad
+        mov     rbx, [rax + H.File]
+.next:
+        mov     rcx, rbx
+        lea     rdx, [DirRec]
+        mov     r8d, FILEINFO_MAX
+        call    fw_read
+        jc      .out
+        test    rax, rax
+        jz      .end                    ; nothing more in the folder
+        lea     rcx, [rsi + FI.Name]    ; the name, as 8-bit text
+        lea     rdx, [DirRec + FILE_INFO.FileName]
+        mov     r8d, 255
+        call    utf16_to_str
+        cmp     word [rsi + FI.Name], '.'       ; "." (and its 0)
+        je      .next
+        cmp     word [rsi + FI.Name], '..'
+        jne     .keep
+        cmp     byte [rsi + FI.Name + 2], 0     ; ".." exactly
+        je      .next
+.keep:
+        lea     rcx, [DirRec]
+        mov     rdx, rsi
+        call    fill_info
+        clc
+        jmp     .out
+.end:
+        mov     eax, ERR_END_OF_FILE
+        stc
+        jmp     .out
+.bad:
+        mov     eax, ERR_BAD_HANDLE
+        stc
+.out:
+        lea     rsp, [rsp + 40]
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
+; ---------------------------------------------------------------------------
+; file_mkdir: RCX = a pathname. Creates a folder there. Carry set with
+; ERR_EXISTS if something already has that name.
+; ---------------------------------------------------------------------------
+file_mkdir:
+        push    rbx
+        sub     rsp, 32
+        mov     rbx, rcx
+        mov     edx, FILE_MODE_READ     ; is something already there?
+        xor     r8d, r8d
+        call    open_path
+        jc      .absent
+        mov     rcx, rax
+        call    fw_close
+        mov     eax, ERR_EXISTS
+        stc
+        jmp     .out
+.absent:
+        cmp     eax, ERR_NOT_FOUND      ; any other error is a real problem
+        jne     .fail
+        mov     rcx, rbx
+        mov     rdx, FILE_MODE_READ + FILE_MODE_WRITE + FILE_MODE_CREATE
+        mov     r8d, FILE_DIRECTORY
+        call    open_path
+        jc      .out
+        mov     rcx, rax
+        call    fw_close
+        clc
+        jmp     .out
+.fail:
+        stc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     rbx
+        ret
+
+section '.data' data readable writeable
+
+DirRec          rb      FILEINFO_MAX

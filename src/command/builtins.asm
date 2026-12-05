@@ -16,6 +16,9 @@ section '.data' data readable writeable
 ; ---------------------------------------------------------------------------
 CommandTable:
         dq      n_bye,     cmd_bye,     s_bye,     h_bye
+        dq      n_cat,     cmd_cat,     s_cat,     h_cat
+        dq      n_catalog, cmd_catalog, s_catalog, h_catalog
+        dq      n_create,  cmd_create,  s_create,  h_create
         dq      n_date,    cmd_date,    s_date,    h_date
         dq      n_echo,    cmd_echo,    s_echo,    h_echo
         dq      n_flush,   cmd_flush,   s_flush,   h_flush

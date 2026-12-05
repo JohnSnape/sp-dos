@@ -92,9 +92,14 @@ function Get-SpQemuArgs {
         '-net', 'none',
         '-serial', $Serial
     )
-    # More disks: each is a folder served as a FAT volume. @{ Dir = ...;
-    # Label = ... (or none); Writable = $true to let SP-DOS change it }
+    # More disks: a folder served as a FAT volume, @{ Dir = ...; Label =
+    # ... (or none) } (QEMU's writable folder disks are unreliable, so these
+    # are for reading), or a disk image file, @{ Image = ... }, for writing.
     foreach ($d in $Disks) {
+        if ($d.Image) {                # a disk image file: always writable
+            $a += @('-drive', ('if=virtio,format=raw,file=' + (ConvertTo-SpQemuPath $d.Image)))
+            continue
+        }
         $spec = 'if=virtio,format=raw,file.driver=vvfat,file.dir=' + (ConvertTo-SpQemuPath $d.Dir)
         if ($d.Label) { $spec += ',file.label=' + $d.Label }
         if ($d.Writable) { $spec += ',file.rw=on' } else { $spec += ',readonly=on' }

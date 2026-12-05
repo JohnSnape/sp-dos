@@ -1,0 +1,65 @@
+# Chapter 14: CAT and CATALOG on a folder disk, the volume list, and
+# CREATE on a writable disk image.
+disk docs DOCS
+image DATA
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline cat /
+expect /SYSTEM/\r?\n/DOCS/\r?\n/DATA/
+expect /SYSTEM/>
+sendline prefix /DOCS
+expect /DOCS/>
+sendline cat
+expect BIG\.TXT\s+LETTERS/\s+NOTES/\s+README\.TXT
+expect /DOCS/>
+sendline catalog
+expect /DOCS/\r?\n
+expect NAME\s+TYPE\s+SIZE\s+MODIFIED\s+CREATED
+expect BIG\.TXT\s+TXT\s+10,692\s+\d{4}-\d\d-\d\d \d\d:\d\d\s+\d{4}-\d\d-\d\d \d\d:\d\d
+expect LETTERS\s+DIR\s+-
+expect README\.TXT\s+TXT\s+27
+expect 2 files, 2 folders: 10,719 bytes in files, [\d,]+ MB free on the volume
+expect /DOCS/>
+sendline catalog notes
+expect /DOCS/notes/
+expect FIRST\.TXT\s+TXT\s+9
+expect 1 file, 0 folders: 9 bytes in files
+expect /DOCS/>
+sendline cat README.TXT
+expect Not a folder: /DOCS/README\.TXT
+expect /DOCS/>
+sendline catalog nosuch
+expect Path not found: /DOCS/nosuch
+expect /DOCS/>
+
+sendline prefix /DATA
+expect /DATA/>
+sendline cat
+expect \(empty\)
+expect /DATA/>
+sendline create LETTERS
+expect /DATA/>
+sendline create LETTERS
+expect Already exists: LETTERS
+expect /DATA/>
+sendline create LETTERS/OLD
+expect /DATA/>
+sendline cat letters
+expect OLD/
+expect /DATA/>
+sendline create
+expect CREATE needs a name
+expect /DATA/>
+# CATALOG cuts a name longer than 23 characters, so the columns stay put.
+sendline create exactly-twenty-three-ch
+expect /DATA/>
+sendline create exactly-twenty-three-cha
+expect /DATA/>
+sendline catalog
+expect \n exactly-twenty-three-ch DIR  +-  \d{4}-
+expect \n exactly-twenty-three\.\.\. DIR  +-  \d{4}-
+expect /DATA/>
+sendline bye
+exited
+reject X64 Exception
