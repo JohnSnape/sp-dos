@@ -1,0 +1,68 @@
+# Chapter 12: volumes and their names, the working prefix on the prompt,
+# full and partial pathnames, .., the top, stored prefixes and their rules.
+disk docs DOCS
+disk blank BLANK
+timeout 60
+expect SP-DOS version 0\.12
+expect /SYSTEM/>
+sendline prefix
+expect /SYSTEM/\r?\n
+sendline online
+expect /SYSTEM/\s+boot volume\s+[\d,]+ MB free of [\d,]+ MB
+expect /DOCS/
+expect /UNNAMED\.1/
+expect working  /SYSTEM/
+expect \*/       /SYSTEM/
+expect 0/       /SYSTEM/EFI/BOOT/
+
+sendline prefix /docs
+expect /DOCS/>
+sendline prefix NOTES
+expect /DOCS/NOTES/>
+sendline prefix ..
+expect /DOCS/>
+sendline prefix ../SYSTEM/EFI
+expect /SYSTEM/EFI/>
+sendline prefix /
+expect \r?\n/>
+sendline prefix DOCS
+expect /DOCS/>
+sendline prefix nosuch
+expect Path not found: nosuch
+sendline prefix README.TXT
+expect Not a folder: README\.TXT
+sendline prefix /NOVOLUME
+expect Path not found: /NOVOLUME
+sendline prefix bad|name
+expect Not a valid name: bad\|name
+
+# Stored prefixes: set, jump, list, clear.
+sendline prefix 1/ LETTERS
+sendline prefix 2/ /UNNAMED.1
+sendline prefix 1/
+expect /DOCS/LETTERS/>
+sendline prefix */
+expect /SYSTEM/>
+sendline prefix 0/
+expect /SYSTEM/EFI/BOOT/>
+sendline prefix 2/
+expect /UNNAMED\.1/>
+sendline online
+expect 1/       /DOCS/LETTERS/
+expect 2/       /UNNAMED\.1/
+sendline prefix 2/ /
+sendline prefix 2/
+expect Prefix is not set: 2/
+sendline prefix */ /DOCS
+expect That prefix can't be changed: \*/
+sendline prefix 0/ /DOCS
+expect That prefix can't be changed: 0/
+sendline prefix x/ /DOCS
+expect Not a valid name: x/
+sendline prefix 1/OLD
+expect Path not found: 1/OLD
+sendline prefix 1/../NOTES
+expect /DOCS/NOTES/>
+sendline bye
+exited
+reject X64 Exception

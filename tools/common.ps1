@@ -64,7 +64,7 @@ function Invoke-SpBuild {
 #             'tcp:127.0.0.1:5555,server=on,wait=on'
 #   -Headless : no window at all (used by the tests)
 function Get-SpQemuArgs {
-    param([string]$Serial = 'none', [switch]$Headless)
+    param([string]$Serial = 'none', [switch]$Headless, [object[]]$Disks = @())
 
     $qemu  = Get-SpQemu
     $share = Join-Path (Split-Path -Parent $qemu) 'share'
@@ -85,12 +85,21 @@ function Get-SpQemuArgs {
         '-m', '256M',
         '-drive', ('if=pflash,format=raw,readonly=on,file=' + (ConvertTo-SpQemuPath $code)),
         '-drive', ('if=pflash,format=raw,file=' + (ConvertTo-SpQemuPath $vars)),
-        # build\esp served to the PC as a read-only FAT disk. It's attached
-        # as a virtio disk because QEMU's SATA disks can't be read-only.
-        '-drive', ('if=virtio,format=raw,readonly=on,file=fat:' + (ConvertTo-SpQemuPath $SpEsp)),
+        # build\esp served to the PC as a read-only FAT disk named SYSTEM.
+        # It's attached as a virtio disk because QEMU's SATA disks can't be
+        # read-only.
+        '-drive', ('if=virtio,format=raw,readonly=on,file.driver=vvfat,file.label=SYSTEM,file.dir=' + (ConvertTo-SpQemuPath $SpEsp)),
         '-net', 'none',
         '-serial', $Serial
     )
+    # More disks: each is a folder served as a FAT volume. @{ Dir = ...;
+    # Label = ... (or none); Writable = $true to let SP-DOS change it }
+    foreach ($d in $Disks) {
+        $spec = 'if=virtio,format=raw,file.driver=vvfat,file.dir=' + (ConvertTo-SpQemuPath $d.Dir)
+        if ($d.Label) { $spec += ',file.label=' + $d.Label }
+        if ($d.Writable) { $spec += ',file.rw=on' } else { $spec += ',readonly=on' }
+        $a += @('-drive', $spec)
+    }
     if ($Headless) { $a += @('-display', 'none', '-monitor', 'none') }
     return ,$a
 }

@@ -1,7 +1,7 @@
 ; ===========================================================================
 ; SP-DOS - boot.asm
 ;
-; Chapter 11: The Environment.
+; Chapter 12: Volumes, Paths and Prefixes.
 ;
 ; This is the file FASM assembles. It holds very little itself: the
 ; program's starting point, and the list of every other source file, layer
@@ -48,14 +48,18 @@ start:
 include 'fw\console.asm'                ; firmware layer: screen and keyboard
 include 'fw\memory.asm'                 ; firmware layer: memory
 include 'fw\time.asm'                   ; firmware layer: the clock
+include 'fw\files.asm'                  ; firmware layer: volumes and files
 include 'lib\string.asm'                ; shared: strings and numbers
 include 'kernel\kernel.asm'             ; kernel: start-up, restart, shutdown
 include 'kernel\dos.asm'                ; kernel: the SP-DOS call table
 include 'kernel\memory.asm'             ; kernel: the memory manager
 include 'kernel\time.asm'               ; kernel: dates and times
 include 'kernel\env.asm'                ; kernel: the environment
+include 'kernel\volume.asm'             ; kernel: volumes and their names
+include 'kernel\path.asm'               ; kernel: pathnames and prefixes
 include 'command\command.asm'           ; COMMAND: the main loop
 include 'command\builtins.asm'          ; COMMAND: the built-in commands
+include 'command\volumes.asm'           ; COMMAND: PREFIX and ONLINE
 
 section '.data' data readable writeable
 

@@ -9,6 +9,11 @@
 # Test files (tests\cases\*.test) are plain text, one command per line:
 #
 #   # a comment
+#   disk <folder> [label|-] [rw]
+#                       attach tests\disks\<folder> as another FAT volume,
+#                       with that label (- for QEMU's default, BLANK for
+#                       an all-spaces label: no label); rw lets SP-DOS write
+#                       to a fresh copy
 #   timeout 30          seconds allowed for each following expect (default 30)
 #   expect <regex>      wait until the output matches <regex>
 #   reject <regex>      fail if anything seen so far matches <regex>
@@ -57,7 +62,27 @@ function Get-FreePort {
 function Invoke-SpTest([System.IO.FileInfo]$Case) {
     $name = $Case.BaseName
     $port = Get-FreePort
-    $qemuArgs = Get-SpQemuArgs -Headless -Serial "tcp:127.0.0.1:$port,server=on,wait=on"
+    # "disk <folder> [label] [rw]" lines attach folders from tests\disks as
+    # more volumes. A writable one is copied fresh into tests\out first, so
+    # a test can never change the original.
+    $disks = @()
+    foreach ($dl in Get-Content $Case.FullName) {
+        if ($dl -match '^\s*disk\s+(\S+)(?:\s+(\S+))?(?:\s+(rw))?\s*$') {
+            $src = Join-Path $PSScriptRoot "disks\$($Matches[1])"
+            $label = if ($Matches[2] -and $Matches[2] -ne '-') { $Matches[2] } else { $null }
+            if ($label -eq 'BLANK') { $label = ' ' * 11 }   # a label of only spaces: "no label"
+            $rw = [bool]$Matches[3]
+            $dir = $src
+            if ($rw) {
+                $dir = Join-Path $outDir "disks\$name-$($Matches[1])"
+                if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+                New-Item -ItemType Directory -Force $dir | Out-Null
+                Copy-Item "$src\*" $dir -Recurse -Force
+            }
+            $disks += @{ Dir = $dir; Label = $label; Writable = $rw }
+        }
+    }
+    $qemuArgs = Get-SpQemuArgs -Headless -Serial "tcp:127.0.0.1:$port,server=on,wait=on" -Disks $disks
     $errLog = Join-Path $outDir "$name.qemu.txt"
     $proc = Start-Process -FilePath $qemu -ArgumentList (Join-SpArgs $qemuArgs) `
         -NoNewWindow -PassThru -RedirectStandardError $errLog
@@ -99,6 +124,7 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
         $cmd, $arg = $t -split '\s+', 2
         switch ($cmd) {
             'timeout'  { $timeout = [int]$arg }
+            'disk'     { }                       # (handled before QEMU starts)
             'expect'   {
                 $until = (Get-Date).AddSeconds($timeout)
                 $found = $false

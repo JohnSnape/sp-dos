@@ -177,12 +177,17 @@ cmd_prompt:
 ; @book-end
 
 ; ---------------------------------------------------------------------------
-; cmd_prefix_text: write the working prefix at RCX; return RAX = its
-; length. There is no working prefix until chapter 12, so: nothing.
+; cmd_prefix_text: write the working prefix at RCX (with a / on the end);
+; return RAX = its length.
 ; ---------------------------------------------------------------------------
 cmd_prefix_text:
-        mov     byte [rcx], 0
-        xor     eax, eax
+        sub     rsp, 40
+        mov     rdx, rcx
+        dos     DOS_GETPREFIX, PREFIX_WORK, rdx
+        jnc     .out
+        xor     eax, eax                ; (not set: nothing)
+.out:
+        add     rsp, 40
         ret
 
 ; @book-begin expand

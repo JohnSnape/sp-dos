@@ -137,6 +137,67 @@ EFI_CONVENTIONAL_MEMORY = 7             ; free for anyone to use
 EFI_BUFFER_TOO_SMALL    = 0x8000000000000005
 EFI_OUT_OF_RESOURCES    = 0x8000000000000009
 
+BOOT_SERVICES.FreePool          = 72    ; (Buffer)
+BOOT_SERVICES.HandleProtocol    = 152   ; (Handle, &Guid, &Interface)
+BOOT_SERVICES.LocateHandleBuffer = 312  ; (SearchType, &Guid, Key, &Count, &Buffer)
+BY_PROTOCOL             = 2             ; LocateHandleBuffer: every handle with...
+
+; ---------------------------------------------------------------------------
+; Files and volumes.
+; ---------------------------------------------------------------------------
+; EFI_LOADED_IMAGE_PROTOCOL: about our own program.
+LOADED_IMAGE.DeviceHandle       = 24    ; the volume we were loaded from
+LOADED_IMAGE.FilePath           = 32    ; our file's path on it (a device path)
+
+; EFI_SIMPLE_FILE_SYSTEM_PROTOCOL: one FAT volume.
+SIMPLE_FS.OpenVolume            = 8     ; (This, &Root)
+
+; EFI_FILE_PROTOCOL: an open file or folder.
+FILE.Open                       = 8     ; (This, &New, Name, Mode, Attributes)
+FILE.Close                      = 16    ; (This)
+FILE.Delete                     = 24    ; (This) - also closes it
+FILE.Read                       = 32    ; (This, &Size, Buffer)
+FILE.Write                      = 40    ; (This, &Size, Buffer)
+FILE.GetPosition                = 48    ; (This, &Position)
+FILE.SetPosition                = 56    ; (This, Position)
+FILE.GetInfo                    = 64    ; (This, &Guid, &Size, Buffer)
+FILE.SetInfo                    = 72    ; (This, &Guid, Size, Buffer)
+FILE.Flush                      = 80    ; (This)
+
+FILE_MODE_READ          = 0x0000000000000001
+FILE_MODE_WRITE         = 0x0000000000000002
+FILE_MODE_CREATE        = 0x8000000000000000
+
+FILE_READ_ONLY          = 0x01          ; file attributes
+FILE_HIDDEN             = 0x02
+FILE_SYSTEM             = 0x04
+FILE_DIRECTORY          = 0x10
+FILE_ARCHIVE            = 0x20
+
+; EFI_FILE_INFO: what GetInfo says about a file (and what a folder's Read
+; returns, one per entry).
+FILE_INFO.Size                  = 0     ; the size of this record
+FILE_INFO.FileSize              = 8     ; the file's length in bytes
+FILE_INFO.PhysicalSize          = 16
+FILE_INFO.CreateTime            = 24    ; an EFI_TIME
+FILE_INFO.LastAccessTime        = 40
+FILE_INFO.ModificationTime      = 56
+FILE_INFO.Attribute             = 72
+FILE_INFO.FileName              = 80    ; 16-bit text
+
+; EFI_FILE_SYSTEM_INFO: what GetInfo says about a whole volume.
+FS_INFO.Size                    = 0
+FS_INFO.ReadOnly                = 8
+FS_INFO.VolumeSize              = 16
+FS_INFO.FreeSpace               = 24
+FS_INFO.BlockSize               = 32
+FS_INFO.VolumeLabel             = 36    ; 16-bit text
+
+EFI_NOT_FOUND           = 0x800000000000000E
+EFI_WRITE_PROTECTED     = 0x8000000000000008
+EFI_ACCESS_DENIED       = 0x800000000000000F
+EFI_VOLUME_FULL         = 0x800000000000000B
+
 ; ---------------------------------------------------------------------------
 ; EFI_RUNTIME_SERVICES: services that last as long as the computer is on.
 ; ---------------------------------------------------------------------------

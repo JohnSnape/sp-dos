@@ -67,7 +67,13 @@ DosTable:
         dq      dos_parsedate           ; 0x1D DOS_PARSEDATE
         dq      dos_parsetime           ; 0x1E DOS_PARSETIME
         dq      dos_bad                 ; 0x1F (unused)
-        dq      16 dup (dos_bad)        ; 0x20-0x2F volumes and prefixes (chapter 12)
+        dq      dos_resolve             ; 0x20 DOS_RESOLVE
+        dq      dos_getprefix           ; 0x21 DOS_GETPREFIX
+        dq      dos_setprefix           ; 0x22 DOS_SETPREFIX
+        dq      dos_volume              ; 0x23 DOS_VOLUME
+        dq      dos_volspace            ; 0x24 DOS_VOLSPACE
+        dq      dos_rescan              ; 0x25 DOS_RESCAN
+        dq      10 dup (dos_bad)        ; 0x26-0x2F (unused)
         dq      16 dup (dos_bad)        ; 0x30-0x3F files (chapter 13)
         dq      8 dup (dos_bad)         ; 0x40-0x47 programs (chapter 17)
         dq      dos_getenv              ; 0x48 DOS_GETENV
@@ -124,6 +130,12 @@ wrap    dos_datestr, date_to_str
 wrap    dos_timestr, time_to_str
 wrapc   dos_parsedate, str_to_date
 wrapc   dos_parsetime, str_to_time
+wrapc   dos_resolve, path_resolve
+wrapc   dos_getprefix, prefix_get
+wrapc   dos_setprefix, prefix_set
+wrapc   dos_volume, vol_entry
+wrapc   dos_volspace, vol_space
+wrapc   dos_rescan, vol_scan
 wrapc   dos_getenv, env_get
 wrapc   dos_setenv, env_set
 wrapc   dos_envenum, env_enum

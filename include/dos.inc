@@ -52,6 +52,19 @@ DOS_TIMESTR     = 0x1C  ; RCX = time, RDX = buffer (9)  -> "14:05:09"
 DOS_PARSEDATE   = 0x1D  ; RCX = text "2026-11-27" -> RAX = date
 DOS_PARSETIME   = 0x1E  ; RCX = text "14:05" or "14:05:09" -> RAX = time
 
+; --- 0x20 Volumes, pathnames and prefixes -----------------------------------
+; Prefix numbers: 0-9 are 0/ to 9/, 10 is */, 11 is the working prefix.
+DOS_RESOLVE     = 0x20  ; RCX = pathname, RDX = buffer (256), R8 = 1 to allow
+                        ;       * and ? in the last name -> a full pathname
+DOS_GETPREFIX   = 0x21  ; RCX = prefix number, RDX = buffer (257) -> RAX = length
+DOS_SETPREFIX   = 0x22  ; RCX = prefix number, RDX = path ("/" clears 1-9)
+DOS_VOLUME      = 0x23  ; RCX = 0, 1, 2... -> RAX = volume entry (its name
+                        ;       first), RDX = flags (1 = boot volume)
+DOS_VOLSPACE    = 0x24  ; RCX = 0, 1, 2... -> RAX = size, RDX = free (bytes)
+DOS_RESCAN      = 0x25  ; look for volumes again
+PREFIX_STAR     = 10
+PREFIX_WORK     = 11
+
 ; --- 0x48 Environment -------------------------------------------------------
 DOS_GETENV      = 0x48  ; RCX = name -> RAX = value (carry: not set)
 DOS_SETENV      = 0x49  ; RCX = name, RDX = value (0 or "" removes it)

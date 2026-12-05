@@ -34,6 +34,11 @@ kernel_init:
         ; Start the firmware layer, then the memory manager.
         call    con_init
         call    mem_init                ; carry set if there's no memory
+        jc      .out
+        call    vol_scan                ; find the volumes and name them
+        call    path_init               ; */, 0/ and the working prefix
+        clc
+.out:
 
         lea     rsp, [rsp + 40]         ; (keeps mem_init's carry flag)
         ret

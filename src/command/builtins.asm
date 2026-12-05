@@ -21,7 +21,9 @@ CommandTable:
         dq      n_fre,     cmd_fre,     s_fre,     h_fre
         dq      n_help,    cmd_help,    s_help,    h_help
         dq      n_home,    cmd_home,    s_home,    h_home
+        dq      n_online,  cmd_online,  s_online,  h_online
         dq      n_path,    cmd_path,    s_path,    h_path
+        dq      n_prefix,  cmd_prefix,  s_prefix,  h_prefix
         dq      n_promptc, cmd_promptc, s_prompt,  h_prompt
         dq      n_restart, cmd_restart, s_restart, h_restart
         dq      n_set,     cmd_set,     s_set,     h_set
