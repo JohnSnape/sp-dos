@@ -38,6 +38,21 @@ kernel_init:
         lea     rsp, [rsp + 40]         ; (keeps mem_init's carry flag)
         ret
 
+; ---------------------------------------------------------------------------
+; dos_restart / dos_shutdown: ask the firmware to restart the computer, or
+; to switch it off. ResetSystem never returns.
+; ---------------------------------------------------------------------------
+dos_restart:
+        mov     ecx, RESET_COLD
+        jmp     reset_system
+dos_shutdown:
+        mov     ecx, RESET_SHUTDOWN
+reset_system:
+        sub     rsp, 40
+        mov     rax, [RuntimeServices]
+        uefi    [rax + RUNTIME_SERVICES.ResetSystem], rcx, 0, 0, 0
+        jmp     $                       ; (never reached)
+
 section '.data' data readable writeable
 
 ImageHandle     dq      0               ; this program, to the firmware

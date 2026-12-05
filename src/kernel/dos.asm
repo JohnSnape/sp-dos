@@ -50,7 +50,9 @@ DosTable:
         dq      dos_puthex              ; 0x0A DOS_PUTHEX
         dq      dos_errmsg              ; 0x0B DOS_ERRMSG
         dq      dos_screen              ; 0x0C DOS_SCREEN
-        dq      dos_bad, dos_bad, dos_bad       ; 0x0D-0x0F (unused)
+        dq      dos_restart             ; 0x0D DOS_RESTART
+        dq      dos_shutdown            ; 0x0E DOS_SHUTDOWN
+        dq      dos_bad                 ; 0x0F (unused)
         dq      dos_alloc               ; 0x10 DOS_ALLOC
         dq      dos_free                ; 0x11 DOS_FREE
         dq      dos_resize              ; 0x12 DOS_RESIZE

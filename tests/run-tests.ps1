@@ -18,6 +18,7 @@
 #                       down, left, right, home, end, insert, delete,
 #                       pageup, pagedown
 #   wait <ms>           pause for that many milliseconds
+#   exited              wait until SP-DOS has switched the emulated PC off
 #
 # Each expect searches only the output after the previous match, so a test
 # reads in order, like a conversation. Transcripts are saved in tests\out.
@@ -132,6 +133,12 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
                 else { $b = [System.Text.Encoding]::ASCII.GetBytes($seq); $stream.Write($b, 0, $b.Length); Start-Sleep -Milliseconds 150 }
             }
             'wait'     { Start-Sleep -Milliseconds ([int]$arg) }
+            'exited'   {
+                # The emulated PC must switch itself off (QEMU exits).
+                if (-not $proc.WaitForExit($timeout * 1000)) {
+                    $result = @{ Pass = $false; Why = "line ${lineNo}: QEMU still running after $timeout s" }
+                }
+            }
             'sendhex'  {
                 # Raw bytes, written in hex: "sendhex 1B 5B 41" sends ESC [ A.
                 $b = [byte[]]($arg -split '\s+' | Where-Object { $_ } | ForEach-Object { [Convert]::ToByte($_, 16) })

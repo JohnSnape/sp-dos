@@ -30,6 +30,8 @@ DOS_PUTDEC      = 0x09  ; RCX = number, RDX = 1 for commas
 DOS_PUTHEX      = 0x0A  ; RCX = number, RDX = digits
 DOS_ERRMSG      = 0x0B  ; RCX = error code -> RAX = message (a string)
 DOS_SCREEN      = 0x0C  ; -> RAX = columns, RDX = rows
+DOS_RESTART     = 0x0D  ; restart the computer (doesn't return)
+DOS_SHUTDOWN    = 0x0E  ; switch the computer off (doesn't return)
 
 ; --- 0x10 Memory --------------------------------------------------------------
 DOS_ALLOC       = 0x10  ; RCX = bytes -> RAX = address of the block

@@ -258,6 +258,7 @@ con_getkey:
 ;        Left, Right    move along the line
 ;        Home, End      jump to the start or end of the line
 ;        Esc            clear the whole line
+;        Up, Down       bring back earlier lines (the last 16 are kept)
 ;
 ; The line is kept in the buffer, and the screen is redrawn from the point
 ; of each change. Registers kept during the routine:
@@ -279,6 +280,7 @@ con_readline:
         call    con_where               ; where the line starts on screen
         mov     [LineCol], rax
         mov     [LineRow], rdx
+        mov     qword [HistPos], 0      ; not looking back through history
 
 .key:
         call    con_getkey
@@ -302,6 +304,10 @@ con_readline:
         je      .delete
         cmp     r15d, SCAN_ESC
         je      .escape
+        cmp     r15d, SCAN_UP
+        je      .up
+        cmp     r15d, SCAN_DOWN
+        je      .down
         cmp     eax, ' '                ; anything else below a space, or
         jb      .key                    ; above the 8-bit range, is ignored
         cmp     eax, 0xFF
@@ -381,7 +387,109 @@ con_readline:
         call    .place
         jmp     .key
 
+; --- History: Up brings back the line before, Down the line after. ---------
+.up:
+        mov     rax, [HistPos]
+        cmp     rax, [HistUsed]
+        jae     .key                    ; no older lines
+        inc     rax
+        mov     [HistPos], rax
+        jmp     .recall
+.down:
+        mov     rax, [HistPos]
+        test    rax, rax
+        jz      .key                    ; already on the new line
+        dec     rax
+        mov     [HistPos], rax
+        jnz     .recall
+        jmp     .escape                 ; back past the newest: an empty line
+.recall:
+        ; Entry number RAX (1 = the newest) is in slot (HistNext - RAX),
+        ; counting round the 16 slots: AND with 15 does the wrapping.
+        mov     rcx, [HistNext]
+        sub     rcx, rax
+        and     rcx, HIST_COUNT - 1
+        imul    rcx, rcx, HIST_LEN
+        lea     rdx, [History]
+        add     rdx, rcx                ; RDX = the remembered line
+        mov     r15, r13                ; R15 = the old length
+        xor     ecx, ecx
+.copy_in:
+        cmp     rcx, r12
+        jae     .copied
+        mov     al, [rdx + rcx]
+        test    al, al
+        jz      .copied
+        mov     [rbx + rcx], al
+        inc     rcx
+        jmp     .copy_in
+.copied:
+        mov     byte [rbx + rcx], 0
+        mov     r13, rcx
+        mov     r14, rcx                ; cursor at the end
+        xor     edx, edx                ; blanks to cover a longer old line
+        mov     rax, r15
+        sub     rax, r13
+        jbe     .show
+        mov     rdx, rax
+.show:
+        xor     ecx, ecx
+        call    .redraw
+        call    .place
+        jmp     .key
+
+; --- .remember: keep the finished line in the history (unless it's empty,
+; or the same as the newest line already there).
+.remember:
+        test    r13, r13
+        jz      .remembered
+        cmp     qword [HistUsed], 0
+        je      .store
+        mov     rcx, [HistNext]         ; the newest line: slot HistNext - 1
+        dec     rcx
+        and     rcx, HIST_COUNT - 1
+        imul    rcx, rcx, HIST_LEN
+        lea     r8, [History]
+        add     r8, rcx
+        xor     ecx, ecx
+.same:
+        mov     al, [rbx + rcx]
+        cmp     al, [r8 + rcx]
+        jne     .store
+        test    al, al
+        jz      .remembered             ; identical: don't keep it twice
+        inc     rcx
+        jmp     .same
+.store:
+        mov     rcx, [HistNext]
+        imul    rcx, rcx, HIST_LEN
+        lea     rdx, [History]
+        add     rdx, rcx                ; RDX = the slot to fill
+        xor     ecx, ecx
+.copy_out:
+        mov     al, [rbx + rcx]
+        cmp     rcx, HIST_LEN - 1
+        jb      .room
+        xor     eax, eax                ; (cut off a line too long to keep)
+.room:
+        mov     [rdx + rcx], al
+        test    al, al
+        jz      .stored
+        inc     rcx
+        jmp     .copy_out
+.stored:
+        mov     rax, [HistNext]
+        inc     rax
+        and     rax, HIST_COUNT - 1
+        mov     [HistNext], rax
+        cmp     qword [HistUsed], HIST_COUNT
+        jae     .remembered
+        inc     qword [HistUsed]
+.remembered:
+        ret
+
 .enter:
+        call    .remember
         mov     r14, r13                ; cursor to the end, then a new line
         call    .place
         mov     cl, 10
@@ -463,3 +571,11 @@ ScreenCols      dq      80              ; the screen's size
 ScreenRows      dq      25
 LineCol         dq      0               ; where con_readline's line starts
 LineRow         dq      0
+
+; The last 16 lines typed, for Up and Down. Each slot holds a whole line.
+HIST_COUNT      = 16                    ; (a power of 2, so AND can wrap)
+HIST_LEN        = LINE_MAX + 2
+History         rb      HIST_COUNT * HIST_LEN
+HistNext        dq      0               ; the slot the next line goes in
+HistUsed        dq      0               ; how many slots hold a line
+HistPos         dq      0               ; how far back Up has gone (0 = not)

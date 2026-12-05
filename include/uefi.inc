@@ -135,6 +135,7 @@ MEMDESC.NumberOfPages   = 24
 EFI_CONVENTIONAL_MEMORY = 7             ; free for anyone to use
 
 EFI_BUFFER_TOO_SMALL    = 0x8000000000000005
+EFI_OUT_OF_RESOURCES    = 0x8000000000000009
 
 ; ---------------------------------------------------------------------------
 ; EFI_RUNTIME_SERVICES: services that last as long as the computer is on.
