@@ -65,6 +65,72 @@ BatchTable:
         dd      0
 ; @book-end
 
+; @book-begin aliases
+; ---------------------------------------------------------------------------
+; Chapter 26: other names for the commands, most of them from MS-DOS.
+; An alias's entry is built just like a command's, and holds the same
+; routine, so CD runs exactly PREFIX's code. The one difference is the
+; third part: where a command keeps its summary, an alias keeps the name
+; of the command it stands for, so HELP can say "CD is another name for
+; PREFIX". Adding an alias is one line. Kept in alphabetical order, so
+; HELP lists them that way.
+; ---------------------------------------------------------------------------
+macro alias name, routine, command, help
+{
+        dd      name - CommandTable, routine - CommandTable
+        dd      command - CommandTable, help - CommandTable
+}
+
+AliasTable:
+        alias   n_query,    cmd_help,    n_help,    h_help
+        alias   n_cd,       cmd_prefix,  n_prefix,  h_prefix
+        alias   n_chdir,    cmd_prefix,  n_prefix,  h_prefix
+        alias   n_cls,      cmd_home,    n_home,    h_home
+        alias   n_del,      cmd_delete,  n_delete,  h_delete
+        alias   n_dir,      cmd_dir,     n_catalog, h_dir
+        alias   n_dir_w,    cmd_dir,     n_cat,     h_dir
+        alias   n_erase,    cmd_delete,  n_delete,  h_delete
+        alias   n_md,       cmd_create,  n_create,  h_create
+        alias   n_mem,      cmd_fre,     n_fre,     h_fre
+        alias   n_mkdir,    cmd_create,  n_create,  h_create
+        alias   n_rd,       cmd_delete,  n_delete,  h_delete
+        alias   n_reboot,   cmd_restart, n_restart, h_restart
+        alias   n_ren,      cmd_rename,  n_rename,  h_rename
+        alias   n_rmdir,    cmd_delete,  n_delete,  h_delete
+        alias   n_shutdown, cmd_bye,     n_bye,     h_bye
+        alias   n_ver,      cmd_ver,     n_version, h_version
+        dd      0
+
+; "DIR -W" has a space in it, so it can never be typed as one word and
+; cmd_find never finds it. It's there for HELP, so HELP CAT says "Also
+; called: DIR -W". Typing DIR -W finds DIR, whose routine looks for -W.
+n_query    db '?', 0
+n_cd       db 'CD', 0
+n_chdir    db 'CHDIR', 0
+n_cls      db 'CLS', 0
+n_del      db 'DEL', 0
+n_dir      db 'DIR', 0
+n_dir_w    db 'DIR -W', 0
+n_erase    db 'ERASE', 0
+n_md       db 'MD', 0
+n_mem      db 'MEM', 0
+n_mkdir    db 'MKDIR', 0
+n_rd       db 'RD', 0
+n_reboot   db 'REBOOT', 0
+n_ren      db 'REN', 0
+n_rmdir    db 'RMDIR', 0
+n_shutdown db 'SHUTDOWN', 0
+n_ver      db 'VER', 0
+; @book-end
+h_dir      db 'DIR [-W] [path]', 10
+           db '  Lists a folder in full, as CATALOG does.', 10
+           db '  DIR -W lists just the names, in columns, as CAT does.', 10
+           db '  Example: DIR -W */SPDOS', 10, 0
+o_wide     db '-W', 0
+t_aliases  db 'Other names: ', 0
+t_comma    db ',', 0
+t_aliasend db '.', 10, 0
+
 section '.text' code executable readable
 
 ; ---------------------------------------------------------------------------
@@ -104,6 +170,7 @@ cmd_help:
         jmp     .list
 .listed:
         dos     DOS_PUTS, addr t_batchcmds
+        call    help_aliases            ; (chapter 26)
         dos     DOS_PUTS, addr t_more
         jmp     .out
 .one:
@@ -123,6 +190,113 @@ cmd_help:
         pop     rsi
         pop     rbx
         ret
+
+; @book-begin helpaliases
+; ---------------------------------------------------------------------------
+; help_aliases: the end of HELP's list: "Other names: ?, CD, CHDIR, ...",
+; every name in AliasTable, starting a new line before a name that
+; wouldn't fit on this one.
+; ---------------------------------------------------------------------------
+help_aliases:
+        push    rbx
+        push    rsi
+        push    rdi
+        push    r12
+        sub     rsp, 40
+        dos     DOS_PUTS, addr t_aliases
+        mov     esi, 13                 ; ESI = the column ("Other names: ")
+        xor     r12d, r12d              ; R12 = how many shown so far
+        lea     rbx, [AliasTable]
+.next:
+        cmp     dword [rbx + CMD.Name], 0
+        je      .done
+        mov     rcx, rbx
+        mov     edx, CMD.Name
+        call    cmd_field
+        mov     rdi, rax                ; RDI = the name
+        test    r12, r12
+        jz      .fits                   ; (the first follows the heading)
+        dos     DOS_PUTS, addr t_comma
+        inc     esi
+        mov     rcx, rdi
+        call    str_len
+        lea     eax, [rsi + rax + 2]    ; a space, the name, and a comma
+        cmp     eax, 79                 ; or full stop after it
+        jbe     .space
+        dos     DOS_PUTS, addr t_eol    ; no room: a new line, indented
+        dos     DOS_PUTS, addr t_indent
+        mov     esi, 2
+        jmp     .fits
+.space:
+        dos     DOS_PUTC, ' '
+        inc     esi
+.fits:
+        dos     DOS_PUTS, rdi
+        mov     rcx, rdi
+        call    str_len
+        add     esi, eax
+        inc     r12
+        add     rbx, CMD_SIZE
+        jmp     .next
+.done:
+        dos     DOS_PUTS, addr t_aliasend
+        add     rsp, 40
+        pop     r12
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
+; @book-begin dir
+; ---------------------------------------------------------------------------
+; DIR [-W] [path] (chapter 26): MS-DOS's DIR is CATALOG, and DIR /W is CAT
+; (SP-DOS options start with -, so here it's DIR -W). The one alias that
+; looks at its words: it takes -W out, if it's there, and hands the rest
+; to CAT's or CATALOG's routine, which never know DIR was typed.
+; ---------------------------------------------------------------------------
+cmd_dir:
+        push    rbx
+        push    rsi
+        push    rdi
+        sub     rsp, 32
+        mov     rdi, rcx                ; RDI = how many words
+        mov     rsi, rdx                ; RSI = the words
+        mov     ebx, 1
+.find:
+        cmp     rbx, rdi
+        jae     .catalog                ; no -W: it's CATALOG
+        mov     rcx, [rsi + rbx*8]
+        lea     rdx, [o_wide]
+        call    str_compare             ; -W or -w
+        test    eax, eax
+        jz      .close_up
+        inc     rbx
+        jmp     .find
+.close_up:
+        lea     rax, [rbx + 1]          ; move each later word down one,
+        cmp     rax, rdi                ; over the -W
+        jae     .cat
+        mov     rcx, [rsi + rax*8]
+        mov     [rsi + rbx*8], rcx
+        inc     rbx
+        jmp     .close_up
+.cat:
+        lea     rcx, [rdi - 1]          ; one word fewer
+        mov     rdx, rsi
+        call    cmd_cat
+        jmp     .out
+.catalog:
+        mov     rcx, rdi
+        mov     rdx, rsi
+        call    cmd_catalog
+.out:
+        add     rsp, 32
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
 
 ; ---------------------------------------------------------------------------
 ; HOME: clear the screen.

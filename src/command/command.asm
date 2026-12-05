@@ -24,6 +24,7 @@ ARG_MAX         = 32                    ; the most words on one line
 CMD.Name        = 0                     ; the command's name
 CMD.Routine     = 4                     ; the routine that does it
 CMD.Summary     = 8                     ; one line, for HELP's list
+CMD.Of          = 8                     ; (an alias: the command it stands for)
 CMD.Help        = 12                    ; the full help, for HELP name
 CMD_SIZE        = 16
 
@@ -445,7 +446,11 @@ cmd_find:
         jne     .compare
         lea     rax, [BatchTable]       ; the end of a table: after the
         cmp     rbx, rax                ; main one, the batch-file commands
-        jae     .none                   ; (chapter 19); after those, no more
+        jb      .table                  ; (chapter 19); after those, the
+        lea     rax, [AliasTable]       ; other names (chapter 26); after
+        cmp     rbx, rax                ; those, no more
+        jae     .none
+.table:
         mov     rbx, rax
         jmp     .next
 .compare:
@@ -560,16 +565,77 @@ cmd_dispatch:
         ret
 ; @book-end
 
+; @book-begin showhelp
 ; ---------------------------------------------------------------------------
-; cmd_show_help: RCX = a command's entry. Print its full help text.
+; cmd_show_help: RCX = a command's entry. Print its full help text, then
+; its other names (chapter 26). For an alias, first say what it stands
+; for: "CD is another name for PREFIX."
 ; ---------------------------------------------------------------------------
 cmd_show_help:
+        push    rbx
+        push    rsi
+        push    rdi
+        push    r12
         sub     rsp, 40
+        mov     r12, rcx                ; R12 = the entry asked about
+        mov     esi, [r12 + CMD.Name]   ; ESI = the command whose other
+        lea     rax, [AliasTable]       ; names to list: this one...
+        cmp     r12, rax
+        jb      .help
+        mov     esi, [r12 + CMD.Of]     ; ...or, for an alias, the one it
+        mov     rcx, r12                ; stands for
+        mov     edx, CMD.Name
+        call    cmd_field
+        dos     DOS_PUTS, rax
+        dos     DOS_PUTS, addr t_another
+        movsxd  rax, esi                ; a distance from the table, like
+        lea     rcx, [CommandTable]     ; every part of an entry
+        add     rax, rcx
+        dos     DOS_PUTS, rax
+        dos     DOS_PUTS, addr t_stop
+.help:
+        mov     rcx, r12
         mov     edx, CMD.Help
         call    cmd_field
         dos     DOS_PUTS, rax
+
+        ; Every alias that stands for the same command, except the one
+        ; asked about: "Also called: CD, CHDIR".
+        xor     edi, edi                ; EDI = how many shown so far
+        lea     rbx, [AliasTable]
+.scan:
+        cmp     dword [rbx + CMD.Name], 0
+        je      .scanned
+        cmp     [rbx + CMD.Of], esi
+        jne     .skip
+        cmp     rbx, r12
+        je      .skip
+        lea     rax, [t_also]
+        test    edi, edi
+        jz      .label
+        lea     rax, [t_listsep]
+.label:
+        dos     DOS_PUTS, rax
+        mov     rcx, rbx
+        mov     edx, CMD.Name
+        call    cmd_field
+        dos     DOS_PUTS, rax
+        inc     edi
+.skip:
+        add     rbx, CMD_SIZE
+        jmp     .scan
+.scanned:
+        test    edi, edi
+        jz      .out
+        dos     DOS_PUTC, 10
+.out:
         add     rsp, 40
+        pop     r12
+        pop     rdi
+        pop     rsi
+        pop     rbx
         ret
+; @book-end
 
 ; ---------------------------------------------------------------------------
 ; cmd_error: report a failed SP-DOS call.
@@ -615,3 +681,7 @@ t_unknown2 db '. Type HELP for a list of commands.', 10, 0
 t_colon    db ': ', 0
 t_eol      db 10, 0
 w_query    db '-?', 0
+t_another  db ' is another name for ', 0
+t_stop     db '.', 10, 0
+t_also     db 'Also called: ', 0
+t_listsep  db ', ', 0

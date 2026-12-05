@@ -1,0 +1,139 @@
+# Chapter 26: the MS-DOS names. HELP lists them and explains each one;
+# every alias runs its command's own routine; DIR is CATALOG, DIR -W is CAT.
+disk docs DOCS
+image DATA
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+# Chapter 25: the test disks count as this PC's own, which GUARD
+# protects; let SP-DOS write to them.
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
+
+# HELP's list ends with the other names, wrapped to the screen.
+sendline help
+expect In batch files: CALL, GOTO, IF, PAUSE, REM, SHIFT\.\r?\nOther names: \?, CD, CHDIR, CLS, DEL, DIR, DIR -W, ERASE, MD, MEM, MKDIR, RD,\r?\n  REBOOT, REN, RMDIR, SHUTDOWN, VER\.\r?\nType HELP
+expect /SYSTEM/>
+sendline ?
+expect Commands:
+expect Other names:
+expect /SYSTEM/>
+
+# HELP for a command names its aliases; HELP for an alias says what it
+# stands for, and names the others.
+sendline help prefix
+expect PREFIX \[path\]
+expect Also called: CD, CHDIR\r?\n
+expect /SYSTEM/>
+sendline help cd
+expect CD is another name for PREFIX\.\r?\nPREFIX \[path\]
+expect Also called: CHDIR\r?\n
+expect /SYSTEM/>
+sendline cd -?
+expect CD is another name for PREFIX\.
+expect /SYSTEM/>
+sendline help delete
+expect Also called: DEL, ERASE, RD, RMDIR\r?\n
+expect /SYSTEM/>
+sendline help catalog
+expect Also called: DIR\r?\n
+expect /SYSTEM/>
+sendline help cat
+expect Also called: DIR -W\r?\n
+expect /SYSTEM/>
+sendline help dir
+expect DIR is another name for CATALOG\.\r?\nDIR \[-W\] \[path\]\r?\n  Lists a folder in full, as CATALOG does\.
+expect Example: DIR -W \*/SPDOS\r?\n/SYSTEM/>
+sendline help ver
+expect VER is another name for VERSION\.
+expect /SYSTEM/>
+sendline help echo
+expect Prints the text
+expect /SYSTEM/>
+reject Also called: \r?\n
+sendline help nosuch
+expect No command called nosuch
+expect /SYSTEM/>
+
+# The aliases run their commands.
+sendline ver
+expect SP-DOS version 0\.26
+expect /SYSTEM/>
+sendline mem
+expect Computer memory:
+expect /SYSTEM/>
+sendline cd /DOCS
+expect /DOCS/>
+sendline chdir notes
+expect /DOCS/notes/>
+sendline cd ..
+expect /DOCS/>
+
+# DIR is CATALOG; DIR -W (or -w, anywhere among the words) is CAT.
+sendline dir
+expect NAME\s+TYPE\s+SIZE\s+MODIFIED\s+CREATED
+expect 2 files, 2 folders: 10,719 bytes in files
+expect /DOCS/>
+sendline dir -w
+expect BIG\.TXT\s+LETTERS/\s+NOTES/\s+README\.TXT
+expect /DOCS/>
+sendline dir notes -W
+expect FIRST\.TXT\s*\r?\n/DOCS/>
+sendline dir -w notes
+expect FIRST\.TXT\s*\r?\n/DOCS/>
+sendline dir notes
+expect 1 file, 0 folders: 9 bytes in files
+expect /DOCS/>
+sendline dir -x
+expect Unknown option: -x
+expect /DOCS/>
+
+# Folders and files on a writable disk, all by their MS-DOS names.
+sendline cd /DATA
+expect /DATA/>
+sendline md letters
+expect /DATA/>
+sendline mkdir old
+expect /DATA/>
+sendline dir -w
+expect letters/\s+old/
+expect /DATA/>
+sendline ren letters mail
+expect /DATA/>
+sendline rd old
+expect /DATA/>
+sendline cd mail
+expect /DATA/mail/>
+sendline echo hello > one.txt
+expect /DATA/mail/>
+sendline echo hello > two.txt
+expect /DATA/mail/>
+sendline del one.txt
+expect /DATA/mail/>
+sendline erase two.txt
+expect /DATA/mail/>
+sendline dir
+expect 0 files, 0 folders
+expect /DATA/mail/>
+sendline cd ..
+expect /DATA/>
+sendline rmdir mail
+expect /DATA/>
+sendline dir -w
+expect \(empty\)\r?\n/DATA/>
+sendline cls
+expect /DATA/>
+# QEMU stops as soon as SP-DOS switches it off, and the last few
+# characters it was sending are lost with it, so SHUTDOWN's "Goodbye!"
+# can't be checked here; HELP shows it reaches BYE, and "exited" that
+# the PC switched itself off.
+sendline help shutdown
+expect SHUTDOWN is another name for BYE\.\r?\nBYE\r?\n  Switches the computer off\.
+expect /DATA/>
+sendline help reboot
+expect REBOOT is another name for RESTART\.
+expect /DATA/>
+sendline shutdown
+
+exited
