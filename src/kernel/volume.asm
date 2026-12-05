@@ -258,3 +258,106 @@ Unnamed         dq      0               ; UNNAMED.n numbers used so far
 Handles         dq      VOL_MAX dup 0
 FsInfoBuf       rb      512
 t_unnamed       db      'UNNAMED.', 0
+
+section '.text' code executable readable
+
+; @book-begin relabel
+; ---------------------------------------------------------------------------
+; vol_relabel: give a volume a new name by changing its FAT label.
+;   RCX = the new name (no /), RDX = the volume's full pathname (/OLDNAME)
+;   Carry set: ERR_BAD_NAME (1-11 characters: letters, digits, spaces,
+;   - and _; no dot, so it can't look like a made-up name), ERR_EXISTS
+;   (another volume has that name), ERR_NO_VOLUME, or a firmware error.
+; Prefixes that named the volume are changed to the new name.
+; ---------------------------------------------------------------------------
+vol_relabel:
+        push    rbx
+        push    rsi
+        push    rdi
+        sub     rsp, 32
+        mov     rsi, rcx                ; RSI = the new name
+        lea     rcx, [rdx + 1]
+        call    vol_find
+        jc      .out
+        mov     rbx, rax                ; RBX = the volume's entry
+        lea     rcx, [OldVolName]       ; keep the old name for the prefixes
+        lea     rdx, [rbx + VOL.Name]
+        call    str_copy
+
+        ; Check the new name, and copy it in upper case.
+        lea     r8, [NewVolName]
+        xor     edi, edi
+.check:
+        mov     cl, [rsi + rdi]
+        test    cl, cl
+        jz      .checked
+        cmp     edi, 11
+        jae     .bad
+        call    char_upper
+        cmp     al, ' '
+        je      .ok_char
+        cmp     al, '-'
+        je      .ok_char
+        cmp     al, '_'
+        je      .ok_char
+        cmp     al, '0'
+        jb      .bad
+        cmp     al, '9'
+        jbe     .ok_char
+        cmp     al, 'A'
+        jb      .bad
+        cmp     al, 'Z'
+        ja      .bad
+.ok_char:
+        mov     [r8 + rdi], al
+        inc     edi
+        jmp     .check
+.checked:
+        test    edi, edi
+        jz      .bad
+        mov     byte [r8 + rdi], 0
+
+        ; Another volume (not this one) already called that?
+        lea     rcx, [NewVolName]
+        call    vol_find
+        jc      .unique
+        cmp     rax, rbx
+        je      .unique
+        mov     eax, ERR_EXISTS
+        stc
+        jmp     .out
+.unique:
+        ; Hand the firmware the new label, 16-bit.
+        lea     rcx, [LabelBuf]
+        lea     rdx, [NewVolName]
+        mov     r8d, 11
+        call    str_to_utf16
+        lea     r8, [rax*2 + 2]         ; its size in bytes, with the 0
+        mov     rcx, [rbx + VOL.Root]
+        lea     rdx, [FsLabelGuid]
+        lea     r9, [LabelBuf]
+        call    fw_set_info
+        jc      .out
+
+        lea     rcx, [OldVolName]       ; prefixes follow the new name
+        lea     rdx, [NewVolName]
+        call    prefix_rename_volume
+        call    vol_scan                ; and the volume table is read again
+        clc
+        jmp     .out
+.bad:
+        mov     eax, ERR_BAD_NAME
+        stc
+.out:
+        lea     rsp, [rsp + 32]
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
+section '.data' data readable writeable
+
+OldVolName      rb      48
+NewVolName      rb      16
+LabelBuf        rw      16

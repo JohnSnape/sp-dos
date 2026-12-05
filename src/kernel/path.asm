@@ -510,3 +510,70 @@ VolNameBuf      rb      PATH_MAX + 1
 FwPath          rw      PATH_MAX + 1
 INFO_MAX        = 1024
 InfoBuf         rb      INFO_MAX
+
+section '.text' code executable readable
+
+; ---------------------------------------------------------------------------
+; prefix_rename_volume: RCX = a volume's old name, RDX = its new name.
+; Every prefix that starts /OLDNAME (followed by / or the end) is changed
+; to start /NEWNAME instead.
+; ---------------------------------------------------------------------------
+prefix_rename_volume:
+        push    rbx
+        push    rsi
+        push    rdi
+        push    r12
+        push    r13
+        sub     rsp, 32
+        mov     rsi, rcx                ; RSI = old name
+        mov     rdi, rdx                ; RDI = new name
+        mov     rcx, rsi
+        call    str_len
+        mov     r12, rax                ; R12 = old name's length
+        xor     ebx, ebx
+.prefix:
+        cmp     ebx, PREFIX_COUNT
+        jae     .done
+        mov     ecx, ebx
+        call    prefix_addr
+        mov     r13, rax                ; R13 = this prefix
+        cmp     byte [r13], '/'
+        jne     .next
+        xor     ecx, ecx                ; does it start /OLDNAME?
+.cmp:
+        cmp     rcx, r12
+        jae     .matched
+        mov     al, [r13 + rcx + 1]
+        cmp     al, [rsi + rcx]
+        jne     .next
+        inc     rcx
+        jmp     .cmp
+.matched:
+        mov     al, [r13 + r12 + 1]     ; ...followed by / or the end?
+        test    al, al
+        jz      .rewrite
+        cmp     al, '/'
+        jne     .next
+.rewrite:
+        ; NewPrefix = "/" + new name + the rest; then copy it back.
+        mov     byte [NewPrefix], '/'
+        lea     rcx, [NewPrefix + 1]
+        mov     rdx, rdi
+        call    str_copy
+        lea     rcx, [NewPrefix + 1 + rax]
+        lea     rdx, [r13 + r12 + 1]
+        call    str_copy
+        mov     rcx, r13
+        lea     rdx, [NewPrefix]
+        call    str_copy
+.next:
+        inc     ebx
+        jmp     .prefix
+.done:
+        add     rsp, 32
+        pop     r13
+        pop     r12
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret

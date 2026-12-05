@@ -81,6 +81,12 @@ DOS_OPENDIR     = 0x38  ; RCX = folder's pathname -> RAX = handle
 DOS_READDIR     = 0x39  ; RCX = handle, RDX = record (288 bytes): the 32-byte
                         ;       file information, then the name (carry: no more)
 DOS_MKDIR       = 0x3A  ; RCX = pathname: make a folder
+DOS_DELETE      = 0x3B  ; RCX = pathname: a file, or an empty folder
+DOS_RENAME      = 0x3C  ; RCX = pathname, RDX = new name (same folder), or
+                        ;       RCX = /VOLUME, RDX = /NEWNAME
+DOS_SETATTR     = 0x3D  ; RCX = pathname, RDX = attributes on, R8 = attributes off
+FILE_READ_ONLY  = 0x01  ; (attributes: as the firmware numbers them)
+FILE_DIRECTORY  = 0x10
 STDIN           = 0
 STDOUT          = 1
 STDERR          = 2

@@ -18,21 +18,27 @@ CommandTable:
         dq      n_bye,     cmd_bye,     s_bye,     h_bye
         dq      n_cat,     cmd_cat,     s_cat,     h_cat
         dq      n_catalog, cmd_catalog, s_catalog, h_catalog
+        dq      n_copy,    cmd_copy,    s_copy,    h_copy
         dq      n_create,  cmd_create,  s_create,  h_create
         dq      n_date,    cmd_date,    s_date,    h_date
+        dq      n_delete,  cmd_delete,  s_delete,  h_delete
         dq      n_echo,    cmd_echo,    s_echo,    h_echo
         dq      n_flush,   cmd_flush,   s_flush,   h_flush
         dq      n_fre,     cmd_fre,     s_fre,     h_fre
         dq      n_help,    cmd_help,    s_help,    h_help
         dq      n_home,    cmd_home,    s_home,    h_home
+        dq      n_lock,    cmd_lock,    s_lock,    h_lock
         dq      n_online,  cmd_online,  s_online,  h_online
         dq      n_path,    cmd_path,    s_path,    h_path
         dq      n_prefix,  cmd_prefix,  s_prefix,  h_prefix
         dq      n_promptc, cmd_promptc, s_prompt,  h_prompt
+        dq      n_rename,  cmd_rename,  s_rename,  h_rename
         dq      n_restart, cmd_restart, s_restart, h_restart
         dq      n_set,     cmd_set,     s_set,     h_set
         dq      n_time,    cmd_time,    s_time,    h_time
         dq      n_type,    cmd_type,    s_type,    h_type
+        dq      n_unlock,  cmd_unlock,  s_unlock,  h_unlock
+        dq      n_verify,  cmd_verify,  s_verify,  h_verify
         dq      n_version, cmd_ver,     s_version, h_version
         dq      0
 ; @book-end

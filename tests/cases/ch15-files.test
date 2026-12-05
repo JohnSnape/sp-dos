@@ -1,0 +1,113 @@
+# Chapter 15: COPY (single, wildcards, into a folder), LOCK and UNLOCK,
+# DELETE (locked, wildcards with Y/N, folders), RENAME (files, volumes, and
+# prefixes following a volume's new name), VERIFY.
+disk docs DOCS
+image DATA
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline prefix /DATA
+expect /DATA/>
+# The top of a volume can't be deleted, even when the volume is empty.
+sendline delete /DATA
+expect Access denied: /DATA
+expect /DATA/>
+
+sendline copy /DOCS/*.TXT .
+expect   BIG\.TXT
+expect   README\.TXT
+expect  2 files copied\.
+expect /DATA/>
+sendline copy README.TXT COPY1.TXT
+expect  1 file copied\.
+expect /DATA/>
+sendline type copy1.txt
+expect Hello from the DOCS disk\.
+expect /DATA/>
+sendline create SAVED
+expect /DATA/>
+sendline copy *.TXT SAVED
+expect  3 files copied\.
+expect /DATA/>
+sendline cat saved
+expect BIG\.TXT\s+README\.TXT\s+COPY1\.TXT
+expect /DATA/>
+sendline copy *.TXT ONE.TXT
+expect Not a folder: ONE\.TXT
+expect /DATA/>
+sendline copy README.TXT /DATA/readme.txt
+expect Can't copy a file onto itself: /DATA/README\.TXT
+expect /DATA/>
+sendline copy nosuch.txt x.txt
+expect File not found: nosuch\.txt
+expect /DATA/>
+sendline copy
+expect COPY needs two names\. Type COPY -\? for help\.
+expect /DATA/>
+
+sendline lock copy1.txt
+expect /DATA/>
+sendline catalog
+expect \*COPY1\.TXT
+expect /DATA/>
+sendline delete copy1.txt
+expect File is locked: copy1\.txt
+expect /DATA/>
+sendline rename copy1.txt c2.txt
+expect File is locked: copy1\.txt
+expect /DATA/>
+sendline unlock copy1.txt
+expect /DATA/>
+sendline rename copy1.txt c2.txt
+expect /DATA/>
+sendline rename c2.txt big.txt
+expect Already exists: c2\.txt
+expect /DATA/>
+sendline rename c2.txt SAVED/c3.txt
+expect Not a valid name: c2\.txt
+expect /DATA/>
+sendline verify c2.txt
+expect /DATA/>
+sendline verify nosuch
+expect File not found: nosuch
+expect /DATA/>
+
+sendline delete *.TXT
+expect Delete 3 files\? \(Y/N\)
+send n
+expect Nothing deleted\.
+expect /DATA/>
+sendline delete *.TXT
+expect Delete 3 files\? \(Y/N\)
+send y
+expect  3 files deleted\.
+expect /DATA/>
+sendline delete SAVED
+expect Folder is not empty: SAVED
+expect /DATA/>
+sendline delete saved/*
+expect \(Y/N\)
+send y
+expect /DATA/>
+sendline delete SAVED
+expect /DATA/>
+sendline cat
+expect \(empty\)
+expect /DATA/>
+
+sendline prefix 5/ /DATA
+sendline rename /DATA /MY.DISK
+expect Not a valid name: /DATA
+expect /DATA/>
+sendline rename /DATA /DOCS
+expect Already exists: /DATA
+expect /DATA/>
+sendline rename /DATA/ /MYDISK
+expect /MYDISK/>
+sendline online
+expect /MYDISK/
+expect 5/       /MYDISK/
+expect /MYDISK/>
+sendline bye
+exited
+reject X64 Exception

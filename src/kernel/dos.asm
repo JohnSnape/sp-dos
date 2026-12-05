@@ -85,7 +85,10 @@ DosTable:
         dq      dos_opendir             ; 0x38 DOS_OPENDIR
         dq      dos_readdir             ; 0x39 DOS_READDIR
         dq      dos_mkdir               ; 0x3A DOS_MKDIR
-        dq      5 dup (dos_bad)         ; 0x3B-0x3F (chapter 15)
+        dq      dos_delete              ; 0x3B DOS_DELETE
+        dq      dos_rename              ; 0x3C DOS_RENAME
+        dq      dos_setattr             ; 0x3D DOS_SETATTR
+        dq      2 dup (dos_bad)         ; 0x3E-0x3F (unused)
         dq      8 dup (dos_bad)         ; 0x40-0x47 programs (chapter 17)
         dq      dos_getenv              ; 0x48 DOS_GETENV
         dq      dos_setenv              ; 0x49 DOS_SETENV
@@ -158,6 +161,9 @@ wrapc   dos_flush, file_flush
 wrapc   dos_opendir, file_opendir
 wrapc   dos_readdir, file_readdir
 wrapc   dos_mkdir, file_mkdir
+wrapc   dos_delete, file_delete
+wrapc   dos_rename, file_rename
+wrapc   dos_setattr, file_setattr
 wrapc   dos_getenv, env_get
 wrapc   dos_setenv, env_set
 wrapc   dos_envenum, env_enum

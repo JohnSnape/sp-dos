@@ -315,3 +315,97 @@ str_to_num:
         pop     rbx
         ret
 ; @book-end
+
+section '.text' code executable readable
+
+; @book-begin wild
+; ---------------------------------------------------------------------------
+; wild_match: does a name fit a pattern? Upper and lower case don't matter.
+;   RCX = the pattern: * matches any run of characters (dots too, or
+;         none at all), ? matches exactly one character
+;   RDX = the name
+;   Returns carry clear if it fits, carry set if not.
+;
+; Walk along both. When the pattern has a *, remember where, and first try
+; letting it match nothing. If a later character doesn't fit, go back to
+; the last * and let it swallow one more character of the name, then try
+; again from there.
+; ---------------------------------------------------------------------------
+wild_match:
+        push    rbx
+        push    rsi
+        push    rdi
+        push    r12
+        mov     rsi, rcx                ; RSI = where we are in the pattern
+        mov     rdi, rdx                ; RDI = where we are in the name
+        xor     ebx, ebx                ; RBX = just after the last * (0: none)
+        xor     r12d, r12d              ; R12 = the name position it was tried at
+.next:
+        cmp     byte [rdi], 0
+        je      .name_end
+        mov     al, [rsi]
+        cmp     al, '*'
+        je      .star
+        cmp     al, '?'
+        je      .one                    ; ? fits any one character
+        mov     cl, al
+        call    char_upper
+        mov     dl, al
+        mov     cl, [rdi]
+        call    char_upper
+        cmp     al, dl
+        jne     .mismatch
+.one:
+        inc     rsi
+        inc     rdi
+        jmp     .next
+.star:
+        inc     rsi
+        mov     rbx, rsi                ; remember: the pattern after the *...
+        mov     r12, rdi                ; ...and where in the name we were
+        jmp     .next
+.mismatch:
+        test    rbx, rbx
+        jz      .no                     ; no * to fall back on
+        inc     r12                     ; let the * swallow one more character
+        mov     rdi, r12
+        mov     rsi, rbx
+        jmp     .next
+.name_end:
+        cmp     byte [rsi], '*'         ; the name is used up: only *s may be
+        jne     .pattern_end            ; left in the pattern
+        inc     rsi
+        jmp     .name_end
+.pattern_end:
+        cmp     byte [rsi], 0
+        jne     .no
+        clc
+        jmp     .out
+.no:
+        stc
+.out:
+        pop     r12
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
+; ---------------------------------------------------------------------------
+; has_wild: RCX = a string. Carry set if it contains * or ?.
+; ---------------------------------------------------------------------------
+has_wild:
+        mov     al, [rcx]
+        test    al, al
+        jz      .none
+        inc     rcx
+        cmp     al, '*'
+        je      .yes
+        cmp     al, '?'
+        jne     has_wild
+.yes:
+        stc
+        ret
+.none:
+        clc
+        ret

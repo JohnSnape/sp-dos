@@ -678,3 +678,287 @@ file_mkdir:
 section '.data' data readable writeable
 
 DirRec          rb      FILEINFO_MAX
+
+section '.text' code executable readable
+
+; ---------------------------------------------------------------------------
+; open_info: RCX = a pathname, RDX = firmware mode. Opens it and reads its
+; EFI_FILE_INFO into FileInfoRec. Returns RAX = the open file. Carry set
+; (nothing left open) on failure.
+; ---------------------------------------------------------------------------
+open_info:
+        push    rbx
+        sub     rsp, 48
+        xor     r8d, r8d
+        call    open_path
+        jc      .out
+        mov     rbx, rax
+        mov     rcx, rbx
+        lea     rdx, [FileInfoRec]
+        mov     r8d, FILEINFO_MAX
+        call    fw_file_info
+        jnc     .ok
+        mov     [rsp + 40], rax
+        mov     rcx, rbx
+        call    fw_close
+        mov     rax, [rsp + 40]
+        stc
+        jmp     .out
+.ok:
+        mov     rax, rbx
+.out:
+        lea     rsp, [rsp + 48]
+        pop     rbx
+        ret
+
+; @book-begin delete
+; ---------------------------------------------------------------------------
+; file_delete: RCX = a pathname. Deletes a file, or a folder if it's empty.
+; Carry set: ERR_LOCKED for a locked file, ERR_NOT_EMPTY for a folder that
+; still holds something, ...
+; ---------------------------------------------------------------------------
+file_delete:
+        push    rbx
+        push    rsi
+        sub     rsp, 40
+        mov     rsi, rcx
+        mov     edx, FILE_MODE_READ     ; look before deleting
+        call    open_info
+        jc      .out
+        mov     rbx, rax
+        test    qword [FileInfoRec + FILE_INFO.Attribute], FILE_READ_ONLY
+        jnz     .locked
+        test    qword [FileInfoRec + FILE_INFO.Attribute], FILE_DIRECTORY
+        jz      .reopen
+        ; A folder: is anything in it besides "." and ".."?
+.entry:
+        mov     rcx, rbx
+        lea     rdx, [DirRec]
+        mov     r8d, FILEINFO_MAX
+        call    fw_read
+        jc      .close_fail
+        test    rax, rax
+        jz      .reopen                 ; nothing else: it's empty
+        cmp     dword [DirRec + FILE_INFO.FileName], '.'    ; "." (16-bit)
+        je      .entry
+        cmp     dword [DirRec + FILE_INFO.FileName], 0x002E002E
+        jne     .not_empty
+        cmp     word [DirRec + FILE_INFO.FileName + 4], 0   ; ".."
+        je      .entry
+.not_empty:
+        mov     eax, ERR_NOT_EMPTY
+        jmp     .close_fail
+.locked:
+        mov     eax, ERR_LOCKED
+.close_fail:
+        mov     [rsp + 32], rax
+        mov     rcx, rbx
+        call    fw_close
+        mov     rax, [rsp + 32]
+        stc
+        jmp     .out
+.reopen:
+        ; Deleting needs the file open for writing.
+        mov     rcx, rbx
+        call    fw_close
+        mov     rcx, rsi
+        mov     rdx, FILE_MODE_READ + FILE_MODE_WRITE
+        xor     r8d, r8d
+        call    open_path
+        jc      .out
+        mov     rcx, rax
+        call    fw_delete               ; (this closes it too)
+.out:
+        lea     rsp, [rsp + 40]
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
+; ---------------------------------------------------------------------------
+; file_setattr: RCX = a pathname, RDX = attributes to turn on, R8 =
+; attributes to turn off (FILE_READ_ONLY for LOCK and UNLOCK).
+; ---------------------------------------------------------------------------
+file_setattr:
+        push    rbx
+        push    rsi
+        push    rdi
+        sub     rsp, 48                 ; shadow space + two locals
+        mov     rsi, rdx
+        mov     rdi, r8
+        mov     edx, FILE_MODE_READ
+        call    open_info
+        jc      .out
+        mov     rbx, rax
+        mov     rax, qword [FileInfoRec + FILE_INFO.Attribute]
+        or      rax, rsi
+        not     rdi
+        and     rax, rdi
+        mov     qword [FileInfoRec + FILE_INFO.Attribute], rax
+        mov     rcx, rbx
+        lea     rdx, [FileInfoGuid]
+        mov     r8, qword [FileInfoRec + FILE_INFO.Size]
+        lea     r9, [FileInfoRec]
+        call    fw_set_info
+        setc    byte [rsp + 40]         ; remember whether it failed...
+        mov     [rsp + 32], rax         ; ...and the error
+        mov     rcx, rbx
+        call    fw_close
+        mov     rax, [rsp + 32]
+        cmp     byte [rsp + 40], 0
+        je      .ok
+        stc
+        jmp     .out
+.ok:
+        clc
+.out:
+        lea     rsp, [rsp + 48]
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+
+; @book-begin rename
+; ---------------------------------------------------------------------------
+; file_rename: RCX = a pathname, RDX = the new name.
+;   A file or folder: the new name is just a name (no /), in the same
+;   folder. A volume (RCX like /UNNAMED.1): the new name is /NEWNAME, and
+;   the volume's FAT label is changed.
+;   Carry set: ERR_EXISTS, ERR_LOCKED, ERR_BAD_NAME, ...
+;
+; The firmware renames a file when its info record comes back with a
+; different FileName: read the record, put the new name in, write it back.
+; ---------------------------------------------------------------------------
+file_rename:
+        push    rbx
+        push    rsi
+        push    rdi
+        push    r12
+        sub     rsp, 40
+        mov     rsi, rcx                ; RSI = old
+        mov     rdi, rdx                ; RDI = new
+        lea     rdx, [RenFull]
+        xor     r8d, r8d
+        call    path_resolve
+        jc      .out
+        ; Is it a volume: "/NAME" with no second "/"?
+        lea     rcx, [RenFull + 1]
+.vol_scan:
+        mov     al, [rcx]
+        test    al, al
+        jz      .volume
+        cmp     al, '/'
+        je      .file
+        inc     rcx
+        jmp     .vol_scan
+
+.volume:
+        cmp     word [RenFull], '/'     ; the top itself: no
+        je      .bad_name
+        cmp     byte [rdi], '/'         ; the new name must be /NAME too
+        jne     .bad_name
+        lea     rcx, [rdi + 1]
+        lea     rdx, [RenFull]
+        call    vol_relabel
+        jmp     .out
+
+.file:
+        ; The new name: one name, no / (it stays in the same folder).
+        mov     rcx, rdi
+.check:
+        mov     al, [rcx]
+        test    al, al
+        jz      .checked
+        cmp     al, '/'
+        je      .bad_name
+        inc     rcx
+        jmp     .check
+.checked:
+        cmp     byte [rdi], 0
+        je      .bad_name
+        ; Build the new full pathname: the old one's folder + the new name.
+        lea     rcx, [RenNew]
+        lea     rdx, [RenFull]
+        call    str_copy
+        lea     rcx, [RenNew + rax]
+.back:
+        dec     rcx
+        cmp     byte [rcx], '/'
+        jne     .back
+        inc     rcx
+        mov     rdx, rdi
+        call    str_copy
+        ; Something already called that?
+        lea     rcx, [RenNew]
+        mov     edx, FILE_MODE_READ
+        call    open_info
+        jc      .free
+        mov     rcx, rax
+        call    fw_close
+        mov     eax, ERR_EXISTS
+        stc
+        jmp     .out
+.free:
+        cmp     eax, ERR_NOT_FOUND
+        jne     .fail
+        ; Check it isn't locked first: the firmware won't even open a
+        ; locked file for writing, and would only say "access denied".
+        lea     rcx, [RenFull]
+        mov     edx, FILE_MODE_READ
+        call    open_info
+        jc      .out
+        mov     rcx, rax
+        call    fw_close
+        test    qword [FileInfoRec + FILE_INFO.Attribute], FILE_READ_ONLY
+        jz      .unlocked
+        mov     eax, ERR_LOCKED
+        stc
+        jmp     .out
+.unlocked:
+        ; Open it for writing, read its record again, and rename it.
+        lea     rcx, [RenFull]
+        mov     rdx, FILE_MODE_READ + FILE_MODE_WRITE
+        call    open_info
+        jc      .out
+        mov     rbx, rax
+.newname:
+        ; Put the new name (16-bit) into the record, and fix its size.
+        lea     rcx, [FileInfoRec + FILE_INFO.FileName]
+        mov     rdx, rdi
+        mov     r8d, 255
+        call    str_to_utf16
+        lea     r8, [FILE_INFO.FileName + rax*2 + 2]
+        mov     qword [FileInfoRec + FILE_INFO.Size], r8
+        mov     rcx, rbx
+        lea     rdx, [FileInfoGuid]
+        lea     r9, [FileInfoRec]
+        call    fw_set_info
+        jc      .close_fail
+        mov     rcx, rbx
+        call    fw_close
+        clc
+        jmp     .out
+.close_fail:
+        mov     r12, rax
+        mov     rcx, rbx
+        call    fw_close
+        mov     rax, r12
+.fail:
+        stc
+        jmp     .out
+.bad_name:
+        mov     eax, ERR_BAD_NAME
+        stc
+.out:
+        lea     rsp, [rsp + 40]
+        pop     r12
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
+section '.data' data readable writeable
+
+RenFull         rb      PATH_MAX + 1
+RenNew          rb      PATH_MAX + 260
