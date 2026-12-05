@@ -67,8 +67,13 @@ vol_scan:
         jae     .done
         lea     rax, [Handles]
         mov     rcx, [rax + rsi*8]
-        call    fw_open_volume
+        call    fat_mount               ; our own FAT driver, if it can
+        jnc     .opened                 ; (chapter 23)
+        lea     rax, [Handles]
+        mov     rcx, [rax + rsi*8]
+        call    fw_open_volume          ; if not, the firmware's
         jc      .skip                   ; can't open it: leave it out
+.opened:
         mov     rbx, [VolCount]
         imul    rdi, rbx, VOL_SIZE
         lea     rcx, [VolTable]

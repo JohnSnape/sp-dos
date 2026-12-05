@@ -1,7 +1,7 @@
 ; ===========================================================================
 ; SP-DOS - boot.asm
 ;
-; Chapter 22: Disks Are Just Blocks.
+; Chapter 23: Our Own FAT Driver.
 ;
 ; This is the file FASM assembles into BOOTX64.EFI. It holds very little
 ; itself: the program's starting point, and the list of every other source
@@ -83,6 +83,8 @@ include 'kernel\files.asm'              ; kernel: files and handles
 include 'kernel\stdio.asm'              ; kernel: standard input and output
 include 'kernel\loader.asm'             ; kernel: running programs
 include 'kernel\disk.asm'               ; kernel: disks as blocks
+include 'kernel\fat.asm'                ; kernel: our FAT driver
+include 'kernel\fatfile.asm'            ; kernel: ...its files and folders
 
 section '.data' data readable writeable
 

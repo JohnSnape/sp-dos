@@ -23,6 +23,8 @@
 ; EFI_BLOCK_IO_PROTOCOL
 BLOCK_IO.Media          = 8             ; -> its EFI_BLOCK_IO_MEDIA
 BLOCK_IO.ReadBlocks     = 24            ; (This, MediaId, Lba, BufferSize, Buffer)
+BLOCK_IO.WriteBlocks    = 32            ; (the same)
+BLOCK_IO.FlushBlocks    = 40            ; (This)
 ; EFI_BLOCK_IO_MEDIA
 MEDIA.MediaId           = 0             ; (32 bits) changes when a disk is swapped
 MEDIA.Removable         = 4             ; (bytes: 1 = yes)
@@ -115,6 +117,31 @@ fw_read_blocks:
         lea     rsp, [rsp + 40 + 16]
         ret
 ; @book-end
+
+; ---------------------------------------------------------------------------
+; fw_write_blocks: the same, the other way (chapter 23): RCX = protocol,
+; RDX = the first block, R8 = bytes, R9 = the bytes to write.
+; fw_flush_blocks: RCX = protocol. Make sure everything written so far is
+; really on the disk, not waiting in a cache.
+; ---------------------------------------------------------------------------
+fw_write_blocks:
+        sub     rsp, 40 + 16
+        mov     [rsp + 32], r9
+        mov     r9, r8
+        mov     r8, rdx
+        mov     rax, [rcx + BLOCK_IO.Media]
+        mov     edx, [rax + MEDIA.MediaId]
+        call    qword [rcx + BLOCK_IO.WriteBlocks]
+        call    fw_status
+        lea     rsp, [rsp + 40 + 16]
+        ret
+
+fw_flush_blocks:
+        sub     rsp, 40
+        call    qword [rcx + BLOCK_IO.FlushBlocks]
+        call    fw_status
+        lea     rsp, [rsp + 40]
+        ret
 
 ; ---------------------------------------------------------------------------
 ; dp_length: RCX = a device path. Returns RAX = its length in bytes, not

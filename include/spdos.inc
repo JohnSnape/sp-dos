@@ -7,7 +7,7 @@
 ; The version, shown by the start-up banner (and later by VERSION).
 ; The minor number follows the book's chapters while SP-DOS is being built.
 SPDOS_MAJOR     = 0
-SPDOS_MINOR     = 22
+SPDOS_MINOR     = 23
 
 ; The longest command line COMMAND accepts.
 LINE_MAX        = 250

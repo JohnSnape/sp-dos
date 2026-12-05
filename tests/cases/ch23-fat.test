@@ -1,0 +1,200 @@
+# Chapter 23: SP-DOS's own FAT driver, on FAT12, FAT32 and FAT16 volumes
+# made by tools\mkfat.ps1. Folders, long names (files and folders), copying,
+# renaming, moving and deleting; five copies of COMMAND.SPX (on FAT12 that
+# goes past the FAT entries split across two blocks) and one of them run,
+# to show its bytes came through whole; and CHECKDISK after it all.
+image F12 2 fat12
+image F32 40 fat32
+image F16 16
+disk text TEXT
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline online
+expect /F12/
+expect /F32/
+expect /F16/
+expect /SYSTEM/>
+
+# --- F12: FAT12 ------------------------------------------------------------
+sendline checkdisk /F12
+expect Checked /F12: FAT12, 4,057 clusters of 512 bytes\.
+expect 0 files in 1 folders
+expect No problems found\.
+expect /SYSTEM/>
+sendline prefix /F12
+expect /F12/>
+sendline create LETTERS
+expect /F12/>
+sendline copy /TEXT/*.TXT LETTERS
+expect 3 files copied
+expect /F12/>
+sendline echo A long file name here > "My Long Letter.txt"
+expect /F12/>
+sendline type "my long letter.txt"
+expect A long file name here
+expect /F12/>
+sendline rename "My Long Letter.txt" "Another long name.txt"
+expect /F12/>
+sendline create "Long Folder Name"
+expect /F12/>
+sendline copy /TEXT/NAMES.TXT "Long Folder Name"
+expect /F12/>
+sendline type "Long Folder Name/names.txt"
+expect carol\r?\nEve
+expect /F12/>
+sendline copy */SPDOS/COMMAND.SPX C1.SPX
+expect /F12/>
+sendline copy C1.SPX C2.SPX
+expect /F12/>
+sendline copy C2.SPX C3.SPX
+expect /F12/>
+sendline copy C3.SPX C4.SPX
+expect /F12/>
+sendline copy C4.SPX C5.SPX
+expect /F12/>
+sendline move LETTERS/POEM.TXT .
+expect /F12/>
+sendline delete LETTERS/NAMES.TXT
+expect /F12/>
+sendline cat
+expect Another long name\.txt
+expect Long Folder Name/
+expect /F12/>
+sendline -C5.SPX
+expect SP-DOS version
+expect /F12/>
+sendline exit
+expect /F12/>
+sendline checkdisk
+expect Checked /F12: FAT12
+expect 9 files in 3 folders
+expect No problems found\.
+expect /F12/>
+sendline prefix */
+
+# --- F32: FAT32 ------------------------------------------------------------
+sendline checkdisk /F32
+expect Checked /F32: FAT32, 80,608 clusters of 512 bytes\.
+expect 0 files in 1 folders
+expect No problems found\.
+expect /SYSTEM/>
+sendline prefix /F32
+expect /F32/>
+sendline create LETTERS
+expect /F32/>
+sendline copy /TEXT/*.TXT LETTERS
+expect 3 files copied
+expect /F32/>
+sendline echo A long file name here > "My Long Letter.txt"
+expect /F32/>
+sendline type "my long letter.txt"
+expect A long file name here
+expect /F32/>
+sendline rename "My Long Letter.txt" "Another long name.txt"
+expect /F32/>
+sendline create "Long Folder Name"
+expect /F32/>
+sendline copy /TEXT/NAMES.TXT "Long Folder Name"
+expect /F32/>
+sendline type "Long Folder Name/names.txt"
+expect carol\r?\nEve
+expect /F32/>
+sendline copy */SPDOS/COMMAND.SPX C1.SPX
+expect /F32/>
+sendline copy C1.SPX C2.SPX
+expect /F32/>
+sendline copy C2.SPX C3.SPX
+expect /F32/>
+sendline copy C3.SPX C4.SPX
+expect /F32/>
+sendline copy C4.SPX C5.SPX
+expect /F32/>
+sendline move LETTERS/POEM.TXT .
+expect /F32/>
+sendline delete LETTERS/NAMES.TXT
+expect /F32/>
+sendline cat
+expect Another long name\.txt
+expect Long Folder Name/
+expect /F32/>
+sendline -C5.SPX
+expect SP-DOS version
+expect /F32/>
+sendline exit
+expect /F32/>
+sendline checkdisk
+expect Checked /F32: FAT32
+expect 9 files in 3 folders
+expect No problems found\.
+expect /F32/>
+sendline prefix */
+
+# --- F16: FAT16 ------------------------------------------------------------
+sendline checkdisk /F16
+expect Checked /F16: FAT16, 8,167 clusters of 2,048 bytes\.
+expect 0 files in 1 folders
+expect No problems found\.
+expect /SYSTEM/>
+sendline prefix /F16
+expect /F16/>
+sendline create LETTERS
+expect /F16/>
+sendline copy /TEXT/*.TXT LETTERS
+expect 3 files copied
+expect /F16/>
+sendline echo A long file name here > "My Long Letter.txt"
+expect /F16/>
+sendline type "my long letter.txt"
+expect A long file name here
+expect /F16/>
+sendline rename "My Long Letter.txt" "Another long name.txt"
+expect /F16/>
+sendline create "Long Folder Name"
+expect /F16/>
+sendline copy /TEXT/NAMES.TXT "Long Folder Name"
+expect /F16/>
+sendline type "Long Folder Name/names.txt"
+expect carol\r?\nEve
+expect /F16/>
+sendline copy */SPDOS/COMMAND.SPX C1.SPX
+expect /F16/>
+sendline copy C1.SPX C2.SPX
+expect /F16/>
+sendline copy C2.SPX C3.SPX
+expect /F16/>
+sendline copy C3.SPX C4.SPX
+expect /F16/>
+sendline copy C4.SPX C5.SPX
+expect /F16/>
+sendline move LETTERS LETTERS
+expect Access denied
+expect /F16/>
+sendline move LETTERS LETTERS/INSIDE
+expect Access denied
+expect /F16/>
+sendline move LETTERS/POEM.TXT .
+expect /F16/>
+sendline delete LETTERS/NAMES.TXT
+expect /F16/>
+sendline cat
+expect Another long name\.txt
+expect Long Folder Name/
+expect /F16/>
+sendline -C5.SPX
+expect SP-DOS version
+expect /F16/>
+sendline exit
+expect /F16/>
+sendline checkdisk
+expect Checked /F16: FAT16
+expect 9 files in 3 folders
+expect No problems found\.
+expect /F16/>
+sendline prefix */
+
+# --- Mistakes ---------------------------------------------------------------------------
+sendline checkdisk /NOPE
+expect No such volume: /NOPE
+sendline checkdisk -?
+expect It only reports
