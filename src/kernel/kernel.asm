@@ -13,7 +13,6 @@
 
 section '.text' code executable readable
 
-; @book-begin kernelinit
 ; ---------------------------------------------------------------------------
 ; kernel_init: RCX = image handle, RDX = system table (as the firmware
 ; gave them to boot.asm).
@@ -37,7 +36,6 @@ kernel_init:
 
         add     rsp, 40
         ret
-; @book-end
 
 section '.data' data readable writeable
 

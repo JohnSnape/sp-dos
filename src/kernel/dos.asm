@@ -1,0 +1,151 @@
+; ===========================================================================
+; SP-DOS - kernel\dos.asm
+;
+; Chapter 7: the SP-DOS call table, our INT 21h.
+;
+; Everything that wants a service from the kernel (COMMAND, and every
+; program) calls one routine, dos_call, with a function number in EAX.
+; dos_call looks the number up in a table of addresses and jumps to the
+; routine that does the work. That routine returns straight to the caller,
+; with the carry flag clear for success, or set with an error code in RAX.
+;
+; Most of the console functions are thin wrappers: they call the firmware
+; layer's routine and clear the carry flag.
+; ===========================================================================
+
+section '.text' code executable readable
+
+; @book-begin dispatch
+; ---------------------------------------------------------------------------
+; dos_call: the one entry point. EAX = function number; arguments in RCX,
+; RDX, R8, R9 are passed through untouched.
+; ---------------------------------------------------------------------------
+dos_call:
+        cmp     eax, DOS_FUNCTIONS
+        jae     dos_bad                 ; no such function
+        lea     r10, [DosTable]
+        jmp     qword [r10 + rax*8]     ; jump (not call): the routine
+                                        ; returns straight to our caller
+
+; A function number that isn't in use.
+dos_bad:
+        mov     eax, ERR_BAD_FUNCTION
+        stc
+        ret
+
+; The table: one address for each function number, in order.
+section '.data' data readable writeable
+
+DosTable:
+        dq      dos_version             ; 0x00 DOS_VERSION
+        dq      dos_putc                ; 0x01 DOS_PUTC
+        dq      dos_puts                ; 0x02 DOS_PUTS
+        dq      dos_getkey              ; 0x03 DOS_GETKEY
+        dq      dos_readline            ; 0x04 DOS_READLINE
+        dq      dos_clear               ; 0x05 DOS_CLEAR
+        dq      dos_color               ; 0x06 DOS_COLOR
+        dq      dos_goto                ; 0x07 DOS_GOTO
+        dq      dos_where               ; 0x08 DOS_WHERE
+        dq      dos_putdec              ; 0x09 DOS_PUTDEC
+        dq      dos_puthex              ; 0x0A DOS_PUTHEX
+        dq      dos_errmsg              ; 0x0B DOS_ERRMSG
+        dq      dos_screen              ; 0x0C DOS_SCREEN
+; @book-end
+
+section '.text' code executable readable
+
+; ---------------------------------------------------------------------------
+; wrap: make an SP-DOS function that just calls another routine and
+; reports success. (ADD changes the flags, so CLC comes after it.)
+; ---------------------------------------------------------------------------
+macro wrap name, routine
+{
+name:
+        sub     rsp, 40
+        call    routine
+        add     rsp, 40
+        clc
+        ret
+}
+
+wrap    dos_putc, con_putc
+wrap    dos_puts, con_puts
+wrap    dos_getkey, con_getkey
+wrap    dos_readline, con_readline
+wrap    dos_clear, con_clear
+wrap    dos_color, con_color
+wrap    dos_goto, con_goto
+wrap    dos_where, con_where
+wrap    dos_putdec, con_dec
+wrap    dos_puthex, con_hex
+
+; DOS_VERSION: RAX = major * 256 + minor.
+dos_version:
+        mov     eax, SPDOS_MAJOR * 256 + SPDOS_MINOR
+        clc
+        ret
+
+; DOS_SCREEN: RAX = columns, RDX = rows.
+dos_screen:
+        mov     rax, [ScreenCols]
+        mov     rdx, [ScreenRows]
+        clc
+        ret
+
+; @book-begin errmsg
+; ---------------------------------------------------------------------------
+; DOS_ERRMSG: RCX = error code. Returns RAX = a message in words.
+; The messages are stored one after another, each ending in a 0; the
+; routine skips over RCX of them to find the right one.
+; ---------------------------------------------------------------------------
+dos_errmsg:
+        cmp     rcx, ERR_LAST
+        jbe     .known
+        lea     rax, [m_unknown]
+        clc
+        ret
+.known:
+        lea     rax, [ErrorMessages]
+.skip:
+        test    rcx, rcx
+        jz      .found
+.to_end:
+        inc     rax                     ; step past this message...
+        cmp     byte [rax - 1], 0
+        jne     .to_end                 ; ...and its 0
+        dec     rcx
+        jmp     .skip
+.found:
+        clc
+        ret
+; @book-end
+
+section '.data' data readable writeable
+
+; One message per error code, in the same order as errors.inc.
+ErrorMessages:
+        db      'No error', 0                                   ; 0
+        db      'Unknown SP-DOS function', 0                    ; 1
+        db      'File not found', 0                             ; 2
+        db      'Path not found', 0                             ; 3
+        db      'Too many files open', 0                        ; 4
+        db      'Access denied', 0                              ; 5
+        db      'File is not open', 0                           ; 6
+        db      'Not enough memory', 0                          ; 7
+        db      'Not a memory block', 0                         ; 8
+        db      'Not a valid name', 0                           ; 9
+        db      'Already exists', 0                             ; 10
+        db      'Folder is not empty', 0                        ; 11
+        db      'File is locked', 0                             ; 12
+        db      'Volume is full', 0                             ; 13
+        db      'No such volume', 0                             ; 14
+        db      'Not a folder', 0                               ; 15
+        db      'Is a folder', 0                                ; 16
+        db      'Prefix is not set', 0                          ; 17
+        db      'That prefix can''t be changed', 0              ; 18
+        db      'Not a valid number', 0                         ; 19
+        db      'Not a valid date or time', 0                   ; 20
+        db      'Not an SP-DOS program', 0                      ; 21
+        db      'The firmware reported an error', 0             ; 22
+        db      'End of file', 0                                ; 23
+m_unknown db    'Unknown error', 0

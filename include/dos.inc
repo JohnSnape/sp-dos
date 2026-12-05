@@ -1,0 +1,65 @@
+; ===========================================================================
+; SP-DOS - dos.inc
+;
+; The SP-DOS calls: what programs (and COMMAND) use to ask the kernel for
+; something. Every call goes through one entry point:
+;
+;     put the function number in EAX, the arguments in RCX, RDX, R8, R9,
+;     then call the kernel's entry point.
+;
+;     On return: carry flag clear = success, results in RAX (and RDX).
+;                carry flag set   = failure, an error code in RAX
+;                                   (see errors.inc).
+;
+; The same registers are kept or changed as for any firmware call.
+; Functions are numbered in groups of related calls; unused numbers inside
+; a group return ERR_BAD_FUNCTION.
+; ===========================================================================
+
+; --- 0x00 Console -----------------------------------------------------------
+DOS_VERSION     = 0x00  ; -> RAX = major * 256 + minor
+DOS_PUTC        = 0x01  ; CL = character
+DOS_PUTS        = 0x02  ; RCX = string
+DOS_GETKEY      = 0x03  ; -> EAX = character + scan code * 65536
+DOS_READLINE    = 0x04  ; RCX = buffer, RDX = most characters -> RAX = length
+DOS_CLEAR       = 0x05  ; clear the screen
+DOS_COLOR       = 0x06  ; RCX = foreground + background * 16
+DOS_GOTO        = 0x07  ; RCX = column, RDX = row
+DOS_WHERE       = 0x08  ; -> RAX = column, RDX = row
+DOS_PUTDEC      = 0x09  ; RCX = number, RDX = 1 for commas
+DOS_PUTHEX      = 0x0A  ; RCX = number, RDX = digits
+DOS_ERRMSG      = 0x0B  ; RCX = error code -> RAX = message (a string)
+DOS_SCREEN      = 0x0C  ; -> RAX = columns, RDX = rows
+
+DOS_FUNCTIONS   = 0x0D  ; one more than the highest number so far
+
+; ---------------------------------------------------------------------------
+; dos: make an SP-DOS call in one line, like the uefi macro.
+;     dos  DOS_PUTS, addr message
+; Arguments go into RCX, RDX, R8, R9 (only four: SP-DOS calls never need
+; more). "addr label" passes a label's address.
+; ---------------------------------------------------------------------------
+macro dos function*, [arg]
+{
+common
+        local n
+        n = 0
+forward
+        if ~ arg eq                     ; (some calls take no arguments)
+                if n = 0
+                        uefi_arg rcx, arg
+                else if n = 1
+                        uefi_arg rdx, arg
+                else if n = 2
+                        uefi_arg r8, arg
+                else if n = 3
+                        uefi_arg r9, arg
+                else
+                        err     ; SP-DOS calls take at most four arguments
+                end if
+                n = n + 1
+        end if
+common
+        mov     eax, function
+        call    dos_call
+}
