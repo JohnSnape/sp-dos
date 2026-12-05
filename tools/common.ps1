@@ -1,0 +1,102 @@
+# SP-DOS - common.ps1
+# Shared helpers for build.ps1, run.ps1 and the tests: finding FASM and
+# QEMU, building SP-DOS, and putting together QEMU's command line.
+#
+# Load it with:  . "$PSScriptRoot\common.ps1"
+
+$ErrorActionPreference = 'Stop'
+
+# The repository's top folder (this file lives in <repo>\tools).
+$SpRoot  = Split-Path -Parent $PSScriptRoot
+$SpBuild = Join-Path $SpRoot 'build'
+$SpEsp   = Join-Path $SpBuild 'esp'          # becomes the boot disk
+
+# Find a program. Order: the environment variable named in $EnvName,
+# then the PATH, then a list of usual install locations.
+function Find-SpTool {
+    param([string]$EnvName, [string]$ExeName, [string[]]$Candidates, [string]$Help)
+
+    $fromEnv = [Environment]::GetEnvironmentVariable($EnvName)
+    if ($fromEnv) {
+        if (Test-Path $fromEnv) { return (Resolve-Path $fromEnv).Path }
+        throw "$EnvName is set to '$fromEnv', but that file does not exist."
+    }
+    $onPath = Get-Command $ExeName -ErrorAction SilentlyContinue
+    if ($onPath) { return $onPath.Source }
+    foreach ($c in $Candidates) {
+        if ($c -and (Test-Path $c)) { return (Resolve-Path $c).Path }
+    }
+    throw "Can't find $ExeName. $Help"
+}
+
+function Get-SpFasm {
+    Find-SpTool -EnvName 'FASM' -ExeName 'fasm.exe' `
+        -Candidates @('C:\fasm\FASM.EXE', 'D:\fasm\FASM.EXE') `
+        -Help 'Install FASM from https://flatassembler.net/, then add its folder to PATH or set the FASM environment variable to the full path of FASM.EXE.'
+}
+
+function Get-SpQemu {
+    Find-SpTool -EnvName 'QEMU' -ExeName 'qemu-system-x86_64.exe' `
+        -Candidates @((Join-Path $env:ProgramFiles 'qemu\qemu-system-x86_64.exe')) `
+        -Help 'Install QEMU from https://www.qemu.org/download/, then add its folder to PATH or set the QEMU environment variable to the full path of qemu-system-x86_64.exe.'
+}
+
+# QEMU splits its options at commas, so a comma inside a file name must be
+# written twice.
+function ConvertTo-SpQemuPath([string]$Path) { $Path -replace ',', ',,' }
+
+# Assemble SP-DOS. Output: build\esp\EFI\BOOT\BOOTX64.EFI, the file UEFI
+# firmware looks for on a removable or unconfigured disk.
+function Invoke-SpBuild {
+    $fasm = Get-SpFasm
+    $out  = Join-Path $SpEsp 'EFI\BOOT'
+    New-Item -ItemType Directory -Force $out | Out-Null
+
+    $src = Join-Path $SpRoot 'src\boot.asm'
+    $efi = Join-Path $out 'BOOTX64.EFI'
+    & $fasm $src $efi | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "FASM reported errors in $src." }
+    return $efi
+}
+
+# Put together QEMU's arguments.
+#   -Serial : what to do with the serial port, e.g. 'stdio' or
+#             'tcp:127.0.0.1:5555,server=on,wait=on'
+#   -Headless : no window at all (used by the tests)
+function Get-SpQemuArgs {
+    param([string]$Serial = 'none', [switch]$Headless)
+
+    $qemu  = Get-SpQemu
+    $share = Join-Path (Split-Path -Parent $qemu) 'share'
+    $code  = Join-Path $share 'edk2-x86_64-code.fd'
+    $varsT = Join-Path $share 'edk2-i386-vars.fd'
+    foreach ($f in @($code, $varsT)) {
+        if (-not (Test-Path $f)) { throw "QEMU's UEFI firmware file is missing: $f" }
+    }
+
+    # The firmware keeps its settings in a "variables" file it may write
+    # to. Each run gets a fresh copy, so runs never affect each other.
+    New-Item -ItemType Directory -Force $SpBuild | Out-Null
+    $vars = Join-Path $SpBuild 'vars.fd'
+    Copy-Item $varsT $vars -Force
+
+    $a = @(
+        '-machine', 'q35',
+        '-m', '256M',
+        '-drive', ('if=pflash,format=raw,readonly=on,file=' + (ConvertTo-SpQemuPath $code)),
+        '-drive', ('if=pflash,format=raw,file=' + (ConvertTo-SpQemuPath $vars)),
+        # build\esp served to the PC as a read-only FAT disk. It's attached
+        # as a virtio disk because QEMU's SATA disks can't be read-only.
+        '-drive', ('if=virtio,format=raw,readonly=on,file=fat:' + (ConvertTo-SpQemuPath $SpEsp)),
+        '-net', 'none',
+        '-serial', $Serial
+    )
+    if ($Headless) { $a += @('-display', 'none', '-monitor', 'none') }
+    return ,$a
+}
+
+# Turn an argument list into one command-line string for Start-Process,
+# quoting anything that contains a space.
+function Join-SpArgs([string[]]$List) {
+    ($List | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
+}

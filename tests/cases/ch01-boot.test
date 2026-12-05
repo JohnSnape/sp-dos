@@ -1,0 +1,10 @@
+# Chapter 1: the firmware finds BOOTX64.EFI, runs it, and gets control back.
+#
+# Proof of a clean return: right after our program (Boot0001) the firmware
+# moves on to the next entry in its boot list, its own setup screen
+# (Boot0000, "UiApp"). If the program hung, that line would never come; if
+# it crashed, the firmware would print an exception report instead.
+timeout 90
+expect BdsDxe: starting Boot0001
+expect BdsDxe: loading Boot0000 "UiApp"
+reject X64 Exception

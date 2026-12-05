@@ -1,0 +1,142 @@
+# SP-DOS - run-tests.ps1
+# Build SP-DOS, then run every test in tests\cases. Each test boots SP-DOS
+# in QEMU with no window, talks to it through the serial port, and checks
+# what comes back.
+#
+#   powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1
+#   powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1 ch01*
+#
+# Test files (tests\cases\*.test) are plain text, one command per line:
+#
+#   # a comment
+#   timeout 30          seconds allowed for each following expect (default 30)
+#   expect <regex>      wait until the output matches <regex>
+#   reject <regex>      fail if anything seen so far matches <regex>
+#   send <text>         type <text>
+#   sendline <text>     type <text> and press Enter
+#
+# Each expect searches only the output after the previous match, so a test
+# reads in order, like a conversation. Transcripts are saved in tests\out.
+
+param([string]$Filter = '*')
+
+. "$PSScriptRoot\..\tools\common.ps1"
+
+$casesDir = Join-Path $PSScriptRoot 'cases'
+$outDir   = Join-Path $PSScriptRoot 'out'
+New-Item -ItemType Directory -Force $outDir | Out-Null
+
+Invoke-SpBuild | Out-Null
+$qemu = Get-SpQemu
+
+# Terminal control codes the firmware sends (cursor moves, colors). They
+# are stripped so tests can match plain text.
+$escCodes = "\x1b\[[0-9;=?]*[A-Za-z]|\x1b[()][A-Za-z0-9]|\r"
+
+function Get-FreePort {
+    $l = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
+    $l.Start(); $p = $l.LocalEndpoint.Port; $l.Stop(); return $p
+}
+
+function Invoke-SpTest([System.IO.FileInfo]$Case) {
+    $name = $Case.BaseName
+    $port = Get-FreePort
+    $qemuArgs = Get-SpQemuArgs -Headless -Serial "tcp:127.0.0.1:$port,server=on,wait=on"
+    $errLog = Join-Path $outDir "$name.qemu.txt"
+    $proc = Start-Process -FilePath $qemu -ArgumentList (Join-SpArgs $qemuArgs) `
+        -NoNewWindow -PassThru -RedirectStandardError $errLog
+
+    $client = New-Object System.Net.Sockets.TcpClient
+    $deadline = (Get-Date).AddSeconds(15)
+    while (-not $client.Connected) {
+        try { $client.Connect('127.0.0.1', $port) }
+        catch {
+            if ((Get-Date) -gt $deadline -or $proc.HasExited) {
+                if (-not $proc.HasExited) { $proc.Kill() }
+                return @{ Pass = $false; Why = "could not connect to QEMU's serial port (see $errLog)" }
+            }
+            Start-Sleep -Milliseconds 200
+        }
+    }
+    $stream = $client.GetStream()
+    $buf = New-Object byte[] 4096
+    $script:raw = ''
+    $clean = ''
+    $pos = 0              # where the next expect starts searching
+    $timeout = 30
+    $result = @{ Pass = $true; Why = '' }
+
+    # Read whatever has arrived; return the cleaned transcript.
+    function Read-Serial {
+        while ($stream.DataAvailable) {
+            $n = $stream.Read($buf, 0, $buf.Length)
+            $script:raw += [System.Text.Encoding]::ASCII.GetString($buf, 0, $n)
+        }
+        return ($script:raw -replace $escCodes, '')
+    }
+
+    $lineNo = 0
+    foreach ($line in Get-Content $Case.FullName) {
+        $lineNo++
+        $t = $line.Trim()
+        if ($t -eq '' -or $t.StartsWith('#')) { continue }
+        $cmd, $arg = $t -split '\s+', 2
+        switch ($cmd) {
+            'timeout'  { $timeout = [int]$arg }
+            'expect'   {
+                $until = (Get-Date).AddSeconds($timeout)
+                $found = $false
+                while ((Get-Date) -lt $until) {
+                    # Note whether QEMU has stopped BEFORE reading, so the
+                    # last output (BYE's "Goodbye!", say) is always read
+                    # after QEMU has gone, never lost in between.
+                    $exited = $proc.HasExited
+                    $clean = Read-Serial
+                    $m = [regex]::Match($clean.Substring($pos), $arg)
+                    if ($m.Success) { $pos += $m.Index + $m.Length; $found = $true; break }
+                    if ($exited) { break }
+                    Start-Sleep -Milliseconds 10
+                }
+                if (-not $found) {
+                    $result = @{ Pass = $false; Why = "line ${lineNo}: never saw /$arg/ within $timeout s" }
+                }
+            }
+            'reject'   {
+                $clean = Read-Serial
+                if ($clean -match $arg) {
+                    $result = @{ Pass = $false; Why = "line ${lineNo}: output matched forbidden /$arg/" }
+                }
+            }
+            'send'     { $b = [System.Text.Encoding]::ASCII.GetBytes($arg); $stream.Write($b, 0, $b.Length) }
+            'sendline' { $b = [System.Text.Encoding]::ASCII.GetBytes($arg + "`r"); $stream.Write($b, 0, $b.Length) }
+            default    { $result = @{ Pass = $false; Why = "line ${lineNo}: unknown command '$cmd'" } }
+        }
+        if (-not $result.Pass) { break }
+    }
+
+    Start-Sleep -Milliseconds 200
+    $clean = Read-Serial
+    Set-Content -Path (Join-Path $outDir "$name.log") -Value $clean -Encoding ASCII
+    $client.Close()
+    if (-not $proc.HasExited) { $proc.Kill() }
+    return $result
+}
+
+$cases = Get-ChildItem $casesDir -Filter "$Filter.test" | Sort-Object Name
+if (-not $cases) { Write-Host "No tests match '$Filter'."; exit 1 }
+
+$failed = 0
+foreach ($c in $cases) {
+    $started = Get-Date
+    $r = Invoke-SpTest $c
+    $secs = [int]((Get-Date) - $started).TotalSeconds
+    if ($r.Pass) {
+        Write-Host ("PASS  {0}  ({1} s)" -f $c.BaseName, $secs)
+    } else {
+        $failed++
+        Write-Host ("FAIL  {0}  ({1} s): {2}" -f $c.BaseName, $secs, $r.Why)
+        Write-Host "      transcript: tests\out\$($c.BaseName).log"
+    }
+}
+Write-Host ("{0} passed, {1} failed" -f ($cases.Count - $failed), $failed)
+exit $failed
