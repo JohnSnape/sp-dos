@@ -58,7 +58,7 @@ expect /SYSTEM/>
 
 # The aliases run their commands.
 sendline ver
-expect SP-DOS version 0\.26
+expect SP-DOS version 0\.\d\d
 expect /SYSTEM/>
 sendline mem
 expect Computer memory:

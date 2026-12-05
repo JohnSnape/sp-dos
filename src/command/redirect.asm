@@ -7,34 +7,52 @@
 ;   command >> file     ...added to the end of the file
 ;   command < file      the command's input comes from the file
 ;   one | two           one's output becomes two's input
+;   one | two | three   ...and two's output three's (chapter 27)
 ;
 ; A pipe is done the way MS-DOS did it, with a temporary file: run "one"
 ; with its output going to the file, then run "two" with its input coming
 ; from it, then delete the file. The file is SPDOS-PIPE.TMP, in the folder
 ; named by the TEMP variable, or in the working prefix if TEMP isn't set.
+; A second | uses a second file, SPDOS-PIPE2.TMP, and the two take turns.
 ; ===========================================================================
 
 section '.text' code executable readable
 
+; @book-begin pipes
 ; ---------------------------------------------------------------------------
-; cmd_run_line: RCX = a line typed (or, later, read from a batch file).
-; Replace %NAME%s, split it at a | if there is one, and run each part.
+; cmd_run_line: RCX = a line typed (or read from a batch file). Replace
+; %NAME%s, then run each part between the |s in turn (chapter 27: any
+; number of them; chapter 16 allowed one).
+;
+; Each part's output goes into a temporary file, which becomes the next
+; part's input. Two files take turns: part 1 writes SPDOS-PIPE.TMP, part
+; 2 reads it and writes SPDOS-PIPE2.TMP, part 3 reads that and writes
+; SPDOS-PIPE.TMP again (emptied first), and so on. A part never reads and
+; writes the same file, and a line with one | uses just the first file,
+; as in chapter 16.
 ; ---------------------------------------------------------------------------
 cmd_run_line:
         push    rbx
         push    rsi
         push    rdi
-        sub     rsp, 32
+        push    r12
+        push    r13
+        push    r14
+        sub     rsp, 40
         lea     rdx, [ExpLine]
         call    cmd_expand
 
-        ; Look for a | that isn't inside quotes.
-        lea     rsi, [ExpLine]
+        lea     rsi, [ExpLine]          ; RSI = the part to run next
+        xor     r12d, r12d              ; R12 = its input file (none yet)
+        xor     r14d, r14d              ; R14 = how many |s so far
+.part:
+        ; Find the end of this part: a | outside quotes, or the line's end.
+        mov     rdi, rsi
         xor     ebx, ebx                ; BL = 1 inside quotes
 .scan:
-        mov     al, [rsi]
+        mov     al, [rdi]
         test    al, al
-        jz      .no_pipe
+        jz      .last                   ; no more |: the last part
         cmp     al, '"'
         jne     .not_quote
         xor     bl, 1
@@ -42,23 +60,72 @@ cmd_run_line:
         test    bl, bl
         jnz     .scan_next
         cmp     al, '|'
-        je      .pipe
+        je      .bar
 .scan_next:
-        inc     rsi
+        inc     rdi
         jmp     .scan
 
-.no_pipe:
-        lea     rcx, [ExpLine]
-        xor     edx, edx
-        xor     r8d, r8d
+.bar:
+        mov     byte [rdi], 0           ; the part ends here
+        inc     r14
+        cmp     r14, 1
+        jne     .which
+        call    pipe_names              ; the first |: work out the names
+.which:
+        lea     r13, [PipeName]         ; odd |s write the first file,
+        test    r14, 1                  ; even ones the second
+        jnz     .run_part
+        lea     r13, [PipeName2]
+.run_part:
+        ; Make the file, empty, before the part runs. If the part sends
+        ; its output to a file of its own (A > X | B), the next part
+        ; still finds the pipe's file, with nothing in it, as in MS-DOS.
+        dos     DOS_CREATE, r13
+        jc      .no_pipe_file
+        dos     DOS_CLOSE, rax
+        mov     rcx, rsi
+        mov     rdx, r12
+        mov     r8, r13                 ; its output: the file
         call    cmd_stage
-        jmp     .out
+        jc      .no_pipe_file           ; (couldn't be made: stop here)
+        mov     r12, r13                ; the next part reads it
+        lea     rsi, [rdi + 1]
+        jmp     .part
 
-.pipe:
-        mov     byte [rsi], 0           ; ExpLine is now the left side
-        inc     rsi                     ; RSI = the right side
-        ; The temporary file's name: TEMP + "/SPDOS-PIPE.TMP", or just
-        ; "SPDOS-PIPE.TMP" (in the working prefix).
+.last:
+        mov     rcx, rsi
+        mov     rdx, r12                ; (0 if there was no |)
+        xor     r8d, r8d                ; its output: wherever it was going
+        call    cmd_stage
+        jmp     .tidy
+.no_pipe_file:
+        dos     DOS_EPUTS, addr t_pipehint      ; say how to fix it
+.tidy:
+        test    r14, r14                ; delete the files the pipes used
+        jz      .out
+        dos     DOS_DELETE, addr PipeName
+        cmp     r14, 2
+        jb      .out
+        dos     DOS_DELETE, addr PipeName2
+.out:
+        add     rsp, 40
+        pop     r14
+        pop     r13
+        pop     r12
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+; @book-end
+
+; ---------------------------------------------------------------------------
+; pipe_names: work out the two temporary files' names: TEMP + "/" +
+; SPDOS-PIPE.TMP (or SPDOS-PIPE2.TMP), or just the file's name, in the
+; working prefix, if TEMP isn't set.
+; ---------------------------------------------------------------------------
+pipe_names:
+        push    rbx
+        sub     rsp, 32
         mov     byte [PipeName], 0
         dos     DOS_GETENV, addr n_temp
         jc      .name
@@ -69,30 +136,21 @@ cmd_run_line:
         mov     byte [rcx + rax], '/'
         mov     byte [rcx + rax + 1], 0
 .name:
+        lea     rcx, [PipeName2]        ; the same folder for both
+        lea     rdx, [PipeName]
+        call    str_copy
         lea     rcx, [PipeName]
         call    str_len
+        mov     rbx, rax                ; RBX = the folder's length
         lea     rcx, [PipeName]
-        add     rcx, rax
+        add     rcx, rbx
         lea     rdx, [w_pipefile]
         call    str_copy
-        ; One side, then the other.
-        lea     rcx, [ExpLine]
-        xor     edx, edx
-        lea     r8, [PipeName]          ; its output: the file
-        call    cmd_stage
-        jc      .no_pipe_file           ; (couldn't be made: stop here)
-        mov     rcx, rsi
-        lea     rdx, [PipeName]         ; its input: the file
-        xor     r8d, r8d
-        call    cmd_stage
-        dos     DOS_DELETE, addr PipeName
-        jmp     .out
-.no_pipe_file:
-        dos     DOS_EPUTS, addr t_pipehint      ; say how to fix it
-.out:
+        lea     rcx, [PipeName2]
+        add     rcx, rbx
+        lea     rdx, [w_pipefile2]
+        call    str_copy
         add     rsp, 32
-        pop     rdi
-        pop     rsi
         pop     rbx
         ret
 
@@ -316,7 +374,9 @@ InName          rb      LINE_MAX + 2
 OutName         rb      LINE_MAX + 2
 OutAppend       dq      0
 PipeName        rb      PATH_MAX + 32
+PipeName2       rb      PATH_MAX + 32
 n_temp          db      'TEMP', 0
 w_pipefile      db      'SPDOS-PIPE.TMP', 0
+w_pipefile2     db      'SPDOS-PIPE2.TMP', 0
 t_pipehint      db      'A pipe needs a folder it can write to. Set TEMP to one,', 10
                 db      'for example: SET TEMP=/DATA', 10, 0

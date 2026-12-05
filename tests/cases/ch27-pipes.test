@@ -1,0 +1,70 @@
+# Chapter 27: more than one | on a line. Each part's output feeds the
+# next part, through two temporary files that take turns.
+image DATA
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+# Chapter 25: the test disks count as this PC's own, which GUARD
+# protects; let SP-DOS write to them.
+sendline guard off
+expect can be written to now
+expect /SYSTEM/>
+sendline prefix /DATA
+expect /DATA/>
+sendline echo banana > fruit.txt
+expect /DATA/>
+sendline echo apple >> fruit.txt
+expect /DATA/>
+sendline echo cherry >> fruit.txt
+expect /DATA/>
+sendline echo apricot >> fruit.txt
+expect /DATA/>
+
+# One | still works as in chapter 16.
+sendline type fruit.txt | sort
+expect apple\r?\napricot\r?\nbanana\r?\ncherry\r?\n/DATA/>
+
+# Two |s: TYPE, then SORT, then FIND.
+sendline type fruit.txt | sort | find "ap"
+expect sort \| find "ap"\r?\napple\r?\napricot\r?\n/DATA/>
+
+# Four parts: the first file is used again for the third |.
+sendline type fruit.txt | find -v "an" | sort -r | find "r"
+expect find "r"\r?\ncherry\r?\napricot\r?\n/DATA/>
+
+# A | inside quotes isn't a pipe.
+sendline echo "a|b" | find "|"
+expect find "\|"\r?\n"a\|b"\r?\n/DATA/>
+
+# A part can still send its output to a file of its own.
+sendline type fruit.txt | sort -r > back.txt | find "a"
+expect find "a"\r?\n/DATA/>
+sendline type back.txt
+expect cherry\r?\nbanana\r?\napricot\r?\napple\r?\n/DATA/>
+
+# The temporary files are gone afterwards.
+sendline cat
+expect fruit\.txt\s+back\.txt\s*\r?\n/DATA/>
+reject SPDOS-PIPE
+
+# With TEMP set, the files go there, and are deleted from there.
+sendline md tmp
+expect /DATA/>
+sendline set TEMP=/DATA/TMP
+expect /DATA/>
+sendline type fruit.txt | find "e" | find "rr"
+expect cherry\r?\n/DATA/>
+sendline cat tmp
+expect \(empty\)\r?\n/DATA/>
+
+# Somewhere that can't be written to, with no TEMP, the chain stops
+# at the first part and says what to do.
+sendline set TEMP=
+expect /DATA/>
+sendline prefix /SYSTEM
+expect /SYSTEM/>
+sendline echo a | echo b | echo c
+expect A pipe needs a folder it can write to\. Set TEMP to one,
+expect /SYSTEM/>
+reject /SYSTEM/>echo a \| echo b \| echo c\r?\n(b|c)\r?\n
+sendline bye
