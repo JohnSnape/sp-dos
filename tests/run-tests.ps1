@@ -25,6 +25,8 @@
 #   expect <regex>      wait until the output matches <regex>
 #   reject <regex>      fail if anything seen so far matches <regex>
 #   send <text>         type <text>
+#   slow <text>         type <text> one character at a time, 40 ms apart
+#                       (for full-screen programs that redraw after each key)
 #   sendline <text>     type <text> and press Enter
 #   key <name>          press a special key: enter, backspace, tab, esc, up,
 #                       down, left, right, home, end, insert, delete,
@@ -59,6 +61,7 @@ $keys = @{
     'up' = "$esc[A"; 'down' = "$esc[B"; 'right' = "$esc[C"; 'left' = "$esc[D"
     'home' = "${esc}h"; 'end' = "${esc}k"; 'insert' = "$esc+"; 'delete' = "$esc-"
     'pageup' = "${esc}?"; 'pagedown' = "$esc/"
+    'f1' = "${esc}1"; 'f2' = "${esc}2"
 }
 
 function Get-FreePort {
@@ -177,6 +180,11 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
                 }
             }
             'send'     { $b = [System.Text.Encoding]::ASCII.GetBytes($arg); $stream.Write($b, 0, $b.Length) }
+            'slow'     {
+                foreach ($c in [System.Text.Encoding]::ASCII.GetBytes($arg)) {
+                    $stream.Write([byte[]]@($c), 0, 1); Start-Sleep -Milliseconds 40
+                }
+            }
             'sendline' { $b = [System.Text.Encoding]::ASCII.GetBytes($arg + "`r"); $stream.Write($b, 0, $b.Length) }
             'key'      {
                 # A special key, sent the way a terminal sends it (VT100

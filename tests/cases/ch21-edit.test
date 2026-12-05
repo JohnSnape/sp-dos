@@ -1,0 +1,131 @@
+# Chapter 21: EDIT, the full-screen editor. Typing, Enter, saving (Ctrl-S
+# and F2), Esc; moving with the arrows, Home and End (Up and Down keep
+# their column); Backspace and Delete, including joining lines; Esc with
+# changes asks first; Page Down through a long file; F1; errors. Each
+# result is checked by saving and looking at the file with TYPE or FIND.
+disk text TEXT
+image DATA
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline prefix /DATA
+expect /DATA/>
+
+# --- A new file ----------------------------------------------------------------
+sendline edit letter.txt
+expect New file
+wait 500
+slow Hello there
+key enter
+slow Second line
+sendhex 13
+expect Saved
+key esc
+expect /DATA/>
+sendline type letter.txt
+expect Hello there\r?\nSecond line\r?\n/DATA/>
+
+# --- Moving about ------------------------------------------------------------------
+sendline edit letter.txt
+expect F1 Keys
+wait 500
+key end
+slow !
+key down
+slow ?
+key home
+slow >
+key up
+key home
+key delete
+slow J
+key f2
+expect Saved
+key esc
+expect /DATA/>
+sendline type letter.txt
+expect Jello there!\r?\n>Second line\?\r?\n/DATA/>
+
+# --- Backspace at a line's start joins two lines ------------------------------------
+sendline edit letter.txt
+expect F1 Keys
+wait 500
+key down
+key home
+key backspace
+slow +
+sendhex 13
+expect Saved
+key esc
+expect /DATA/>
+sendline type letter.txt
+expect Jello there!\+>Second line\?\r?\n/DATA/>
+
+# --- Esc with changes asks; N leaves them unsaved, Y saves -----------------------------
+sendline edit letter.txt
+expect F1 Keys
+wait 500
+slow X
+key esc
+expect Save the changes\?
+send n
+expect /DATA/>
+sendline type letter.txt
+expect \r?\nJello there
+sendline edit letter.txt
+expect F1 Keys
+wait 500
+key end
+slow Z
+key esc
+expect Save the changes\?
+send y
+expect /DATA/>
+sendline type letter.txt
+expect Jello there!\+>Second line\?Z\r?\n/DATA/>
+
+# --- Page Down in a long file, then Up, keeping the column ---------------------------
+sendline copy /TEXT/LONG.TXT .
+expect /DATA/>
+sendline edit long.txt
+expect F1 Keys
+wait 500
+key pagedown
+key pagedown
+key home
+slow #
+key up
+slow @
+sendhex 13
+expect Saved
+key esc
+expect /DATA/>
+sendline find "#" long.txt
+expect #line 59 of the long file
+expect /DATA/>
+sendline find "@" long.txt
+expect l@ine 58 of the long file
+expect /DATA/>
+
+# --- F1 ---------------------------------------------------------------------------------
+sendline edit letter.txt
+expect F1 Keys
+wait 500
+key f1
+expect Press a key to go back to the text
+send x
+expect F1 Keys
+key esc
+expect /DATA/>
+
+# --- Errors ------------------------------------------------------------------------------
+sendline edit
+expect EDIT file
+expect /DATA/>
+sendline create SUB
+sendline edit SUB
+expect Is a folder: SUB
+expect /DATA/>
+sendline edit letter.txt > out.txt
+expect EDIT needs the screen
+expect /DATA/>
