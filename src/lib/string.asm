@@ -1,5 +1,5 @@
 ; ===========================================================================
-; SP-DOS - string.asm
+; SP-DOS - lib\string.asm
 ;
 ; Chapter 5: strings and numbers.
 ;

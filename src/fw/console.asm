@@ -1,5 +1,5 @@
 ; ===========================================================================
-; SP-DOS - console.asm
+; SP-DOS - fw\console.asm
 ;
 ; Chapter 4: the screen and the keyboard.
 ;
@@ -39,8 +39,6 @@ con_init:
         mov     [ConOut], rdx
         mov     rdx, [rax + SYSTEM_TABLE.ConIn]
         mov     [ConIn], rdx
-        mov     rdx, [rax + SYSTEM_TABLE.BootServices]
-        mov     [BootServices], rdx
 
         ; Ask how many columns and rows the current text mode has.
         ; QueryMode(This, ModeNumber, &Columns, &Rows)
@@ -461,7 +459,6 @@ section '.data' data readable writeable
 
 ConOut          dq      0               ; the screen's table
 ConIn           dq      0               ; the keyboard's table
-BootServices    dq      0
 ScreenCols      dq      80              ; the screen's size
 ScreenRows      dq      25
 LineCol         dq      0               ; where con_readline's line starts
