@@ -289,6 +289,9 @@ con_getkey:
 ;        Home, End      jump to the start or end of the line
 ;        Esc            clear the whole line
 ;        Up, Down       bring back earlier lines (the last 16 are kept)
+;        Ctrl-Z         on an empty line: "no more input" (chapter 18):
+;                       returns RAX = -1, so a program reading lines from
+;                       the keyboard knows the user has finished
 ;
 ; The line is kept in the buffer, and the screen is redrawn from the point
 ; of each change. Registers kept during the routine:
@@ -338,6 +341,8 @@ con_readline:
         je      .up
         cmp     r15d, SCAN_DOWN
         je      .down
+        cmp     eax, 26                 ; Ctrl-Z
+        je      .ctrl_z
         cmp     eax, ' '                ; anything else below a space, or
         jb      .key                    ; above the 8-bit range, is ignored
         cmp     eax, 0xFF
@@ -525,6 +530,7 @@ con_readline:
         mov     cl, 10
         call    con_putc
         mov     rax, r13                ; the answer: the length
+.out:
         add     rsp, 32
         pop     r15
         pop     r14
@@ -533,6 +539,16 @@ con_readline:
         pop     rbx
         ret
 ; @book-end
+
+; --- .ctrl_z: Ctrl-Z on an empty line ends the input (as in MS-DOS).
+.ctrl_z:
+        test    r13, r13
+        jnz     .key                    ; (ignored inside a line)
+        lea     rcx, [t_ctrlz]
+        call    con_puts
+        mov     byte [rbx], 0
+        mov     rax, -1
+        jmp     .out
 
 ; --- .redraw: show the line from position RCX to its end, then RDX blanks
 ; (to cover characters left over from before a deletion).
@@ -610,6 +626,8 @@ con_dec:
         ret
 
 section '.data' data readable writeable
+
+t_ctrlz         db      '^Z', 10, 0
 
 ConOut          dq      0               ; the screen's table
 ConIn           dq      0               ; the keyboard's table

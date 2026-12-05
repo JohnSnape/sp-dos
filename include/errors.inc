@@ -32,4 +32,5 @@ ERR_FIRMWARE        = 22    ; the firmware reported a problem
 ERR_END_OF_FILE     = 23    ; nothing more to read
 ERR_WRITE_PROTECTED = 24    ; the volume can't be written to
 ERR_TOO_DEEP        = 25    ; too many programs running inside each other
-ERR_LAST            = 25
+ERR_OTHER_VOLUME    = 26    ; it can only move within its own volume
+ERR_LAST            = 26

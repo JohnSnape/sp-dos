@@ -321,6 +321,12 @@ file_read:
         mov     rcx, rsi
         lea     rdx, [rbx - 1]          ; leave room for the line feed
         call    con_readline
+        cmp     rax, -1                 ; Ctrl-Z: the end, 0 bytes
+        jne     .line
+        xor     eax, eax
+        clc
+        jmp     .out
+.line:
         mov     byte [rsi + rax], 10
         inc     rax
         clc
@@ -850,10 +856,14 @@ file_setattr:
 ;   A file or folder: the new name is just a name (no /), in the same
 ;   folder. A volume (RCX like /UNNAMED.1): the new name is /NEWNAME, and
 ;   the volume's FAT label is changed.
-;   Carry set: ERR_EXISTS, ERR_LOCKED, ERR_BAD_NAME, ...
+;   Chapter 18: if the new name has a / in it, it's a pathname on the same
+;   volume, and the file or folder moves there (this is how MOVE works).
+;   Carry set: ERR_EXISTS, ERR_LOCKED, ERR_BAD_NAME, ERR_OTHER_VOLUME...
 ;
 ; The firmware renames a file when its info record comes back with a
 ; different FileName: read the record, put the new name in, write it back.
+; A FileName starting with \ is a whole path from the volume's top folder,
+; and then the firmware moves the file into that folder too.
 ; ---------------------------------------------------------------------------
 file_rename:
         push    rbx
@@ -889,16 +899,40 @@ file_rename:
         jmp     .out
 
 .file:
-        ; The new name: one name, no / (it stays in the same folder).
+        ; The new name: one name, no / (it stays in the same folder), or
+        ; a pathname (it moves).
+        xor     r12d, r12d              ; R12 = 1 when moving
         mov     rcx, rdi
 .check:
         mov     al, [rcx]
         test    al, al
         jz      .checked
         cmp     al, '/'
-        je      .bad_name
+        je      .move
         inc     rcx
         jmp     .check
+.move:
+        mov     r12d, 1
+        mov     rcx, rdi
+        lea     rdx, [RenNew]
+        xor     r8d, r8d
+        call    path_resolve
+        jc      .out
+        lea     rcx, [RenFull + 1]      ; the same volume? Compare the names
+        lea     rdx, [RenNew + 1]       ; up to the second /
+.same:
+        mov     al, [rcx]
+        cmp     al, [rdx]
+        jne     .other_volume
+        test    al, al
+        jz      .bad_name               ; (only a volume: not a place for a file)
+        inc     rcx
+        inc     rdx
+        cmp     al, '/'
+        jne     .same
+        cmp     byte [rdx], 0
+        je      .bad_name
+        jmp     .exists
 .checked:
         cmp     byte [rdi], 0
         je      .bad_name
@@ -914,6 +948,7 @@ file_rename:
         inc     rcx
         mov     rdx, rdi
         call    str_copy
+.exists:
         ; Something already called that?
         lea     rcx, [RenNew]
         mov     edx, FILE_MODE_READ
@@ -949,10 +984,30 @@ file_rename:
         mov     rbx, rax
 .newname:
         ; Put the new name (16-bit) into the record, and fix its size.
+        test    r12, r12
+        jnz     .new_path
         lea     rcx, [FileInfoRec + FILE_INFO.FileName]
         mov     rdx, rdi
         mov     r8d, 255
         call    str_to_utf16
+        jmp     .new_size
+.new_path:
+        ; Moving: the firmware's own form of the whole new path, "\A\B.TXT".
+        lea     rcx, [RenNew]
+        lea     rdx, [RenFw]
+        call    path_to_fw
+        jc      .close_fail
+        lea     rcx, [RenFw]
+        lea     rdx, [FileInfoRec + FILE_INFO.FileName]
+        xor     eax, eax
+.copy16:
+        mov     r8w, [rcx + rax*2]
+        mov     [rdx + rax*2], r8w
+        test    r8w, r8w
+        jz      .new_size
+        inc     rax
+        jmp     .copy16
+.new_size:
         lea     r8, [FILE_INFO.FileName + rax*2 + 2]
         mov     qword [FileInfoRec + FILE_INFO.Size], r8
         mov     rcx, rbx
@@ -975,6 +1030,10 @@ file_rename:
 .bad_name:
         mov     eax, ERR_BAD_NAME
         stc
+        jmp     .out
+.other_volume:
+        mov     eax, ERR_OTHER_VOLUME
+        stc
 .out:
         lea     rsp, [rsp + 40]
         pop     r12
@@ -988,3 +1047,4 @@ section '.data' data readable writeable
 
 RenFull         rb      PATH_MAX + 1
 RenNew          rb      PATH_MAX + 260
+RenFw           rw      PATH_MAX + 1

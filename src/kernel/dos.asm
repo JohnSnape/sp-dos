@@ -96,6 +96,8 @@ DosTable:
         dq      dos_getenv              ; 0x48 DOS_GETENV
         dq      dos_setenv              ; 0x49 DOS_SETENV
         dq      dos_envenum             ; 0x4A DOS_ENVENUM
+        dq      5 dup (dos_bad)         ; 0x4B-0x4F (unused)
+        dq      std_is_console          ; 0x50 DOS_ISCONSOLE
 ; @book-end
 
 section '.text' code executable readable
@@ -241,4 +243,5 @@ ErrorMessages:
         db      'End of file', 0                                ; 23
         db      'The volume can''t be written to', 0            ; 24
         db      'Too many programs running', 0                  ; 25
+        db      'Can''t move to another volume', 0              ; 26
 m_unknown db    'Unknown error', 0

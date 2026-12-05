@@ -260,7 +260,13 @@ dos_readline:
         mov     rcx, rsi
         mov     rdx, rdi
         call    con_readline
+        cmp     rax, -1                 ; Ctrl-Z: no more input
+        je      .ctrl_z
         clc
+        jmp     .out
+.ctrl_z:
+        mov     eax, ERR_END_OF_FILE
+        stc
         jmp     .out
 .file:
         xor     ebx, ebx                ; RBX = characters so far
@@ -300,6 +306,21 @@ dos_readline:
         pop     rbx
         ret
 ; @book-end
+
+; ---------------------------------------------------------------------------
+; std_is_console: DOS_ISCONSOLE (chapter 18). RCX = a handle.
+; Returns RAX = 1 if it's the keyboard or the screen, 0 if it's a file.
+; MORE uses it to stop at each screenful only when it's really on screen.
+; ---------------------------------------------------------------------------
+std_is_console:
+        call    handle_addr             ; (carry set: not an open handle)
+        jc      .out
+        cmp     qword [rax + H.Kind], KIND_CONSOLE
+        sete    al
+        movzx   eax, al
+        clc
+.out:
+        ret
 
 section '.data' data readable writeable
 

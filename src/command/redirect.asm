@@ -80,11 +80,15 @@ cmd_run_line:
         xor     edx, edx
         lea     r8, [PipeName]          ; its output: the file
         call    cmd_stage
+        jc      .no_pipe_file           ; (couldn't be made: stop here)
         mov     rcx, rsi
         lea     rdx, [PipeName]         ; its input: the file
         xor     r8d, r8d
         call    cmd_stage
         dos     DOS_DELETE, addr PipeName
+        jmp     .out
+.no_pipe_file:
+        dos     DOS_EPUTS, addr t_pipehint      ; say how to fix it
 .out:
         add     rsp, 32
         pop     rdi
@@ -98,6 +102,8 @@ cmd_run_line:
 ;   RCX = the command's text (it may contain >, >> and <)
 ;   RDX = a file to take input from anyway (for a pipe), or 0
 ;   R8  = a file to send output to anyway (for a pipe), or 0
+;   Carry set if a redirection's file couldn't be opened or made (the
+;   command wasn't run).
 ; ---------------------------------------------------------------------------
 cmd_stage:
         push    rbx
@@ -170,22 +176,26 @@ cmd_stage:
         test    bl, 1
         jz      .done
         dos     DOS_RESTORE, STDIN
+        clc
         jmp     .done
 
 .in_error:
         mov     rcx, rax
         lea     rdx, [InName]
         call    cmd_error
+        stc
         jmp     .done
 .out_error:
         mov     rcx, rax
         lea     rdx, [OutName]
         call    cmd_error
         test    bl, 1
-        jz      .done
+        jz      .failed
         dos     DOS_RESTORE, STDIN
+.failed:
+        stc
 .done:
-        add     rsp, 40
+        lea     rsp, [rsp + 40]         ; (LEA keeps the carry flag)
         pop     r12
         pop     rdi
         pop     rsi
@@ -308,3 +318,5 @@ OutAppend       dq      0
 PipeName        rb      PATH_MAX + 32
 n_temp          db      'TEMP', 0
 w_pipefile      db      'SPDOS-PIPE.TMP', 0
+t_pipehint      db      'A pipe needs a folder it can write to. Set TEMP to one,', 10
+                db      'for example: SET TEMP=/DATA', 10, 0

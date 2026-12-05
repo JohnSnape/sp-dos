@@ -497,8 +497,27 @@ cmd_rename:
         jmp     .out
 .go:
         mov     rbx, [rdx + 8]
-        dos     DOS_RENAME, rbx, [rdx + 16]
+        ; RENAME keeps a file in its folder, as ProDOS's did (MOVE is for
+        ; moving): the new name may have a / only at the very start, for a
+        ; volume (RENAME /UNNAMED.1 /DATADISK).
+        mov     rcx, [rdx + 16]
+        mov     r8, rdx
+        cmp     byte [rcx], 0
+        je      .rename                 ; (an empty name: the kernel says no)
+        inc     rcx
+.slash:
+        mov     al, [rcx]
+        inc     rcx
+        test    al, al
+        jz      .rename
+        cmp     al, '/'
+        jne     .slash
+        mov     eax, ERR_BAD_NAME
+        jmp     .error
+.rename:
+        dos     DOS_RENAME, rbx, [r8 + 16]
         jnc     .out
+.error:
         mov     rcx, rax
         mov     rdx, rbx
         call    cmd_error

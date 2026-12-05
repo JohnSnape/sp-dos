@@ -68,7 +68,9 @@ function Invoke-SpBuild {
     }
     $tests = Join-Path $SpBuild 'testprogs'
     New-Item -ItemType Directory -Force $tests | Out-Null
-    foreach ($p in Get-ChildItem (Join-Path $SpRoot 'tests\programs\*.asm') -ErrorAction SilentlyContinue) {
+    $more = @(Get-ChildItem (Join-Path $SpRoot 'tests\programs\*.asm') -ErrorAction SilentlyContinue) +
+            @(Get-ChildItem (Join-Path $SpRoot 'src\programs\template\*.asm') -ErrorAction SilentlyContinue)
+    foreach ($p in $more) {
         Invoke-SpProgram $p.FullName (Join-Path $tests ($p.BaseName.ToUpper() + '.SPX'))
     }
     return $efi

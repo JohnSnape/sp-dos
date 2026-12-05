@@ -1,7 +1,7 @@
 ; ===========================================================================
 ; SP-DOS - boot.asm
 ;
-; Chapter 17: The SP-DOS Program Format.
+; Chapter 18: Writing Loadable Commands.
 ;
 ; This is the file FASM assembles into BOOTX64.EFI. It holds very little
 ; itself: the program's starting point, and the list of every other source

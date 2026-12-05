@@ -1,0 +1,157 @@
+# Chapter 18: the loadable commands MORE, FIND, SORT, HEXDUMP and MOVE,
+# reading files named on the command line, standard input through < and
+# pipes, and writing through >; their exit codes; MOVE within a volume
+# (no copying), between volumes (copy then delete), with wildcards, and
+# the things it refuses.
+disk text TEXT
+disk testprogs PROGS
+image DATA
+image SPARE
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline set TEMP=/DATA
+expect /SYSTEM/>
+sendline prefix /TEXT
+expect /TEXT/>
+
+# --- SORT --------------------------------------------------------------------
+sendline sort names.txt
+expect alice\r?\nBob\r?\ncarol\r?\nDave\r?\nEve\r?\n
+expect /TEXT/>
+sendline sort -r < names.txt
+expect Eve\r?\nDave\r?\ncarol\r?\nBob\r?\nalice\r?\n
+expect /TEXT/>
+sendline type names.txt | sort
+expect alice\r?\nBob\r?\ncarol
+expect /TEXT/>
+sendline sort -x
+expect Unknown option: -x
+expect /TEXT/>
+# Typed at the keyboard: Ctrl-Z on an empty line ends the input.
+sendline sort
+wait 500
+sendline pear
+wait 300
+sendline apple
+wait 300
+sendhex 1A
+expect \^Z\r?\napple\r?\npear\r?\n
+expect /TEXT/>
+# The template program from the chapter (built into PROGS, not the boot disk).
+sendline /PROGS/TEMPLATE -n names.txt
+expect 1: carol\r?\n2: Eve
+expect 5: Bob
+expect /TEXT/>
+
+# --- FIND --------------------------------------------------------------------
+sendline find "the cat" poem.txt
+expect ---------- poem\.txt\r?\nA dog ran past the cat\.\r?\n/TEXT/>
+sendline find -i -n "THE CAT" poem.txt
+expect \[1\]The cat sat on the mat\.\r?\n\[2\]A dog ran past the cat\.\r?\n\[3\]Nobody saw THE CAT leave\.
+expect /TEXT/>
+sendline find -c the poem.txt
+expect ---------- poem\.txt: 2
+expect /TEXT/>
+sendline find -v -i cat poem.txt
+expect ---------- poem\.txt\r?\nRain fell all night\.\r?\n/TEXT/>
+sendline type poem.txt | find dog
+expect \r?\nA dog ran past the cat\.\r?\n/TEXT/>
+sendline find
+expect FIND needs some text
+expect /TEXT/>
+sendline find cat nosuch.txt
+expect File not found: nosuch\.txt
+expect /TEXT/>
+sendline /PROGS/RUNNER */SPDOS/FIND.SPX zebra /TEXT/POEM.TXT
+expect Exit code: 1
+expect /TEXT/>
+sendline /PROGS/RUNNER */SPDOS/FIND.SPX dog /TEXT/POEM.TXT
+expect Exit code: 0
+expect /TEXT/>
+
+# --- HEXDUMP -----------------------------------------------------------------
+sendline hexdump names.txt
+expect 00000000  63 61 72 6F 6C 0D 0A 45  76 65 0D 0A 61 6C 69 63  \|carol\.\.Eve\.\.alic\|
+expect 00000010  65 0D 0A 44 61 76 65 0D  0A 42 6F 62 0D 0A        +\|e\.\.Dave\.\.Bob\.\.\|
+expect /TEXT/>
+
+# --- MORE --------------------------------------------------------------------
+sendline more long.txt
+expect line 01 of
+expect line 30 of the long file\r?\n-- More --
+send q
+expect /TEXT/>
+reject line 31 of
+sendline more long.txt
+expect -- More --
+sendhex 20
+expect line 60 of the long file\r?\n/TEXT/>
+sendline more -?
+expect one screenful at a time
+expect /TEXT/>
+
+# --- MORE into a file doesn't stop; > and | together -------------------------
+sendline more long.txt > /DATA/LONG2.TXT
+expect /TEXT/>
+sendline type /DATA/LONG2.TXT | find -c line
+expect \r?\n60\r?\n
+expect /TEXT/>
+
+# --- MOVE --------------------------------------------------------------------
+sendline prefix /DATA
+expect /DATA/>
+sendline copy /TEXT/*.TXT .
+expect 3 files copied
+expect /DATA/>
+sendline create OLD
+expect /DATA/>
+sendline move names.txt OLD
+expect /DATA/>
+sendline cat OLD
+expect NAMES\.TXT
+expect /DATA/>
+sendline move OLD/names.txt OLD/LIST.TXT
+expect /DATA/>
+sendline type OLD/LIST.TXT
+expect carol
+expect /DATA/>
+sendline move *.TXT OLD
+expect (?i)  LONG\.TXT
+expect (?i)  POEM\.TXT
+expect 3 files moved
+expect /DATA/>
+sendline cat
+expect (?i)OLD/\s*\r?\n/DATA/>
+sendline move OLD/POEM.TXT /SPARE
+expect /DATA/>
+sendline type /SPARE/POEM.TXT
+expect The cat sat
+expect /DATA/>
+sendline verify OLD/POEM.TXT
+expect File not found: OLD/POEM\.TXT
+expect /DATA/>
+sendline lock OLD/LONG.TXT
+sendline move OLD/LONG.TXT /SPARE
+expect File is locked: LONG\.TXT
+expect /DATA/>
+sendline move OLD /SPARE
+expect Is a folder: OLD
+expect /DATA/>
+sendline move OLD/LIST.TXT /SPARE/POEM.TXT
+expect Already exists: LIST\.TXT
+expect /DATA/>
+sendline move OLD KEPT
+expect /DATA/>
+sendline cat
+expect KEPT/
+expect /DATA/>
+sendline move *.XYZ KEPT
+expect File not found: \*\.XYZ
+expect /DATA/>
+sendline move one.txt
+expect MOVE needs two names
+expect /DATA/>
+sendline move *.TXT /SPARE/POEM.TXT
+expect Not a folder: /SPARE/POEM\.TXT
+expect /DATA/>

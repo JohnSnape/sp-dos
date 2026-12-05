@@ -85,6 +85,7 @@ DOS_READDIR     = 0x39  ; RCX = handle, RDX = record (288 bytes): the 32-byte
 DOS_MKDIR       = 0x3A  ; RCX = pathname: make a folder
 DOS_DELETE      = 0x3B  ; RCX = pathname: a file, or an empty folder
 DOS_RENAME      = 0x3C  ; RCX = pathname, RDX = new name (same folder), or
+                        ;       a new pathname on the same volume (moves it), or
                         ;       RCX = /VOLUME, RDX = /NEWNAME
 DOS_SETATTR     = 0x3D  ; RCX = pathname, RDX = attributes on, R8 = attributes off
 DOS_REDIRECT    = 0x3E  ; RCX = 0 or 1, RDX = an open file's handle: from now on
@@ -118,7 +119,10 @@ DOS_GETENV      = 0x48  ; RCX = name -> RAX = value (carry: not set)
 DOS_SETENV      = 0x49  ; RCX = name, RDX = value (0 or "" removes it)
 DOS_ENVENUM     = 0x4A  ; RCX = 0, 1, 2... -> RAX = "NAME=value" (carry: no more)
 
-DOS_FUNCTIONS   = 0x4B  ; one more than the highest number so far
+; --- 0x50 More file calls (chapter 18) --------------------------------------
+DOS_ISCONSOLE   = 0x50  ; RCX = handle -> RAX = 1 keyboard/screen, 0 a file
+
+DOS_FUNCTIONS   = 0x51  ; one more than the highest number so far
 
 ; ---------------------------------------------------------------------------
 ; dos: make an SP-DOS call in one line, like the uefi macro.
