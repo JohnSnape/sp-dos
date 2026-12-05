@@ -99,6 +99,8 @@ DosTable:
         dq      5 dup (dos_bad)         ; 0x4B-0x4F (unused)
         dq      std_is_console          ; 0x50 DOS_ISCONSOLE
         dq      dos_keypeek             ; 0x51 DOS_KEYPEEK
+        dq      dos_diskinfo            ; 0x52 DOS_DISKINFO
+        dq      dos_readblock           ; 0x53 DOS_READBLOCK
 ; @book-end
 
 section '.text' code executable readable
@@ -130,6 +132,8 @@ name:
 
 wrap    dos_getkey, con_getkey
 wrapc   dos_keypeek, con_peekkey
+wrapc   dos_diskinfo, disk_info
+wrapc   dos_readblock, disk_read
 wrap    dos_clear, con_clear
 wrap    dos_color, con_color
 wrap    dos_goto, con_goto
@@ -246,4 +250,5 @@ ErrorMessages:
         db      'The volume can''t be written to', 0            ; 24
         db      'Too many programs running', 0                  ; 25
         db      'Can''t move to another volume', 0              ; 26
+        db      'No such disk', 0                               ; 27
 m_unknown db    'Unknown error', 0

@@ -1,7 +1,7 @@
 ; ===========================================================================
 ; SP-DOS - boot.asm
 ;
-; Chapter 21: A Full-Screen Editor.
+; Chapter 22: Disks Are Just Blocks.
 ;
 ; This is the file FASM assembles into BOOTX64.EFI. It holds very little
 ; itself: the program's starting point, and the list of every other source
@@ -70,6 +70,7 @@ include 'fw\console.asm'                ; firmware layer: screen and keyboard
 include 'fw\memory.asm'                 ; firmware layer: memory
 include 'fw\time.asm'                   ; firmware layer: the clock
 include 'fw\files.asm'                  ; firmware layer: volumes and files
+include 'fw\disk.asm'                   ; firmware layer: raw blocks
 include 'lib\string.asm'                ; shared: strings and numbers
 include 'kernel\kernel.asm'             ; kernel: start-up, restart, shutdown
 include 'kernel\dos.asm'                ; kernel: the SP-DOS call table
@@ -81,6 +82,7 @@ include 'kernel\path.asm'               ; kernel: pathnames and prefixes
 include 'kernel\files.asm'              ; kernel: files and handles
 include 'kernel\stdio.asm'              ; kernel: standard input and output
 include 'kernel\loader.asm'             ; kernel: running programs
+include 'kernel\disk.asm'               ; kernel: disks as blocks
 
 section '.data' data readable writeable
 

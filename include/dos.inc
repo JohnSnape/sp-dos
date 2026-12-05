@@ -123,8 +123,23 @@ DOS_ENVENUM     = 0x4A  ; RCX = 0, 1, 2... -> RAX = "NAME=value" (carry: no more
 DOS_ISCONSOLE   = 0x50  ; RCX = handle -> RAX = 1 keyboard/screen, 0 a file
 DOS_KEYPEEK     = 0x51  ; -> EAX = a key that's waiting (it stays waiting, for
                         ;       DOS_GETKEY); carry set if none (doesn't wait)
+DOS_DISKINFO    = 0x52  ; RCX = device 0, 1, 2... (0 looks again), RDX = a
+                        ;       DI_SIZE record (below); carry: no such device
+DOS_READBLOCK   = 0x53  ; RCX = device, RDX = first block, R8 = buffer,
+                        ;       R9 = how many blocks (64 KB at most)
+; DOS_DISKINFO's record (chapter 22).
+DI.Blocks       = 0     ; how many blocks
+DI.BlockSize    = 8     ; bytes in each
+DI.Flags        = 16    ; DISK_ flags, below
+DI.Parent       = 24    ; a partition: the device number of its disk (or -1)
+DI.Name         = 32    ; the volume on it, if any (up to 39 characters + 0)
+DI_SIZE         = 72
+DISK_REMOVABLE  = 1
+DISK_READ_ONLY  = 2
+DISK_PARTITION  = 4
+DISK_NO_MEDIA   = 8
 
-DOS_FUNCTIONS   = 0x52  ; one more than the highest number so far
+DOS_FUNCTIONS   = 0x54  ; one more than the highest number so far
 
 ; ---------------------------------------------------------------------------
 ; dos: make an SP-DOS call in one line, like the uefi macro.

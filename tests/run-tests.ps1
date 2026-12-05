@@ -19,7 +19,9 @@
 #                       programs from tests\programs)
 #   bootfiles <folder>  boot from a copy of build\esp with the files of
 #                       tests\disks\<folder> added (a STARTUP.BAT, say)
-#   image <label> [MB]  attach a fresh, blank, writable FAT16 disk image
+#   image <label> [MB] [mbr|gpt]
+#                       attach a fresh, blank, writable FAT16 disk image
+#                       (in a partition, with an MBR or GPT, if asked)
 #                       (tools\mkfat.ps1) with that volume label
 #   timeout 30          seconds allowed for each following expect (default 30)
 #   expect <regex>      wait until the output matches <regex>
@@ -102,11 +104,14 @@ function Invoke-SpTest([System.IO.FileInfo]$Case) {
             }
             $disks += @{ Dir = $dir; Label = $label; Writable = $rw }
         }
-        elseif ($dl -match '^\s*image\s+(\S+)(?:\s+(\d+))?\s*$') {
+        elseif ($dl -match '^\s*image\s+(\S+)(?:\s+(\d+))?(?:\s+(mbr|gpt))?\s*$') {
             # "image <label> [MB]": a fresh, blank, writable FAT16 disk image.
             $img = Join-Path $outDir "$name-$($Matches[1]).img"
             $mb = if ($Matches[2]) { [int]$Matches[2] } else { 16 }
-            & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '..\tools\mkfat.ps1') -Path $img -Label $Matches[1] -SizeMB $mb | Out-Null
+            $table = @()
+            if ($Matches[3] -eq 'mbr') { $table = @('-Mbr') }
+            if ($Matches[3] -eq 'gpt') { $table = @('-Gpt') }
+            & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '..\tools\mkfat.ps1') -Path $img -Label $Matches[1] -SizeMB $mb @table | Out-Null
             $disks += @{ Image = $img }
         }
     }

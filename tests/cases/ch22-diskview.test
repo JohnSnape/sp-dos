@@ -1,0 +1,73 @@
+# Chapter 22: disks as blocks. DISKVIEW lists every disk and partition
+# (with the disk each partition is on, and its volume); shows blocks in hex;
+# explains a GPT, an MBR, and a disk with no partition table at all; and
+# finds a device by its volume's name. The three test disks are made by
+# tools\mkfat.ps1: FAT16 in a GPT partition, in an MBR partition, and alone.
+image GPTDISK 16 gpt
+image MBRDISK 16 mbr
+image FLAT
+timeout 60
+expect SP-DOS version \d+\.\d+
+expect /SYSTEM/>
+sendline set TEMP=/FLAT
+expect /SYSTEM/>
+
+sendline diskview
+expect DEVICE\s+KIND\s+SIZE\s+BLOCKS\s+BYTES\s+DISK\s+VOLUME
+expect 0\s+disk\s+504 MB\s+1,032,192\s+512\s+\(read-only\)
+expect 1\s+partition\s+503 MB\s+1,032,129\s+512\s+0\s+/SYSTEM\s+\(read-only\)
+expect 3\s+partition\s+16 MB\s+32,768\s+512\s+2\s+/GPTDISK
+expect 5\s+partition\s+16 MB\s+32,768\s+512\s+4\s+/MBRDISK
+expect 6\s+disk\s+16 MB\s+32,768\s+512\s+/FLAT
+expect /SYSTEM/>
+
+# --- Partition tables ---------------------------------------------------------
+sendline diskview /GPTDISK -p
+expect That's a partition; its partition table is on device 2\.
+expect 1\s+0xEE GPT protective\s+1\s+34,848
+expect GPT \(header in block 1\): 128 entries of 128 bytes from block 2:
+expect 1\s+2,048\s+34,815\s+Basic data\s+SP-DOS DATA
+expect /SYSTEM/>
+sendline diskview 4 -p
+expect 1  \*     0x06 FAT16\s+2,048\s+32,768\r?\n  2  \(empty\)
+expect /SYSTEM/>
+sendline diskview /FLAT -p
+expect Block 0 is a FAT boot sector, not a partition table
+expect /SYSTEM/>
+sendline diskview /SYSTEM -p
+expect partition table is on device 0
+expect 0x06 FAT16\s+63\s+1,032,129
+expect /SYSTEM/>
+
+# --- Blocks --------------------------------------------------------------------
+sendline diskview 2 1
+expect Device 2, block 1 of 0 to 34,848 \(512 bytes\):
+expect 0000  45 46 49 20 50 41 52 54  00 00 01 00 5C 00 00 00  \|EFI PART\.\.\.\.\\\.\.\.\|
+expect /SYSTEM/>
+sendline diskview /MBRDISK 0 2
+expect Device 5, block 0 of 0 to 32,767
+expect 0030  53 4B 20 20 20 20 46 41  54 31 36 20 20 20 00 00  \|SK    FAT16   \.\.\|
+expect 01F0  00 00 00 00 00 00 00 00  00 00 00 00 00 00 55 AA
+expect Device 5, block 1 of
+expect 0000  F8 FF FF FF
+expect /SYSTEM/>
+sendline diskview 0 | find "55 AA"
+expect 01F0 .* 55 AA
+expect /SYSTEM/>
+
+# --- Mistakes ------------------------------------------------------------------
+sendline diskview 99
+expect No such disk: 99
+expect /SYSTEM/>
+sendline diskview /NOPE
+expect No such disk: /NOPE
+expect /SYSTEM/>
+sendline diskview 6 32768
+expect Not a valid number
+expect /SYSTEM/>
+sendline diskview 6 0 17
+expect Not a valid number: 17
+expect /SYSTEM/>
+sendline diskview -?
+expect DISKVIEW only reads
+expect /SYSTEM/>
