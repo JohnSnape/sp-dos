@@ -8,9 +8,6 @@ SP-DOS runs on top of the PC's UEFI firmware, the way MS-DOS ran on top of
 the BIOS. It boots in the QEMU emulator, and from a USB stick on PCs with UEFI firmware.
 It has no networking.
 
-**Website: [sp-dos.com](https://sp-dos.com)**, with the book, the manuals, and the first
-five chapters to read online.
-
 > [!IMPORTANT]
 > **New here? Start with [Getting Started with SP-DOS](docs/pdf/Getting-Started.pdf) (PDF).**
 > It takes you from the download to your first commands:
@@ -26,11 +23,11 @@ five chapters to read online.
 
 *SP-DOS: Building a 64-Bit Operating System from Scratch* builds this system
 from its first instruction, one chapter at a time. **[Read chapters 1 to 5 for
-free](docs/pdf/Book-Chapters-1-5.pdf)** (PDF), or read them on
-[sp-dos.com](https://sp-dos.com/chapter-1.html).
+free](docs/pdf/Book-Chapters-1-5.pdf)** (PDF).
 
 <!-- BOOK LINK: replace the next line with the link to the book. -->
-It's a printed book. The link will be here as soon as it's out.
+The full book is still being written. It will be a printed book, and the link
+will be here as soon as it's out.
 
 ## The manuals
 
