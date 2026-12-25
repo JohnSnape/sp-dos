@@ -76,10 +76,11 @@ step.
 Or start it in the emulator. In PowerShell, `tools\run.ps1` does that with
 SP-DOS built from the source.
 
-SP-DOS runs from the stick and leaves the hard drive alone. The program INSTALL
-can put it on the hard drive. It has only been tested on pretend drives in an
-emulator so far. Read [its manual](docs/pdf/Install.pdf) and make a backup
-before you use it.
+SP-DOS runs from the stick and leaves the hard drive alone. It has been
+tested on real PCs, and it works. The one exception is INSTALL, the program
+that can put SP-DOS on the hard drive: it has only been tried in an emulator,
+not on real hardware. Read [its manual](docs/pdf/Install.pdf) and make a
+backup before you use it.
 
 ## Following along with the book
 
