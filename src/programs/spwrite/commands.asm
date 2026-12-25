@@ -392,11 +392,10 @@ t_s_bolditalic  db      'bold italic', 0
 t_s_code        db      'inline code', 0
 t_s_footnote    db      'footnote', 0
 t_s_tablehead   db      'table header', 0
-t_s_linkurl     db      'https://federaldeskbook.com/california-recodified/codes/'
-                db      '{code-slug}/ch-{chapter}.html#s-{section}', 0
+t_s_linkurl     db      '{file}.html#{bookmark}', 0
 t_own_sheet     db      'SPWRITE.SS', 0
 t_sheet_none    db      'that stylesheet isn''t beside the manuscript, or beside SPWRITE', 0
-t_sheet_name    db      '.STYLESHEET needs a file name, such as .STYLESHEET CA.SS', 0
+t_sheet_name    db      '.STYLESHEET needs a file name, such as .STYLESHEET BOOK.SS', 0
 t_nothing       db      0
 
 ; The built-in commands: the same ones, and the same style names, as in

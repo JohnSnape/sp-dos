@@ -20,9 +20,11 @@ The left panel shows the folder you were in. The right panel shows the volumes, 
 FILES */EXAMPLES
 FILES /SYSTEM/DOCS /DATADISK/LETTERS
 .END
+`FILES -?` only says what FILES is for and how to start it. FILES needs the screen, so its output can't go to a file or a pipe. If you try, it says `FILES needs the screen: its output can't be redirected.`
 .H2 What's on the screen
 Each panel has the path of its folder at the top. Below it are the names: the folders first, with a `/` after them, and then the files with their sizes in bytes. If the screen is wide enough, about 120 characters, the date and time of the last change are there too. The last row of the panel says how many items there are and how much room is free on the volume.
 One panel is the **active** one. Its path has a colored background, and the bar is in it. The keys work on that panel.
+A small blinking mark at the left end of the bar is the PC's own cursor. SP-DOS can't hide it, and it does nothing.
 The row under the panels tells you more about what the bar is on, such as the exact size and date. Questions and messages appear there too. The bottom row is a reminder of the function keys.
 .H2 Moving around
 .TABLE
@@ -34,7 +36,7 @@ Tab | Makes the other panel the active one
 Left, Right | Makes the left or the right panel the active one
 Enter | Opens the folder the bar is on
 Backspace | Goes back to the folder above
-Letters and digits | Go to the next name that starts with them
+Other characters | Go to the next name that starts with them
 .END
 The first line of every folder is `..`, which stands for the folder above. Pressing Enter on it does the same as Backspace.
 Above the top folder of a volume is the list of all the volumes. It shows how much room is free on each. Press Enter on one to look inside it.
@@ -75,7 +77,7 @@ Space or Insert | Tags the one the bar is on, or takes its tag off
 .END
 In a pattern, `*` stands for any characters and `?` for any one character. `*.TXT` fits every name that ends in .TXT, and `*.*` fits every file. The three pattern keys leave folders alone. Tag those with Space.
 Several things can only go to a folder. If it doesn't exist, FILES asks whether to make it.
-Opening another folder takes all the tags off.
+Opening another folder, Ctrl-O, Ctrl-R, running a command, and copying, moving or deleting all take the tags off.
 .H2 When there's already a file with that name
 FILES doesn't replace a file without asking:
 .CODE
@@ -96,7 +98,7 @@ Moving to another volume is copying and then deleting. Nothing is deleted until 
 .PB
 .H1 The Other Jobs
 .H2 Deleting
-F8 or the Delete key deletes what's tagged, or else what the bar is on. FILES asks first, and Y means yes. Every other key means no.
+F8 or the Delete key deletes what's tagged, or else what the bar is on. FILES asks first, and Y means yes. Every other key means no. Esc stops deleting in the middle. What's deleted by then stays deleted.
 A folder is deleted with everything in it, and the question says so. SP-DOS has no wastebasket. What's deleted can't be brought back.
 A locked file isn't deleted. At the prompt, `UNLOCK` and its name unlocks it.
 .H2 Renaming
@@ -123,15 +125,15 @@ Ctrl-R reads the folders again. In the list of volumes, it first looks for disks
 .H2 Enter and F3
 F3 shows the file the bar is on. Enter does the same for every file that isn't a program, a batch file, a procedure or a folder.
 A manuscript, with a name that ends in .SPW, opens formatted in SP-Write. That's how to read the manuals: go to the folder DOCS, put the bar on one, and press Enter.
-Any other file opens in FILES's own viewer. Nothing you do there can change the file.
+Any other file opens in FILES's own viewer. Nothing you do there can change the file. The viewer reads the whole file into memory first, so a file bigger than the memory that's free can't be shown.
 .TABLE
 Key | What it does
-Up, Down, Page Up, Page Down | Moves through the file. Space is the same as Page Down
+Up, Down, Page Up, Page Down | Moves through the file. Space is the same as Page Down, and Enter the same as Down
 Home, End | The start and the end
-F | Finds some text. Capitals and small letters are the same
+F or Ctrl-F | Finds some text. Capitals and small letters are the same
 N or F3 | Finds the next one
 H | Shows the file as hexadecimal numbers, or as text again
-Esc or Q | Back to the panels
+Esc, Q or F10 | Back to the panels
 .END
 The bottom row says how far into the file you are. Lines that are too long for the screen go on in the next row.
 .H2 Hexadecimal
@@ -139,7 +141,7 @@ A program or a picture isn't text, and looks like a jumble when it's shown that 
 .CODE
 00000000  48 65 6C 6C 6F 20 66 72  6F 6D 20 74 68 65 20 44  Hello from the D
 .END
-FILES chooses hexadecimal when there's a byte with the value 0 near the start, because text doesn't have those. H changes to the other way.
+FILES chooses hexadecimal when there's a byte with the value 0 in the first 1,000 bytes, because text doesn't have those. H changes to the other way.
 .H2 Changing a file
 F4 opens the file in `EDIT`, or a manuscript in `SPWRITE`. When you leave the editor, you're back in FILES.
 To start a new file, press F2 and type `EDIT` and its name.
@@ -176,7 +178,7 @@ Space, Insert | Tags
 `+`, `-`, `*` | Tags by pattern, untags by pattern, swaps the tags
 Ctrl-O | Changes the order
 Ctrl-R | Reads the folders again
-Letters and digits | Go to a name
+Other characters | Go to a name
 .END
 .H2 If a function key doesn't work
 On many laptops the function keys change the sound and the brightness, unless the key marked Fn is held down with them. If F5 does nothing in FILES, try Fn and F5 together.

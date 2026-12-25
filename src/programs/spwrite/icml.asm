@@ -1188,7 +1188,7 @@ dest_self:
         give    rbx
         ret
 
-; build_url: RCX = an anchor's name, such as "PEN 230.010", RDX = the file
+; build_url: RCX = an anchor's name, such as "Part 2", RDX = the file
 ; it's in. Fills in the LinkUrl pattern at the end of UrlText:
 ;   {name}      the whole name           {chapter}   the section to its first .
 ;   {code}      up to its first space    {code-slug} the file's name, small

@@ -2,7 +2,7 @@
 For SP-DOS version 0.30. Copyright © 2026 John Snape. This file comes with SP-DOS, and you may copy it along with SP-DOS. It may not be printed for sale or sold without permission.
 INSTALL puts SP-DOS on a computer's hard drive, so that it starts without a USB stick. It can share the drive with Windows or Linux, or have a drive to itself.
 To read this manual in SP-DOS, type `SPWRITE -V */DOCS/INSTALL`. Page Down goes on, Ctrl-F finds a word, and Esc leaves.
-.NOTE Read this manual to the end before you use INSTALL, and make a backup first. The hard drive holds Windows and everything you have on the computer. INSTALL is careful, and it has been tested on pretend drives in an emulator, but no program can promise that nothing goes wrong on your computer.
+.NOTE Read this manual to the end before you use INSTALL, and make a backup first. The hard drive holds Windows and everything you have on the computer. INSTALL is careful, but it's the one part of SP-DOS that has only been tested in an emulator, on pretend drives. It hasn't been tried on a real hard drive yet. The rest of SP-DOS has been tested on real PCs. No program can promise that nothing goes wrong on your computer.
 .PB
 .H1 Before You Begin
 .H2 Do you need it?
@@ -47,7 +47,7 @@ INSTALL makes one partition for SP-DOS, called /SPDOS, and offers to make others
 .BL SP-DOS protects its own partition. A program with a mistake in it, or a wrong name after DELETE, can't harm the system.
 .BL Backups are simpler, because everything that's yours is in one place.
 .H2 SP-DOS's partition
-It can be from 100 MB to 2 TB. SP-DOS itself needs only a few MB, and your files go elsewhere, so it can be small. If you press Enter, it's 500 MB.
+It can be from 100 MB to 2 TB. SP-DOS itself needs only a few MB, and your files go elsewhere, so it can be small. It must hold SP-DOS's files and 16 MB more, and INSTALL says so if you choose less. If you press Enter, it's 500 MB, or all the free space if there's less than that.
 .H2 Data partitions
 You can have none, or up to nine, from 100 MB to 2 TB each. One is enough for most people. Two make sense if you want to keep something apart, such as work and pictures.
 The limit of 2 TB (to be exact, 1 MB less) comes from FAT32, the way these partitions are laid out. On a bigger drive, make more of them. A single file can be up to 4 GB, which is FAT32's limit too.
@@ -70,7 +70,7 @@ Start the PC from the SP-DOS stick, and type:
 INSTALL
 .END
 INSTALL explains what it does, and asks if it may look at the hard drives. Looking changes nothing. Type `YES`.
-At every question, Enter alone stops INSTALL, except where the question says that Enter means something. Until you've answered the last question, nothing has been written to the drive.
+At every question, Enter alone stops INSTALL, except where the question says that Enter means something. Until you've answered the two questions under "The two questions", nothing has been written to the drive.
 .H2 Choosing the drive
 INSTALL lists the hard drives inside the computer, and what's on each. The drive in these examples is a very small one:
 .CODE
@@ -96,7 +96,7 @@ This drive has 606 MB free. There are two ways:
   2  Use the whole drive. EVERYTHING ON IT IS ERASED.
 .END
 Choose 1 to keep Windows. Choose 2 only for a drive that has nothing on it you want.
-Some drives only give you one of the two. An empty drive is used as a whole. A drive with the older kind of partition table, called MBR, can only be used as a whole. A drive with a damaged partition table, or one INSTALL doesn't understand, can't be chosen at all.
+Some drives only give you one of the two. An empty drive is used as a whole. A drive with the older kind of partition table, called MBR, can only be used as a whole, and so can a drive that has something on it but no partition table. If a drive has less than 100 MB free, INSTALL says so and offers only the whole drive. A drive with a damaged partition table, or one INSTALL doesn't understand, can't be chosen at all.
 .H2 The sizes
 Answer how big SP-DOS's partition should be, how many partitions you want for your files, and how big each is. The chapter before this one says how to choose.
 .H2 The plan
@@ -130,10 +130,11 @@ Anything else stops INSTALL, and the drive is as it was.
 .NL The new partition table is written, and read back to see that it's right. If it isn't, the old one is put back.
 .NL The new partitions are made ready to hold files. If one takes more than a second, you see a map of little boxes: white for what still has to be done, green for what's done, and red for a place that gave an error.
 .NL SP-DOS's files are copied to /SPDOS, and every one is read back and compared.
-.NL SP-DOS is put on the PC's own list of things to start.
+.NL STARTUP.BAT is written on /SPDOS.
+.NL INSTALL asks one more question, which comes next, and then puts SP-DOS on the PC's own list of things to start.
 Don't switch the PC off while this goes on, and leave the stick in. It usually takes a minute or two.
 .H2 What should start first?
-The last question is about what happens when you switch the PC on. Press Enter, and it starts what it always did, such as Windows. To get SP-DOS, you press the key for the PC's boot menu and choose SP-DOS there. Type `FIRST`, and SP-DOS starts by itself. To get Windows, you choose that in the boot menu.
+One more question comes at the very end, after the copying: what happens when you switch the PC on. Press Enter, and it starts what it always did, such as Windows. To get SP-DOS, you press the key for the PC's boot menu and choose SP-DOS there. Type `FIRST`, and SP-DOS starts by itself. To get Windows, you choose that in the boot menu.
 If you share the computer, press Enter. You can change it later in the PC's setup screens, where the list is called something like Boot order.
 .H2 The first start
 Type `RESTART`, and take the stick out. Keep it. It can start the PC if something goes wrong, and the old partition table is on it.
@@ -141,8 +142,9 @@ Secure Boot has to stay off for SP-DOS to start from the hard drive, as it does 
 .PB
 .H1 Afterward
 .H2 Where you are
-When SP-DOS starts from the hard drive, it runs the file STARTUP.BAT on /SPDOS, as it does on a stick. INSTALL has put two commands in it, so that you begin in your own place:
+When SP-DOS starts from the hard drive, it runs the file STARTUP.BAT on /SPDOS, as it does on a stick. INSTALL has put two commands in it, after a line that says INSTALL made the file, so that you begin in your own place:
 .CODE
+@REM Made by INSTALL. SP-DOS runs this file when it starts.
 SET TEMP=/DATA1
 PREFIX /DATA1
 .END
@@ -163,7 +165,8 @@ The rest of the hard drive is protected separately, by `GUARD ON` and `GUARD OFF
 .H2 When you start from the stick again
 You can use the stick on the same PC at any time. Many PCs only wake up the disk they started from, so /SPDOS and /DATA1 may not be there at first. Type `ONLINE`. It wakes the others up, and lists all volumes.
 .H2 A newer SP-DOS
-Start from a stick with the newer SP-DOS, and type `INSTALL`. It sees that SP-DOS is on the PC already, and offers to put the new files there. Type `UPDATE`, and then `YES`. Your files, the other partitions and your STARTUP.BAT stay as they are. Anything else you added to /SPDOS stays too, but a file of SP-DOS's own that you changed is replaced.
+Start from a stick with the newer SP-DOS, and type `INSTALL`. It sees that SP-DOS is on the PC already, and offers to put the new files there. Type `UPDATE`, and then `YES`. Your files, the other partitions and your STARTUP.BAT stay as they are. Anything else you added to /SPDOS stays too, but a file of SP-DOS's own that you changed is replaced. UPDATE doesn't change the PC's list of things to start. Press Enter instead of typing `UPDATE`, and INSTALL goes on to the list of drives as usual.
+If an earlier INSTALL was cut short, by a power cut for example, don't use UPDATE. Put the old table back first, as "If the power goes off in the middle" says.
 .H2 Checking the disks
 `CHECKDISK -ALL` checks every volume, one after the other. It only reports, and changes nothing. Do that now and then, and always after a power cut.
 .PB
@@ -200,12 +203,12 @@ Partition | Size | Type
 `/SPDOS` | 100 MB to 2 TB | An EFI system partition, with a FAT32 volume
 `/DATA1` to `/DATA9` | 100 MB to 2 TB each | A basic data partition, with a FAT32 volume
 .END
-If a volume with one of those names is there already, INSTALL takes the next name that's free.
+If a volume with one of those names is there already, INSTALL takes the next name that's free, such as /SPDOS2 or /DATA10.
 .H2 What it never does
 .BL It doesn't write anything to a hard drive before you've answered both questions.
 .BL It doesn't change, move or shrink a partition that's there, unless you choose to erase the whole drive.
 .BL It doesn't touch USB sticks, other disks you can unplug, or the disk SP-DOS started from, except to save the old table there.
-.BL It doesn't take answers from a file or from another program. A person has to type them.
+.BL When it installs, it doesn't take answers from a file or from another program. A person has to type them.
 .BL It doesn't change what the PC starts first, unless you type `FIRST`.
 .H2 Messages
 .TABLE
@@ -219,7 +222,12 @@ Message | What it means, and what to do
 `That didn't work, and the old partition table couldn't be put back either.` | Don't change anything on the drive, and don't let Windows "repair" or "initialize" it. The old table is in the file the message names. Type `RESTART`, start from the stick again, and try `INSTALL -UNDO` with that file. If it refuses, a recovery program for partition tables is the next thing to try
 `SP-DOS couldn't be copied.` | Put the old table back with `INSTALL -UNDO`, and run INSTALL again. Check the stick with `CHECKDISK` first
 `A file that was copied isn't the same as the original` | The same. If it happens again, the drive or the stick is failing
-`SP-DOS's files don't fit in a partition of that size.` | Choose a bigger one
+`SP-DOS's files don't fit in a partition of that size.` | The message says how many MB they need: SP-DOS's files and 16 MB more. Choose that or more
+`SP-DOS's own files can't be found on the disk it started from.` | INSTALL copies SP-DOS from the stick it started from, and couldn't find or read the files there. Check the stick with `CHECKDISK`, or start from another SP-DOS stick
+`There's no room for more partitions.` | There isn't room for as many data partitions as you typed, so type fewer. If there's no room for any, INSTALL goes on without one
+`Its partition table is damaged, or is a kind INSTALL doesn't know.` | Shown in the list of drives. INSTALL leaves that drive alone
+`INSTALL asks questions, so its input can't come from a file or a pipe.` | Start INSTALL without `<` or `|`
+`Start SP-DOS from the USB stick for this, not from the hard drive.` | `INSTALL -UNDO` can't change the drive SP-DOS is running from. Start from the stick, and type it there
 `This PC's firmware didn't let INSTALL put SP-DOS on its list of things to start.` | SP-DOS is on the drive all the same. Look for the hard drive in the PC's boot menu, or add an entry in its setup screens
 `That isn't a file with a partition table that INSTALL saved.` | `INSTALL -UNDO` needs one of the OLDTABLE files, unchanged
 `The drive that table belongs to isn't there, or its table has been changed since.` | See "When it refuses"

@@ -13,7 +13,7 @@ The same manuscripts work in SP-Write for Windows. You can write on either one a
 .PB
 .H1 A First Manuscript
 .H2 Starting
-Type `SPWRITE` and a name. If there's no such file, SP-Write starts a new one. It adds .SPW to a name that has no ending.
+Type `SPWRITE` and a name. If the name has no ending and no file has exactly that name, SP-Write adds .SPW. If there's still no such file, it starts a new one.
 .CODE
 SPWRITE FIRST
 .END
@@ -28,7 +28,7 @@ A kitchen garden needs three things: sun, water and somebody who remembers to lo
 The margin says `h1`, `body` and `h2`. The second line is longer than the screen is wide, so it goes on in the next row by itself. It's still one line, because **one line is one paragraph**, however long it is. Press Enter only when the paragraph is finished.
 You don't have to remember the commands. Press F4 for a list, go to the one you want with the arrows or by typing its first letter, and press Enter. SP-Write puts it at the start of the paragraph you're in. If the paragraph has a command already, the new one takes its place, so this is also how to turn a heading into a list item.
 .H2 Looking at it
-Press F5. The commands are gone, the headings stand out, and the paragraphs have space between them. The arrows and Page Up and Page Down move through it, Ctrl-F finds a word, and Esc or F5 goes back to the text. It opens at the paragraph the cursor is in.
+Press F5. The commands are gone, the headings stand out, and the paragraphs have space between them. The arrows and Page Up and Page Down move through it. Home and End go to the top and the end, Space goes a screen on, and Enter one line. Ctrl-F finds a word and F3 finds the next one. Esc, F5 or Q goes back to the text. It opens at the paragraph the cursor is in.
 .H2 Saving and leaving
 F2 saves, and so does Ctrl-S. Esc leaves. If there are changes that haven't been saved, SP-Write asks first: Y saves them, N throws them away, and Esc goes back to the text.
 .PB
@@ -58,7 +58,7 @@ Where to Put It
 .END
 Empty lines mean nothing. Use as many as you like.
 .H2 Listings
-`.CODE` starts a listing, and it goes on until a line that has only `.END` on it. Everything in between stays exactly as you typed it, spaces and all. In a listing, the Tab key puts in spaces, up to the next multiple of 8.
+`.CODE` starts a listing, and it goes on until a line that has only `.END` on it. Everything in between stays exactly as you typed it, spaces and all. In a listing, the Tab key puts in spaces, up to the next multiple of 8. Elsewhere it puts in a tab.
 .CODE
 .CODE
 start:  mov     eax, 1
@@ -142,7 +142,7 @@ F4 | Puts in a command, from a list
 Ctrl-B, Ctrl-T, Ctrl-K | Bold, italic, code
 .END
 Ctrl-Y and Ctrl-U together move text. Press Ctrl-Y once for each paragraph you want to move, go to where they should be, and press Ctrl-U. It puts them all back, in order, and you can press it again somewhere else for another copy.
-Ctrl-Z goes back through everything you've done since you opened the file, a word at a time for typing. There's no key to undo an undo.
+Ctrl-Z goes back through everything you've done since you opened the file (up to 16 MB of changes), a word at a time for typing. There's no key to undo an undo.
 .H2 Finding and replacing
 Ctrl-F asks what to look for. Capitals and small letters are the same. F3 goes to the next one, and after the last it starts again at the top. SP-Write remembers what you typed last: press Enter to use it again, or just type something else.
 Ctrl-R asks what to replace and what to put there. Then, from the cursor to the end, it shows each one and asks. Y replaces it, N leaves it, A replaces this one and all the rest, and Esc stops. One Ctrl-Z undoes all of them.
@@ -164,7 +164,7 @@ SP-Write reads the whole manuscript again after every key. When something isn't 
 None of them stops you from saving or exporting. They're there so that you find a mistake before the printer does.
 .TABLE
 What it says | What to do
-unknown command .XYZ | There's no such command. It may be misspelled, or it belongs to a stylesheet that isn't there. To start a paragraph with a dot, type `\.`
+unknown command .XYZ (treated as plain text) | There's no such command. It may be misspelled, or it belongs to a stylesheet that isn't there. To start a paragraph with a dot, type `\.`
 .CODE has no .END | Put one after the last line of the listing. The same goes for .TABLE and .BOX
 .END without a block to end | Take it out, or look for the missing `.CODE`
 table has no rows | Nothing is between `.TABLE` and `.END`
@@ -172,6 +172,7 @@ text after .BOX is ignored | Put the text on the next line
 footnote \[^ has no closing \] | Add the `]`
 unknown character style \{purple: | Only red, blue and green are built in. A stylesheet can add others
 anchor A is already on line 2 | Give one of the two places another name
+that stylesheet isn't beside the manuscript, or beside SPWRITE | The file that `.STYLESHEET` names wasn't found. Look for a misspelling, or copy the stylesheet into the manuscript's folder
 link target B isn't an anchor... | No manuscript in this folder has `{anchor:B}`. Look for a misspelling. If you've just added it to another manuscript, press F7, and SP-Write reads the folder again
 .END
 From the prompt, `SPWRITE -C` lists them all with their line numbers. It ends with exit code 1 if there are any and 0 if there are none, so a batch file can check a whole book:
@@ -196,6 +197,22 @@ SPWRITE -E BOOK /DATADISK/BOOK.ICML
 .NL Open your template there, or a new document, and choose File > Place. Pick the .ICML file.
 .NL Hold Shift and click in the first text frame. The whole story flows in, and InDesign adds the pages it needs.
 Every paragraph arrives with its style: h1, body, bullet and so on. If your template has styles with the same names, it uses them, and the manuscript takes on your design. Any that are missing are added with a plain look, so that you can see which they are. Footnotes, tables, index entries and links are real ones.
+A link to a place in another manuscript becomes a web address. It's the other manuscript's name without its ending, then .html, a #, and the anchor's name: a link to `{anchor:LEEKS}` in GARDEN.SPW goes to `GARDEN.html#LEEKS`. That suits a book that also goes on the web as one page for each manuscript. A line in a stylesheet gives the address another form:
+.CODE
+@linkurl | option | https://example.com/{file}.html#{bookmark} | |
+.END
+These parts of it are filled in:
+.TABLE
+Part | What goes there
+`{file}` | The other manuscript's name, without its ending
+`{code-slug}` | The same in small letters, with a dash between the words
+`{bookmark}` | The anchor's name, with `_` for anything that isn't a letter or a digit
+`{name}` | The anchor's whole name
+`{code}` | The anchor's name up to its first space
+`{section}` | What comes after that space
+`{chapter}` | What comes after that space, up to the first dot
+.END
+Other characters in a name that a web address can't hold become % codes.
 When you change the manuscript later, export it again to the same file, and InDesign offers to update the story. Make changes to the words in SP-Write, because the update replaces what's on the pages.
 .H2 Plain text
 Ctrl-E and then T, or `SPWRITE -S`, writes a .TXT file with the words alone. The commands and the marks are gone. Each paragraph is one line, with an empty line after it. The items of a list, the lines of a listing and the footnotes have none between them. List items start with a `*` or their number, the cells of a table are lined up with spaces, and the footnotes are numbered and come at the end.
@@ -245,6 +262,8 @@ Kind | What it makes
 `block` | A group of paragraphs up to `.END`, like `.BOX`
 `table` | A table up to `.END`, like `.TABLE`
 `char` | A style inside a paragraph, like `red`
+`role` | Gives a built-in mark another style name: `@bold`, `@italic`, `@bolditalic`, `@code`, `@footnote` or `@tablehead`.
+`option` | A setting. `@linkurl` is the one SP-Write reads: its third part is the address of a link to another manuscript, as in Getting It Out
 .END
 It only has to list what's new or different. The built-in commands are always there. Lines that start with `#` are remarks.
 .PB

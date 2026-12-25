@@ -1,6 +1,6 @@
 .H1 SP Basic
 For SP-DOS version 0.30. Copyright © 2026 John Snape. This file comes with SP-DOS, and you may copy it along with SP-DOS. It may not be printed for sale or sold without permission.
-SP Basic is a programming language for SP-DOS. It's the language that QBasic and QuickBASIC had on MS-DOS, so programs written for those run in it, and the books about them still teach it. The editor, the language, the graphics and the sound are all in one program, BASIC.SPX.
+SP Basic is a programming language for SP-DOS. It's the language that QBasic and QuickBASIC had on MS-DOS, so most programs written for those run in it, and the books about them still teach it. The end of this manual says what's different. The editor, the language, the graphics and the sound are all in one program, BASIC.SPX.
 The first half of this manual teaches the language from the beginning. You don't need to have written a program before. The second half is a reference: every statement and every function, with what each one needs.
 To read this manual in SP-DOS, type `SPWRITE -V */DOCS/BASIC`. Page Down goes on, Ctrl-F finds a word, and Esc leaves.
 .H2 What's in SP Basic
@@ -65,7 +65,7 @@ Program | What it shows
 03-GUESS | A game with numbers: RND, DO and IF
 04-PHONE | A phone list in a file: TYPE, SUB, GET and PUT
 05-CLOCK | The time in large digits: LOCATE, DATA and arrays
-06-SHAPES | A picture, with all the drawing statements
+06-SHAPES | A picture: PSET, LINE, CIRCLE, PAINT and DRAW
 07-TUNE | PLAY and SOUND
 08-LIFE | The game of Life, in graphics
 09-FRACTAL | The Mandelbrot set in 256 colors
@@ -91,7 +91,7 @@ Enter | A new line, which starts under the first word of the one before
 Tab | Spaces, to the next multiple of 4
 Backspace, Delete | Remove the character before or under the cursor. In the spaces at the start of a line, Backspace goes back to the last multiple of 4
 Ctrl-Y | Cuts the whole line. Several in a row are kept together
-Ctrl-U | Puts back what Ctrl-Y cut, where the cursor is
+Ctrl-U | Puts back what Ctrl-Y cut, above the line the cursor is on
 Ctrl-Z | Undoes the last change, and then the one before it
 .END
 To move some lines, put the cursor on the first one, press Ctrl-Y once for each of them, go to the new place and press Ctrl-U. To copy them, press Ctrl-U before you go there as well.
@@ -896,7 +896,7 @@ Statement | What it does
 `ERROR number` | Makes that error happen
 `ON TIMER(seconds) GOSUB label` | Goes there each time so many seconds have passed
 `TIMER ON`, `TIMER OFF`, `TIMER STOP` | Starts that, ends it, or puts it off until the next ON
-`ON KEY(n) GOSUB label` | Goes there when a key is pressed. 1 to 10 are F1 to F10, and 11 to 14 are up, left, right and down
+`ON KEY(n) GOSUB label` | Goes there when a key is pressed. 1 to 10 are F1 to F10, 11 to 14 are up, left, right and down, and 30 and 31 are F11 and F12
 `KEY(n) ON`, `KEY(n) OFF`, `KEY(n) STOP` | The same for keys
 `KEY n, text$` | With n from 15 to 25, gives a key a number for `ON KEY`. `KEY 15, CHR$(0) + CHR$(71)` makes Home key number 15: the last number is the code of the sign in INKEY$'s table. For F1 to F10 it's allowed, and does nothing
 .END
@@ -915,8 +915,8 @@ Statement | What it does
 `LINE INPUT ["text";] name$` | Asks for a whole line, with commas and all
 `CLS` | Clears the screen. `CLS 1` does the VIEW area, and `CLS 2` the VIEW PRINT rows
 `LOCATE [row] [, column] [, cursor]` | Goes there. With 0 the cursor is hidden, and with 1 it's there
-`COLOR [text] [, background]` | In SCREEN 0. In the modes 7 to 9 the second one is the color behind text from then on, and of the whole screen after a CLS, and in SCREEN 1 the two are the background and the set of colors
-`WIDTH columns [, rows]` | 40 or 80 columns, and 25, 43 or 50 rows. In the modes 11 and 12, 30 or 60 rows
+`COLOR [text] [, background]` | In SCREEN 0. In the modes 7, 8, 9, 12 and 13 the second one is the color behind text from then on, and of the whole screen after a CLS. In SCREEN 10 the second one is allowed and changes nothing. In SCREEN 1 the two are the background and the set of colors, and in SCREEN 2 and 11 COLOR is an error (5)
+`WIDTH columns [, rows]` | 40 or 80 columns. In SCREEN 0, 25, 43 or 50 rows; in the modes 9 and 10, 25 or 43; in 11 and 12, 30 or 60
 `VIEW PRINT [top TO bottom]` | Text stays in these rows, and only they move up
 `BEEP` | One beep
 .END
@@ -976,7 +976,7 @@ Rows in a letter | Modes | Digits in shape$ | Or dots
 14 | 9 and 10 | 28 | 112
 16 | 0, 11 and 12 | 32 | 128
 .END
-Letters of 14 and 16 rows are the same ones: the modes 9 and 10 leave out the first and the last row of 16. SCREEN 0 always uses letters of 16 rows, also with 43 or 50 rows of text. The letters in a file have to be 8 dots wide, and 8, 14 or 16 high. If the file has a table of its characters, each one goes where SP Basic has that character. Without a table, the first letter in the file is `CHR$(0)`, the next `CHR$(1)`, and so on.
+The table is for each mode's usual number of rows. Letters of 14 and 16 rows are the same ones: the modes 9 and 10 leave out the first and the last row of 16. SCREEN 0 uses letters of 16 rows with 25 rows of text, and letters of 8 rows with 43 or 50. WIDTH does the same in the other modes: SCREEN 9 and 10 with 43 rows, and SCREEN 11 and 12 with 60, use letters of 8 rows. The letters in a file have to be 8 dots wide, and 8, 14 or 16 high. If the file has a table of its characters, each one goes where SP Basic has that character. Without a table, the first letter in the file is `CHR$(0)`, the next `CHR$(1)`, and so on.
 In a `DRAW` string, the pen starts at the last point:
 .TABLE
 In the string | What it does
@@ -1099,6 +1099,7 @@ Number | What it means
 9 | Subscript out of range. An array has no such element
 11 | Division by zero
 13 | Type mismatch
+14 | Out of string space. The strings don't fit in memory any more
 20 | RESUME without error
 28 | Out of stack space. Usually a SUB or FUNCTION that uses itself and never stops
 50 | FIELD overflow. The parts are longer than the record
@@ -1143,7 +1144,7 @@ Command | What it does
 `BASIC -C name` | Only looks for mistakes
 `BASIC -N name` | Doesn't wait for a key at the end
 `BASIC -T name` | Shows the program's screen as plain SP-DOS text, without graphics. Also for the editor
-`BASIC -S picture name` | Runs it, and saves its last screen as a BMP file
+`BASIC -S picture name` | Runs it, and saves its last screen as a BMP file. It doesn't wait for a key at the end
 .END
 A program that only prints and asks things uses SP-DOS's own screen, like any other command. So its output can go to a file or to another command:
 .CODE
@@ -1156,7 +1157,7 @@ In a batch file, `IF RESULT 1` is true if the program had a mistake or stopped w
 .PB
 .H1 SP Basic and QBasic
 .H2 What isn't there
-.BL `CHAIN`, and `RUN` with a file name
+.BL `CHAIN`, and `RUN` with a file name or a line number
 .BL `ON PLAY`, `ON COM`, `ON PEN` and `ON STRIG`, and the light pen and joystick functions
 .BL `CALL ABSOLUTE` and `CALL INTERRUPT`, so there's no mouse
 .BL `LOCK` and `UNLOCK`, and `VARPTR` of something that isn't an array
@@ -1182,7 +1183,7 @@ Characters above 127, such as the ones for boxes, stay what they were on a PC wi
 .PB
 .H1 About SP Basic
 SP Basic is part of SP-DOS, and is written in assembly language like the rest of it. The source is in the folder SRC/SRC/PROGRAMS of the SP-DOS disk: BASIC.ASM and the files in the folder BASIC.
-Its answers are checked against two other programs for the same language, SP Basic for Windows and QB64 Phoenix Edition. The same test programs have to print the same text in each, and draw the same pictures, pixel for pixel.
+Its answers are checked against two other programs for the same language, SP Basic for Windows and QB64 Phoenix Edition: the test programs print the same text in each, and draw the same pictures, pixel for pixel. (SP Basic for Windows prints very small numbers such as `10# ^ -11` another way, and doesn't take a TYPE inside a TYPE.)
 Some parts follow QB64 Phoenix Edition's library, libqb: how numbers are printed, PRINT USING, RND, the fonts, the colors, the table of modes, how the drawing statements choose their pixels, and how a PLAY string is read. This is its license:
 Copyright 2007-2022 Galleon & The QB64 Team
 Copyright 2022-2023 QB64 Phoenix Edition Team

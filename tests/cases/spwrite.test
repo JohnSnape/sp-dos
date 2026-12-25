@@ -256,6 +256,8 @@ samefile DATA errors.icml spwrite/errors.icml
 samefile DATA broken.icml spwrite/broken-links.icml
 samefile DATA odd.icml spwrite/odd.icml
 samefile DATA ansi.icml spwrite/ansi.icml
+samefile DATA ccp.icml spwrite/ccp.icml
+samefile DATA hsc.icml spwrite/hsc.icml
 samefile DATA odd.txt spwrite/odd.txt
 samefile DATA sample.txt spwrite/sample.txt
 samefile DATA SAVED.SPW ../disks/spwrite/odd.spw

@@ -12,8 +12,8 @@ It takes about a quarter of an hour. Nothing is installed on the PC. Take the st
 .BL A USB stick of 64 MB or more. Everything on it will be erased, so use one you don't need.
 .BL A PC with Windows, macOS or Linux to prepare the stick with. It can be the same one.
 .H1 Step 1: Download the Disk Image
-.NL1 Open this address in a web browser: https://github.com/JohnSnape/sp-dos/blob/main/image/sp-dos-usb.zip
-.NL Choose the download button, an arrow pointing down, on the right above the file. Its name is "Download raw file". Your browser saves `sp-dos-usb.zip`, which is a little over 1 MB.
+.NL1 Open this address in a web browser: https://github.com/JohnSnape/sp-dos/releases/latest/download/sp-dos-usb.zip
+.NL Your browser saves `sp-dos-usb.zip`, which is a little over 1 MB. (The same file is on the Releases page, https://github.com/JohnSnape/sp-dos/releases/latest.)
 .NL Unpack it. In Windows, right-click the file, choose Extract All, and then Extract.
 You now have a folder with the file `sp-dos-usb.img` in it, which is 65 MB. It's a *disk image*: a copy of a whole USB stick in one file.
 .H1 Step 2: Put It on the USB Stick
@@ -113,7 +113,7 @@ Type this | And you get
 .END
 The `*` at the start of a path stands for the disk SP-DOS started from.
 .H2 Your hard drive
-SP-DOS doesn't write to the disks inside the PC unless you tell it to. The command `GUARD OFF` would allow it, and the program INSTALL puts SP-DOS on a hard drive. Leave both alone until you've read about them.
+SP-DOS doesn't write to the disks inside the PC unless you tell it to. The command `GUARD OFF` would allow it, and the program INSTALL puts SP-DOS on a hard drive. Leave both alone until you've read about them. Everything else in SP-DOS has been tested on real PCs, but INSTALL has only been tried in an emulator, not on a real hard drive. Make a backup before you use it.
 .H2 Stopping
 Type `BYE`, and the PC switches off. Take out the stick. The next time you switch the PC on, Windows starts as always.
 .H1 If Something's Wrong
@@ -131,5 +131,5 @@ Windows asks for a recovery key | Type the 48 digits from step 4
 .BL **The User's Guide** explains SP-DOS from the beginning, and has every command in it.
 .BL **The SP Basic manual** teaches you to program, even if you've never done it.
 .BL The other manuals are about SP-Write, FILES, FONTEDIT, SP Procedure and INSTALL.
-.BL **The book** *SP-DOS: Building a 64-Bit Operating System from Scratch* shows how SP-DOS was written, from the first instruction on. Its first five chapters are free.
-All of them, except the whole book, are at https://github.com/JohnSnape/sp-dos in the folder `docs`.
+.BL **The book** *SP-DOS: Building a 64-Bit Operating System from Scratch* shows how SP-DOS was written, from the first instruction on. It's still being written, but its first five chapters are free, as a PDF.
+The manuals and the free chapters are at https://github.com/JohnSnape/sp-dos, in the folder `docs/pdf`.

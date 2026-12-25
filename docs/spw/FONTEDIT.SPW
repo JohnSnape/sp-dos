@@ -23,26 +23,27 @@ Key | The letters | What they're for
 3 | 8 x 16 | SP-DOS's screen, with MODE -F
 4 | 16 x 32 | The same, for screens with many pixels
 .END
-The first number is how many dots a letter is wide, and the second how many it's high. Press 1 for now.
+The first number is how many dots a letter is wide, and the second how many it's high. Press 1 for now. Esc leaves FONTEDIT instead. The same question comes with Ctrl-N, and there Esc goes back to the letters you had.
+`FONTEDIT -?` only says what FONTEDIT is for and how to start it.
 The new letters look like ordinary ones. You only have to change the ones you want to be different.
 .H2 What's on the screen
 On the left is the letter you're drawing, with a square for every dot. On the right is a table of all 256 letters. The row above the last one has messages and questions, and the last row is a reminder of the function keys.
 If the letter is too high for the screen, the grid shows a part of it. It moves along when you get to the edge.
 .H2 Drawing
-The arrow keys move through the grid. Space turns the dot there on, or off if it was on.
+The arrow keys move through the grid. Past one edge, the pen comes back at the other. Space turns the dot there on, or off if it was on.
 For lines, put the pen down:
 .NL1 Press Enter. The dot under the pen is on now, and so is every dot you move to.
 .NL Press Enter again. Now the pen erases.
 .NL Press Enter a third time to lift the pen.
-Every change can be undone with Ctrl-Z, up to the last 63 of them.
+Every change can be undone with Ctrl-Z, up to the last 63 of them. When there's none left, FONTEDIT says `There's nothing to undo.`
 .H2 Going to another letter
 Type the letter. If you press `b`, you get the `b`. Page Up and Page Down go to the one before and the one after.
-Tab goes to the table. The arrows choose a letter there, and Enter or Tab goes back to the grid to draw it. That's the way to the letters that aren't on the keyboard.
+Tab goes to the table. The arrows choose a letter there, and Enter, Space or Tab goes back to the grid to draw it. That's the way to the letters that aren't on the keyboard.
 .H2 Saving
 F2 saves the file. If it has no name yet, FONTEDIT asks for one. It also asks if you press F2 when nothing has changed since the last time, so that's how to save the same letters under another name. If there's already a file with that name, it asks before replacing it.
 A `*` after the file's name at the top means that there are changes that aren't saved.
 .H2 Leaving
-F10 or Esc leaves FONTEDIT. If there are changes, it asks first: S saves them, Y leaves without them, and Esc goes back to drawing.
+F10 or Esc leaves FONTEDIT. If there are changes, it asks first: S saves them, Y leaves without them, and Esc or any other key goes back to drawing.
 .PB
 .H1 Quicker Ways
 .H2 Copying a letter
@@ -64,7 +65,7 @@ When you move a letter with Insert, the dots that go over one edge come back at 
 .H2 The real size
 F9 shows the letters as they'll look, as pixels: all of them, two lines of text, and many copies of the one you're drawing side by side. The last shows whether the pieces of a wall or a floor fit together. Any key goes back.
 F9 needs firmware that can draw pixels. If yours can't, FONTEDIT says so.
-The table on the right shows SP-DOS's usual letters, because the firmware draws them. After a `MODE -G` command SP-DOS draws its text itself. Then the table has your own letters, and they change as you draw. Leave FONTEDIT, type this, and start it again:
+The table on the right shows SP-DOS's usual letters, because the firmware draws them. After a `MODE -G` command SP-DOS draws its text itself. Then the table has your own letters, and they change as you draw. Under the table, the letter you're on is shown large, and five times in a row, so you can see how it joins up. Leave FONTEDIT, type this, and start it again:
 .CODE
 MODE -G
 MODE -G 2
@@ -129,7 +130,7 @@ F1 shows most of this list on the screen.
 Key | What it does
 Arrows | Move the pen, or choose a letter in the table
 Space | The dot under the pen, on or off
-Enter | Pen down, then erase, then pen up. In the table, goes to the grid
+Enter | Pen down, then erase, then pen up. In the table, goes to the grid, and so does Space
 A character | Goes to that letter
 Page Up, Page Down | The letter before, the letter after
 Tab | To the table and back
@@ -155,7 +156,9 @@ On many laptops the function keys change the sound and the brightness, unless th
 .H2 Messages
 .TABLE
 Message | What it means
-`isn't a typeface` | The file is something else, or it's damaged
+`isn't a typeface.` | The file is something else, or it's damaged
+`There's nothing to undo.` | Ctrl-Z has undone everything it can
+`FONTEDIT needs the screen.` | Its output was sent to a file or a pipe. Start it without `>` or `|`
 `The copied letter has another size.` | Copies only fit letters of the same size
 `Only a square letter can be turned.` | F6 needs letters that are as wide as they're high
 `Nothing has been copied yet (F4).` | F5 has nothing to put here

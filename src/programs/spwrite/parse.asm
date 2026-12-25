@@ -2597,8 +2597,8 @@ t_no_end        db      ' has no .END', 0
 t_no_text       db      ' has no text after it', 0
 t_no_style      db      'unknown character style ', 0
 t_no_brace      db      ' has no closing }', 0
-t_no_anchor     db      '{anchor: needs a name, such as {anchor:PEN 230.010}', 0
-t_no_bar        db      '{link: needs |target after its text, such as {link:230.020|PEN 230.020}', 0
+t_no_anchor     db      '{anchor: needs a name, such as {anchor:Part 2}', 0
+t_no_bar        db      '{link: needs |target after its text, such as {link:see Part 2|Part 2}', 0
 t_no_target     db      '{link: has no target after the |', 0
 t_link_text     db      'link text can hold only text and text styles', 0
 t_link_empty    db      '{link: has no text before the |', 0

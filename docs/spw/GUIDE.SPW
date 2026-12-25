@@ -31,17 +31,21 @@ MODE -G 22
 MODE -G 22 1
 .END
 `MODE 0` goes back to the firmware's letters. If the screen stays black after a change, type that without seeing it, or restart the PC.
-You can choose the typeface too. Four come with SP-DOS, in EXAMPLES/FONTS, and this one has smooth letters for large screens:
+You can choose the typeface too. Five come with SP-DOS, in EXAMPLES/FONTS: PLAIN, LARGE, BOLD, TERMINAL and GAME. LARGE has smooth letters for large screens:
 .CODE
 MODE -F */EXAMPLES/FONTS/LARGE.PSF
 .END
 On a screen of 1920 x 1080, those letters are as big as the ones `MODE -G` gave you. Only their edges are different: curves and slopes are smooth, where the usual ones have steps. TERMINAL.PSF, in the same folder, is a change you'll see at once.
 LARGE gets bigger in a resolution with fewer pixels, such as 1280 x 800 if your screen has it. `MODE -G` keeps the typeface when it changes the resolution.
-To have it every time, put the command in a file called STARTUP.BAT at the top of the stick. SP-DOS runs that file when it starts.
+To have it every time, put the commands in a file called STARTUP.BAT at the top of the stick. SP-DOS runs that file when it starts.
 .CODE
 EDIT */STARTUP.BAT
 .END
-Type `MODE 2` in it (or the number that suited you), press F2 to save, and Esc to leave.
+Type the MODE commands that suited you in it, one to a line, press F2 to save, and Esc to leave. That can be a text mode alone, such as `MODE 2`, or a resolution and a typeface:
+.CODE
+MODE -G 22
+MODE -F */EXAMPLES/FONTS/LARGE.PSF
+.END
 .H2 SP-DOS and the firmware
 Windows brings its own drivers for everything in the PC. SP-DOS has none. It asks the PC's firmware, called UEFI, to read keys, show text, and read and write disks, the way MS-DOS asked the BIOS. That has good sides:
 .BL It runs on nearly every PC made since about 2012, with nothing to set up.
@@ -137,7 +141,7 @@ Its manual starts from the beginning, for people who've never written a program:
 SPWRITE -V */DOCS/BASIC
 .END
 .H2 Procedures
-A procedure is a text file that runs programs, and can ask questions, show menus and forms, and look at how each step went. Its name ends in .SPP, and typing the name runs it, like a batch file. The folder EXAMPLES/SPP has five, and this one is a menu:
+A procedure is a text file that runs programs, and can ask questions, show menus and forms, and look at how each step went. Its name ends in .SPP, and typing the name runs it, like a batch file. The folder EXAMPLES/SPP has five, and RIGHT.SPP, a helper that 05-REPORT uses. This one is a menu:
 .CODE
 */EXAMPLES/SPP/02-MENU
 .END
@@ -163,7 +167,7 @@ The folder EXAMPLES has nine small programs in assembly language, from one that 
 PREFIX */EXAMPLES
 EDIT 01-HELLO.ASM
 .END
-Each one explains itself, and ends with something to try. `README.TXT` there lists them. All the calls a program can make are listed in `*/SRC/include/dos.inc`. The SP-DOS Programmer's Reference, a printed book, explains them.
+Each one explains itself, and ends with something to try. `README.TXT` there lists them. All the calls a program can make are listed in `*/SRC/include/dos.inc`, with a few words about each.
 .PB
 .H1 Putting Commands Together
 .H2 Into a file, and out of one
@@ -225,7 +229,7 @@ FORMAT 2 BACKUP
 .END
 The numbers can change after a FORMAT, or when a stick is plugged in. Run DISKVIEW again before the next one.
 .H2 SP-DOS on the hard drive
-You don't need to put SP-DOS on the hard drive: it runs from its stick, and the hard drive stays as it is. If you want a computer that starts SP-DOS by itself, or lets you choose between Windows and SP-DOS, there's a program called INSTALL. It has a manual of its own. Read that first, and make a backup:
+You don't need to put SP-DOS on the hard drive: it runs from its stick, and the hard drive stays as it is. If you want a computer that starts SP-DOS by itself, or lets you choose between Windows and SP-DOS, there's a program called INSTALL. Everything else in SP-DOS has been tested on real PCs, but INSTALL has only been tried in an emulator, not on a real hard drive. It has a manual of its own. Read that first, and make a backup:
 .CODE
 SPWRITE -V */DOCS/INSTALL
 .END
@@ -384,7 +388,7 @@ Variable | What it's for
 `PATH` | The folders to look in for programs
 `PROMPT` | The prompt's text
 `TEMP` | The folder for the temporary files \| makes (the working prefix, if it isn't set)
-`INCLUDE` | The folders where FASM looks for include files. If it isn't set, they're the ones in `*/SRC`
+`INCLUDE` | The folders where FASM looks for include files. If it isn't set, they're `*/SRC/include`, `*/SRC/src/lib` and `*/SRC/src/programs/lib`
 .END
 .CODE
 SET GREETING=Hello
@@ -498,7 +502,7 @@ F1 | Show the keys
 Esc | Leave. It asks first if there are changes
 .END
 .H3 FASM source [output] [options]
-The flat assembler, by Tomasz Grysztar. It has its own license, in the file FASM-LICENSE.TXT beside it. If you don't name the output, it gets the source's name with another extension. The SP-DOS Programmer's Reference, a printed book, is about the language it assembles.
+The flat assembler, by Tomasz Grysztar. It has its own license, in the file FASM-LICENSE.TXT beside it. If you don't name the output, it gets the source's name with another extension. FASM's own manual, at https://flatassembler.net, describes the language it assembles.
 .TABLE
 Option | What it does
 `-m number` | How many KB of memory to use (32 MB if you don't say)
@@ -506,7 +510,7 @@ Option | What it does
 `-d NAME=value` | Defines a symbol, as if the source did
 `-s file` | Writes information about the symbols to a file
 .END
-FASM looks for include files in `*/SRC` on the stick. `SET INCLUDE=folder` makes it look somewhere else. Several folders are separated by `;`.
+FASM looks for include files in `*/SRC/include`, `*/SRC/src/lib` and `*/SRC/src/programs/lib` on the boot volume. `SET INCLUDE=folder` makes it look somewhere else. Several folders are separated by `;`.
 .CODE
 FASM GREET.ASM
 FASM */SRC/src/programs/hello.asm /DATA/HELLO.SPX
@@ -556,7 +560,7 @@ Shows a file, or standard input, as hexadecimal and text, 16 bytes to a line.
 HEXDUMP */SPDOS/HELLO.SPX | MORE
 .END
 .H3 INSTALL and INSTALL -UNDO file
-Puts SP-DOS on the computer's hard drive, in a partition of its own, with other partitions for your files if you want them. It explains, shows the drives, and asks twice before it changes anything. `-UNDO` puts back the partition table INSTALL saved in a file. Read its manual before you use it: `SPWRITE -V */DOCS/INSTALL`.
+Puts SP-DOS on the computer's hard drive, in a partition of its own, with other partitions for your files if you want them. It explains, shows the drives, and asks twice before it changes anything. `-UNDO` puts back the partition table INSTALL saved in a file. If SP-DOS is on the PC already, INSTALL offers to put the newer files there instead: type `UPDATE`, and then `YES`. Your files, the other partitions and STARTUP.BAT stay as they are. INSTALL has only been tried in an emulator, not on a real hard drive, so make a backup first. Read its manual before you use it: `SPWRITE -V */DOCS/INSTALL`.
 *Exit codes:* 0 done, 1 you stopped it, 2 something was wrong.
 .H3 LINED file
 A line editor, which works one line at a time. In its commands, n can be a number, `.` for the current line, or `$` for the last.

@@ -51,5 +51,3 @@ the file first if you want to keep it as it was:
 The calls they use are listed in SP-DOS's source, with a few words about each:
 
   EDIT */SRC/include/dos.inc
-
-The SP-DOS Programmer's Reference, a printed book, explains them all.

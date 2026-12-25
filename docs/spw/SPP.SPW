@@ -284,7 +284,7 @@ INLIB, INVOL, RUNLIB, RUNVOL | What SET gave them
 VARIABLE name | One of SP-DOS's own variables, such as PATH. Empty if there's no such variable
 RECORDS USED BY file | How many lines are in a file. -1 if there's no such file
 BYTES USED BY file | Its size in bytes, or -1
-RECORD n OF file | Line n of a file. Empty after its end
+RECORD n OF file | Line n of a file. Empty after its end. If there's no such file, the procedure stops: look with RECORDS USED BY first
 .END
 .H2 GOTO
 .CODE
@@ -357,7 +357,7 @@ Locks a file, so that it can't be changed or deleted, or unlocks it.
 .CODE
 RENAME [FILE | FOLDER] name [IN folder] [ON volume] TO newname [IN folder]
 .END
-Gives a file or folder another name. With IN after the new name, it moves to that folder. The folder is on the volume that ON gave, or else it's looked for from the folder you're in. It has to be on the same volume as the file.
+Gives a file or folder another name. With IN after the new name, it moves to that folder. The folder is on the volume that ON gave, or SET INVOL, or else it's looked for from the folder you're in. It has to be on the same volume as the file. As with SCRATCH, the word FILE or FOLDER is only for the reader.
 .H2 RETURN
 .CODE
 RETURN [CODE = number]
@@ -388,7 +388,7 @@ A label in front of RUN gets the return code. If the program couldn't be started
 .CODE
 SCRATCH [FILE | FOLDER] name [IN folder] [ON volume]
 .END
-Deletes a file or an empty folder. It doesn't ask first.
+Deletes a file or an empty folder. It doesn't ask first. The word FILE or FOLDER is only for the reader.
 .H2 SET
 .CODE
 SET INLIB = folder, INVOL = volume, RUNLIB = folder, RUNVOL = volume
@@ -430,21 +430,23 @@ Command | What it does
 `SPP -?` | Says this in short
 .END
 .H2 Stopping
-Esc stops a procedure, between two statements or in a PROMPT. While a program runs, the keys belong to that program.
+Esc stops a procedure, between two statements, during WAIT or in a PROMPT. While a program runs, the keys belong to that program.
 .H2 Return codes
 A procedure's return code is the one after RETURN or STOP, or 0. It's 2 if the procedure stopped because of a mistake or Esc.
-When a label gets an error from SCRATCH, RENAME, PROTECT or WRITE, it's one of these numbers. After RUN they're below 0.
+When a label gets an error from SCRATCH, RENAME, PROTECT, WRITE, SET PREFIX or SET VARIABLE, it's one of these numbers. After RUN they're below 0.
 .TABLE
 Number | Meaning
 0 | All went well
-2 | There's no such file, or a folder in the pathname isn't there
-3 | There's no volume with that name
+2 | There's no such file
+3 | A folder in the pathname isn't there
 5 | That isn't allowed
 9 | The name isn't written correctly
 10 | Something with that name is already there
 11 | The folder isn't empty
 12 | The file is locked
 13 | The volume is full
+14 | There's no volume with that name
+15 | A folder is needed, and it's a file
 16 | It's a folder, and a file is needed
 24 | The volume can't be written to
 25 | Too many programs are running inside each other
@@ -458,7 +460,7 @@ Variables in a procedure | 150
 Labels in a procedure | 300
 Characters in a STRING | 256
 Characters in a calculation | 1,024
-Values after USING | 32
+Values after USING | 32 (typed ones past 32 are ignored)
 Procedures running inside each other | 16. One more stops them all, even if there's a label
 Lines in a PROMPT | 128, and no more than the screen has
 .END
@@ -472,7 +474,8 @@ A value belongs here. Found: X | Something is missing before X. Often it's the e
 X is missing here. | X was expected, and something else was there
 X isn't a label here. | X was written without quotes and without &. Text needs quotes
 X isn't a statement. | A spelling mistake, or the statement before it has more in it than it can have
-X isn't a whole number. | A calculation, a comparison or an INTEGER got this text
+"X" isn't a whole number. | A calculation, a comparison or an INTEGER got this text
+EQ, NE, LT, GT, LE or GE belongs here. Found: X | A comparison is missing its relation, or a name is misspelled
 That part isn't inside &X. | The start or the length of &X(start, length) is more than X was declared with
 The quotation mark at the end is missing. | A text has to end on the line it starts on
 The number of values is wrong: this procedure takes N. | The RUN, or what was typed, gave another number of values than USING has
