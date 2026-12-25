@@ -12,7 +12,8 @@ It has no networking.
 > **New here? Start with [Getting Started with SP-DOS](docs/pdf/Getting-Started.pdf) (PDF).**
 > It takes you from the download to your first commands:
 >
-> 1. Download the disk image, [sp-dos-usb.zip](image/sp-dos-usb.zip).
+> 1. Download the disk image, [sp-dos-usb.zip](https://github.com/JohnSnape/sp-dos/releases/latest/download/sp-dos-usb.zip),
+>    from the [latest release](https://github.com/JohnSnape/sp-dos/releases/latest).
 > 2. Put it on a USB stick.
 > 3. Start the PC from the stick instead of the hard drive.
 > 4. Turn Secure Boot off, if the PC refuses the stick.
@@ -54,7 +55,7 @@ The manuals are on the SP-DOS disk too, in its folder `DOCS`. In SP-DOS,
 | `include/` | Shared definitions: the SP-DOS call table, UEFI structures, macros |
 | `tools/` | Build and run scripts, and `mkfont.ps1`, which makes a typeface for SP-DOS from a font in Windows |
 | `tests/` | Automated tests that boot SP-DOS in QEMU and check its output |
-| `image/` | SP-DOS ready to use: `sp-dos-usb.zip`, with the image of a USB stick |
+| `image/` | SP-DOS ready to use: `sp-dos-usb.zip`, with the image of a USB stick (the same file as in the [latest release](https://github.com/JohnSnape/sp-dos/releases/latest)) |
 | `docs/` | The manuals and the book's first five chapters, as `pdf`, `docx` and `spw` |
 | `examples/` | Nine small programs in assembly language, eleven in SP Basic and six procedures, from easy to harder, to read and change inside SP-DOS, and five typefaces, with the source of a sixth |
 | `fasm/` | The flat assembler, running inside SP-DOS (by Tomasz Grysztar, under its own license) |
@@ -62,7 +63,10 @@ The manuals are on the SP-DOS disk too, in its folder `DOCS`. In SP-DOS,
 
 ## Trying it without building it
 
-Unpack `image/sp-dos-usb.zip`. The file in it, `sp-dos-usb.img`, is a whole USB
+Download `sp-dos-usb.zip` from the
+[latest release](https://github.com/JohnSnape/sp-dos/releases/latest) (it is
+also in this repository, in `image/`) and unpack it. The file in it,
+`sp-dos-usb.img`, is a whole USB
 stick of 64 MB. Write it to a stick with a program for disk images, such as
 Rufus (choose DD mode) or balenaEtcher. **Everything on that stick is lost.**
 Then turn Secure Boot off in the PC's setup screens, and choose the stick in
